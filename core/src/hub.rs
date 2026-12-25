@@ -21,6 +21,7 @@ enum Msg {
     Settings { s: Settings },
     Start,
     Orders { list: Vec<Order>, ready: bool },
+    Themes { list: Vec<u8> },
     Next,
     Say { k: u8, t: Option<u8> },
     Final,
@@ -35,6 +36,12 @@ struct Settings {
     secs: u32, // 0 = no timer
     bots: usize,
     tables: usize, // 0 = automatic
+    #[serde(default)]
+    size: usize, // districts per sector, 0 = automatic
+    #[serde(default)]
+    actions: usize, // 0 = automatic
+    #[serde(default)]
+    level: usize, // of the bots: 0 easy, 1 normal, 2 hard
 }
 
 struct Member {
@@ -97,7 +104,7 @@ impl Hub {
         match msg {
             Msg::Settings { s } if host && room.tables.is_empty() => {
                 room.set = Settings {
-                    rounds: s.rounds.clamp(4, 12),
+                    rounds: s.rounds.clamp(4, 24),
                     secs: if s.secs == 0 { 0 } else { s.secs.clamp(15, 300) },
                     bots: s.bots.min(MAX_MEMBERS - 1),
                     tables: s.tables.min(TABLE),
@@ -120,6 +127,11 @@ impl Hub {
                         table.game.set_orders(p, &list, linked);
                         table.ready[p] = ready;
                     }
+                }
+            }
+            Msg::Themes { list } => {
+                if let Some((t, p)) = room.members[me].seat {
+                    room.tables[t].game.set_themes(p, &list);
                 }
             }
             Msg::Next => {
@@ -194,7 +206,7 @@ impl Hub {
             while code.is_empty() || self.rooms.contains_key(&code) {
                 code = (0..4).map(|_| letters[self.rng.below(letters.len())] as char).collect();
             }
-            let set = Settings { mode: Mode::Rivals, rounds: 8, secs: 60, bots: 3, tables: 0 };
+            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0 };
             self.rooms.insert(code.clone(), Room { members: vec![], set, tables: vec![], is_final: false, empty_since: None });
         }
         let Some(room) = self.rooms.get_mut(&code) else { return error("unknown") };
@@ -259,7 +271,7 @@ impl Hub {
             }
             for p in 0..table.game.players.len() {
                 if !humans.contains(&p) {
-                    let o = bot::orders(&table.game, p, linked, &mut self.rng);
+                    let o = bot::orders(&table.game, p, linked, room.set.level, &mut self.rng);
                     table.game.set_orders(p, &o, linked);
                 }
             }
@@ -299,7 +311,11 @@ impl Hub {
             .tables
             .iter()
             .map(|t| {
-                let mut best: Vec<(i32, &str)> = t.game.players.iter().filter(|p| !p.press).map(|p| (p.votes, p.name.as_str())).collect();
+                let mut best: Vec<(i32, &str)> = {
+                    let g = &t.game;
+                    let votes = |i: usize| if g.outcome.is_some() { g.players[i].votes } else { g.polls[i] };
+                    g.active().into_iter().map(|i| (votes(i), g.players[i].name.as_str())).collect()
+                };
                 best.sort_by_key(|x| -x.0);
                 json!({"city": t.city, "round": t.game.round, "health": t.game.city, "over": t.phase == Phase::Over, "top": best.first()})
             })
@@ -374,7 +390,7 @@ impl Room {
         self.tables = names
             .iter()
             .enumerate()
-            .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], Game::new(n, self.set.mode, self.set.rounds, rng.next()), now, self.set.secs))
+            .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], Game::new(n, self.set.mode, self.set.rounds, self.set.size, self.set.actions, rng.next()), now, &self.set))
             .collect();
     }
 
@@ -391,19 +407,23 @@ impl Room {
                 names.push((table.game.players[p].name.clone(), table.game.players[p].look));
             }
         }
-        let mut game = Game::new(&names, Mode::Rivals, self.set.rounds, rng.next());
+        let mut game = Game::new(&names, Mode::Rivals, self.set.rounds, self.set.size, self.set.actions, rng.next());
         for m in &mut self.members {
             let old = m.seat;
             let p = old.and_then(|s| moved.get(&s).copied()).unwrap_or_else(|| game.add_press(m.name.clone(), m.look));
             m.seat = Some((0, p));
         }
-        self.tables = vec![Table::new("Grand Final", game, now, self.set.secs)];
+        self.tables = vec![Table::new("Grand Final", game, now, &self.set)];
         self.is_final = true;
     }
 }
 
 impl Table {
-    fn new(city: &str, game: Game, now: u64, secs: u32) -> Table {
+    fn new(city: &str, mut game: Game, now: u64, set: &Settings) -> Table {
+        let secs = set.secs;
+        if set.level == 0 {
+            game.corp_ads = 0;
+        }
         let ready = vec![false; game.players.len()];
         let mut t = Table { city: city.into(), game, phase: Phase::Plan, started: now, deadline: None, ready, says: vec![], said: 0 };
         // A bit more time to discover the first round.

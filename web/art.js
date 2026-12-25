@@ -54,13 +54,22 @@ const ICONS = {
   deal: '<path d="M3 8h18v12H3zM9 8V5h6v3M3 13h18"/>',
   clean: '<path d="M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>',
   serve: '<path d="M12 11S7 8 7 5a2.600 2.600 0 015-1 2.600 2.600 0 015 1c0 3-5 6-5 6zM2 15l5-1 5 2h4l-1 2h-4M2 21l5-1 5 1 9-5-2-2-4 2"/>',
+  poll: '<path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/>',
+  divert: '<path d="M4 18V9a5 5 0 0110 0v6a3 3 0 006 0V6M17 9l3-3 3 3"/>',
+  smear: '<path d="M3 4h18v12H11l-5 4v-4H3zM8 8l8 5M16 8l-8 5"/>',
+  frame: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M15 3v4h4"/>',
+  raid: '<path d="M4 20v-3h16v3zM6 17v-5a6 6 0 0112 0v5M12 3v1M4 6l1 1M20 6l-1 1"/>',
+  fan: '<path d="M12 21c-5 0-7-3-7-7 0-4 4-5 4-10 4 2 5 5 5 7 1-1 1.5-2 1.500-3 2 2 3.500 4 3.500 6 0 4-2 7-7 7z"/>',
+  exploit: '<path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/>',
+  rally: '<path d="M4 21V4M4 5c5-3 8 3 16 0v9c-8 3-11-3-16 0"/>',
+  more: '<path d="M5 12h.1M12 12h.1M19 12h.1"/>',
   export: '<path d="M3 12h15M13 6l6 6-6 6M3 5v14"/>',
   twist: '<path d="M4 5h13v15H4zM17 9h3v9q0 2-2 2M7 9h7M7 13h7M7 16h4"/>',
   say: '<path d="M3 4h18v12H11l-5 4v-4H3z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.500-3 3.500v1.500M12 17v.5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M19 7q3 5 0 10"/>',
 };
-Object.assign(ICONS, { check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
+Object.assign(ICONS, { rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----

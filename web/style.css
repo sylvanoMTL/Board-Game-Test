@@ -66,9 +66,15 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 #map .d:focus-visible { outline: none; } #map .d:focus-visible .tile { stroke: #1d5fd1; stroke-width: 6; }
 #map text { font-weight: 700; font-size: 17px; text-anchor: middle; fill: var(--ink); }
 #map .zone { fill: #fff; font-size: 21px; text-anchor: end; }
-#news { position: absolute; top: 12px; left: 12px; width: min(290px, 46%); padding: 12px 14px; }
+#news { position: absolute; top: 12px; left: 12px; width: min(330px, 46%); padding: 12px 14px; }
 #news .crisis { color: var(--go); }
 #news .then { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+.themes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin-top: 4px; }
+.themes button { position: relative; min-height: 34px; padding: 4px 6px 9px; font-size: 13px; text-align: start; border-radius: 8px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.themes i { position: absolute; left: 0; bottom: 0; height: 5px; background: #9a937f; } .themes .top i { background: var(--go); }
+.themes .top { font-weight: 800; } .themes .mine { background: #fdf0c4; }
+#sheet .themes { grid-template-columns: 1fr 1fr; gap: 8px; } #sheet .themes button { min-height: 52px; font-size: 16px; padding: 10px 12px 14px; }
+.v small { font-weight: 500; font-size: 14px; color: var(--soft); }
 #side { overflow-y: auto; padding: 12px 12px 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .pl, .cities { flex: none; }
 .pl { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 14px; background: var(--paper); text-align: start; width: 100%; font-weight: 500; position: relative; }
@@ -92,6 +98,7 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 #plan .go { min-height: 64px; flex: 0 1 150px; }
 #plan .go.early { background: #f1ecdf; color: var(--ink); font-size: 14px; line-height: 1.2; }
 #plan .go.on { background: var(--good); font-size: 14px; line-height: 1.2; }
+.pl b .ico { width: 16px; height: 16px; color: var(--go); vertical-align: -2px; }
 #goal { flex: 1 1 100%; font-size: 14px; color: var(--soft); }
 #goal b { color: var(--ink); }
 
@@ -145,19 +152,29 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
   #map text { font-size: 30px; } #map .zone { display: none; }
   #news { top: 6px; left: 8px; right: 8px; width: auto; padding: 7px 12px; font-size: 14px; } #news h2 { font-size: 16px; }
   #news .then { margin-top: 3px; padding-top: 3px; }
-  #talk { top: 110px; max-width: 80%; }
+  #talk { top: 180px; max-width: 80%; }
   #bar { padding: 8px 10px; gap: 8px; }
-  #acts, #plan { flex: 1 1 100%; gap: 6px; }
+  #acts, #plan { flex: 1 1 100%; gap: 6px; } #plan { flex-wrap: wrap; } .slot { flex: 1 1 22%; }
   #acts button { justify-items: center; text-align: center; font-size: 13px; padding: 6px 4px; } #acts button small { display: none; }
   .slot, #plan .go { min-height: 54px; } #plan .go { flex: 0 0 92px; padding: 4px; font-size: 15px; } #plan .go.on, #plan .go.early { font-size: 12px; }
 .says { grid-template-columns: 1fr; } .score { font-size: 13px; }
 }
+/* The event card and the map never overlap. */
+@media (min-width: 761px) { #map { margin-left: 170px; width: calc(100% - 170px); } }
+@media (max-width: 760px) {
+  #stage { flex: none; overflow: visible; }
+  #news { position: static; margin: 6px 8px 0; }
+  #map { height: auto; margin-top: 4px; }
+  #bar { flex: 1 0 auto; align-content: flex-start; }
+  .bonus { display: none; }
+}
 /* Phones, upright or sideways */
 @media (max-width: 760px), (max-height: 520px) {
-  .playing .game { flex: 1 0 auto; min-height: 600px; }
+  .playing .game { flex: 1 0 auto; }
   /* On phones the sheet covers the bottom of the screen, never the top bar. */
   #sheet, #sheet.aside { position: fixed; z-index: 10; padding: 0 12px 12px; inset: auto 0 0 0; transform: none; width: auto; max-height: calc(100dvh - 104px); border-radius: 18px 18px 0 0; }
   #sheet > :first-child { position: sticky; top: 0; z-index: 1; background: var(--paper); padding-top: 12px; }
   #shade { display: block; position: fixed; inset: 0; z-index: 4; background: #0006; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (min-width: 761px) and (max-height: 520px) { .playing .game { min-height: 600px; } }

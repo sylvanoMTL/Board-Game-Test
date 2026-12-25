@@ -2,10 +2,21 @@
 use crate::game::*;
 use crate::rng::Rng;
 
-pub fn orders(g: &Game, p: usize, linked: bool, rng: &mut Rng) -> Vec<Order> {
+/// Level 0 is easy, 1 normal, 2 hard: easier bots choose less well and do less.
+pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> Vec<Order> {
     let me = &g.players[p];
-    let max = if me.press { PRESS_ORDERS } else { ORDERS };
+    let max = if me.press { PRESS_ORDERS } else { g.actions - (level == 0) as usize };
+    let noise = [500, 350, 50][level.min(2)];
     let mut list = vec![];
+    // Everybody does their share in a crisis: people make the difference.
+    let n = g.active().len().max(1) as i32;
+    let share = (g.need() + n) / (2 * n);
+    for _ in 0..share {
+        let o = Order { a: Act::Serve, t: 0 };
+        if !me.press && (level < 2 || g.city < 8) && g.allowed(p, &list, o, linked) {
+            list.push(o);
+        }
+    }
     while list.len() < max {
         let mut options: Vec<(i32, Order)> = vec![];
         let mut add = |score: i32, a: Act, t: usize| {
@@ -33,11 +44,18 @@ pub fn orders(g: &Game, p: usize, linked: bool, rng: &mut Rng) -> Vec<Order> {
             }
             add(3 + (d.owner == me.endorsed) as i32 * 2, Act::Spotlight, i);
         }
-        let mean = g.active().iter().map(|&i| g.players[i].votes).sum::<i32>() / g.active().len().max(1) as i32;
-        for (i, q) in g.players.iter().enumerate() {
-            let lead = (q.votes - mean).clamp(-3, 4);
+        let mean = g.active().iter().map(|&i| g.polls[i]).sum::<i32>() / g.active().len().max(1) as i32;
+        for i in 0..g.players.len() {
+            let lead = (g.polls[i] - mean).clamp(-3, 4);
             add(g.rumour * 2 + lead + (g.event() == Event::Leaks) as i32 * 2, Act::Probe, i);
             add(6 - lead.max(0), Act::Pact, i);
+            let dirt = me.secrets * 3;
+            if level > 0 {
+                add(1 + lead - dirt, Act::Smear, i);
+                add(lead - dirt, Act::Frame, i);
+                add(g.rumour + lead - 2, Act::Raid, i);
+                add(5 + lead, Act::Fan, i);
+            }
             add(4 + g.rumour, Act::Check, i);
             add(4 + lead + (me.endorsed == Some(i as u8)) as i32 * 2, Act::Endorse, i);
         }
@@ -46,14 +64,27 @@ pub fn orders(g: &Game, p: usize, linked: bool, rng: &mut Rng) -> Vec<Order> {
         add(5 + poor - me.secrets * 2 - (g.event() == Event::Audit) as i32 * 8, Act::Deal, 0);
         add(me.secrets * 3 + (g.event() == Event::Audit && me.secrets > 0) as i32 * 6, Act::Clean, 0);
         let danger = 10 - g.city;
-        let serve = if g.need() > 0 { 7 + danger } else { danger - 2 };
+        // Even easy bots care about the city.
+        let serve = if g.need() > 0 { 9 + danger + (noise as i32 / 40).min(6) } else { danger - 2 };
         let already = list.iter().filter(|o| o.a == Act::Serve).count() as i32;
         add(serve - already * 5, Act::Serve, 0);
         add(3, Act::Export, 0);
-        add(3, Act::Twist, 0);
+        if level > 0 {
+            add(1 + danger - me.secrets * 3, Act::Exploit, 0);
+        }
+        let top = g.hottest()[0];
+        for &t in &me.themes {
+            add(if me.themes.contains(&top) { -4 } else { 5 }, Act::Divert, t as usize);
+        }
+        if level > 0 {
+            add(1 - me.secrets * 3, Act::Rig, p);
+        }
+        let known = g.districts.iter().filter(|d| d.inf[p] > 0).count() as i32;
+        add(known * 2 - 2, Act::Rally, 0);
+        add(if me.press { 3 } else { -me.secrets * 3 }, Act::Twist, rng.below(STRINGS.len()));
         add(20, Act::Comeback, 0);
         // Pick the best after a little noise, so bots stay unpredictable.
-        let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(50) as i32);
+        let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(noise) as i32);
         match pick {
             Some((_, o)) => list.push(o),
             None => break,

@@ -3,14 +3,14 @@
 use coalition_core::{bot, game::*, rng::Rng};
 use std::collections::BTreeMap;
 
-fn play(n: usize, mode: Mode, seed: u64) -> (Game, usize) {
+fn play(n: usize, mode: Mode, rounds: u32, size: usize, seed: u64) -> (Game, usize) {
     let names: Vec<_> = (0..n).map(|i| (format!("B{i}"), 0)).collect();
-    let mut g = Game::new(&names, mode, 8, seed);
+    let mut g = Game::new(&names, mode, rounds, size, 0, seed);
     let mut rng = Rng(seed ^ 77);
     let mut falls = 0;
     while g.outcome.is_none() {
         for p in 0..n {
-            let o = bot::orders(&g, p, false, &mut rng);
+            let o = bot::orders(&g, p, false, 2, &mut rng);
             g.set_orders(p, &o, false);
             assert_eq!(g.players[p].orders, o, "a bot must only give legal orders");
         }
@@ -38,13 +38,13 @@ fn balance_coop() {
 }
 
 fn balance(mode: Mode) {
-    {
+    for (rounds, size) in [(8, 0), (12, 0), (20, 5)] {
         for n in 2..=8 {
-            let games = 400;
+            let games = 200;
             let mut kinds = BTreeMap::new();
             let (mut falls, mut best, mut corp, mut gap, mut city) = (0, 0, 0, 0, 0);
             for s in 0..games {
-                let (g, f) = play(n, mode, s * 7919 + 1);
+                let (g, f) = play(n, mode, rounds, size, s * 7919 + 1);
                 let o = g.outcome.unwrap();
                 *kinds.entry(o.kind).or_insert(0) += 1;
                 falls += f;
@@ -54,7 +54,7 @@ fn balance(mode: Mode) {
                 city += g.city;
             }
             let f = |x: i32| x as f32 / games as f32;
-            println!("{mode:?} {n}p {kinds:?} falls {:.2} best {:.1} gap {:.1} corp {:.1} city {:.1}",
+            println!("{mode:?} {rounds}r {n}p {kinds:?} falls {:.2} best {:.1} gap {:.1} corp {:.1} city {:.1}",
                 falls as f32 / games as f32, f(best), f(gap), f(corp), f(city));
         }
     }
@@ -63,7 +63,7 @@ fn balance(mode: Mode) {
 #[test]
 fn hidden_information_stays_hidden() {
     let names = vec![("A".to_string(), 0), ("B".to_string(), 0)];
-    let mut g = Game::new(&names, Mode::Rivals, 8, 1);
+    let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 1);
     g.set_orders(1, &[Order { a: Act::Deal, t: 0 }], false);
     let v = g.view(0, false);
     assert!(v["players"][1].get("money").is_none() && v["players"][1].get("secrets").is_none());
@@ -73,7 +73,7 @@ fn hidden_information_stays_hidden() {
 #[test]
 fn orders_cannot_exceed_money_or_count() {
     let names = vec![("A".to_string(), 0), ("B".to_string(), 0)];
-    let mut g = Game::new(&names, Mode::Rivals, 8, 1);
+    let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 1);
     g.players[0].money = 5;
     let o = Order { a: Act::Campaign, t: 0 };
     g.set_orders(0, &[o, o, o, o], false);
@@ -85,16 +85,16 @@ fn orders_cannot_exceed_money_or_count() {
 /// A planning player must beat lazy ones, or the game is only luck.
 #[test]
 fn strategy_beats_luck() {
-    let acts = [Act::Campaign, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean, Act::Serve];
+    let acts = [Act::Campaign, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean, Act::Serve, Act::Smear, Act::Frame, Act::Raid, Act::Rally, Act::Twist, Act::Fan, Act::Exploit, Act::Rig, Act::Divert, Act::Poll];
     // Player 0 plays well; the others play at random, or repeat one favourite action.
-    for favourite in [None, Some(Act::Campaign), Some(Act::Serve), Some(Act::Clean), Some(Act::Deal), Some(Act::Probe)] {
+    for favourite in [None, Some(Act::Campaign), Some(Act::Serve), Some(Act::Clean), Some(Act::Deal), Some(Act::Probe), Some(Act::Smear), Some(Act::Raid), Some(Act::Rally)] {
         let (mut wins, games) = (0, 300);
         for s in 0..games {
             let names: Vec<_> = (0..4).map(|i| (format!("B{i}"), 0)).collect();
-            let mut g = Game::new(&names, Mode::Rivals, 8, s);
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, s);
             let mut rng = Rng(s ^ 5);
             while g.outcome.is_none() {
-                let o = bot::orders(&g, 0, false, &mut rng);
+                let o = bot::orders(&g, 0, false, 2, &mut rng);
                 g.set_orders(0, &o, false);
                 for p in 1..4 {
                     let mut list = vec![];
@@ -114,4 +114,101 @@ fn strategy_beats_luck() {
         println!("against {favourite:?}: {:.0}% wins (luck alone: 25%)", wins as f32 * 100.0 / games as f32);
         assert!(wins * 100 / games as u32 > 45);
     }
+}
+
+#[test]
+fn dirty_tricks() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 4);
+    g.players[0].money = 30;
+    // No raid without a Services district.
+    g.set_orders(0, &[Order { a: Act::Raid, t: 1 }], false);
+    assert!(g.players[0].orders.is_empty());
+    let strike = Order { a: Act::Twist, t: 0 };
+    g.set_orders(0, &[Order { a: Act::Smear, t: 1 }, Order { a: Act::Frame, t: 2 }, strike], false);
+    let already = g.next_event() == Some(Event::Strike);
+    g.resolve();
+    assert!(already || g.event() == Event::Strike);
+    assert_eq!((g.players[2].secrets, g.players[0].secrets >= 2), (1, true));
+    // Next round, anyone can ride the scandal of player 1.
+    g.players[2].money = 10;
+    g.players[0].hot = false;
+    g.set_orders(2, &[Order { a: Act::Fan, t: 1 }, Order { a: Act::Fan, t: 0 }], false);
+    assert_eq!(g.players[2].orders.len(), 1);
+    // The report never names who did it.
+    assert!(g.log.iter().filter(|l| ["smear", "twist", "rumour"].contains(&l.k)).all(|l| l.p.is_none()));
+}
+
+#[test]
+fn any_shape_of_four_neighbours_counts() {
+    let names: Vec<_> = (0..2).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 8, 3, 0, 4);
+    for d in [0, 1, 4, 7] {
+        g.districts[d].owner = Some(0);
+    }
+    assert_eq!(g.block(0), 4);
+    g.districts[4].owner = Some(1);
+    assert_eq!(g.block(0), 2);
+}
+
+/// How often does someone win against three bots of each level?
+#[test]
+fn difficulty() {
+    let rate = |me: Option<usize>, level: usize| {
+        let (mut wins, mut lost) = (0, 0);
+        for s in 0..300 {
+            let names: Vec<_> = (0..4).map(|i| (format!("B{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, s);
+            let mut rng = Rng(s ^ 9);
+            if level == 0 { g.corp_ads = 0 }
+            while g.outcome.is_none() {
+                for p in 0..4 {
+                    let l = if p == 0 { me } else { Some(level) };
+                    let mut o = vec![];
+                    match l {
+                        Some(l) => o = bot::orders(&g, p, false, l, &mut rng),
+                        // A beginner: sensible kinds of action, no plan.
+                        None => for _ in 0..40 {
+                            let a = [Act::Campaign, Act::Build, Act::Fund, Act::Serve, Act::Rally][rng.below(5)];
+                            let x = Order { a, t: rng.below(12) as u8 };
+                            if g.allowed(p, &o, x, false) { o.push(x) }
+                        },
+                    }
+                    g.set_orders(p, &o, false);
+                }
+                g.resolve();
+            }
+            let o = g.outcome.unwrap();
+            wins += o.winners.contains(&0) as i32;
+            lost += (o.kind == "collapse") as i32;
+        }
+        println!("  level {level}: {}% of cities go bankrupt", lost / 3);
+        assert!(lost < 60);
+        wins / 3
+    };
+    for level in 0..3 {
+        println!("bots level {level}: beginner wins {}%, good player {}%", rate(None, level), rate(Some(2), level));
+    }
+    assert!(rate(Some(2), 0) > 60 && rate(None, 0) > 20);
+}
+
+#[test]
+fn themes_and_polls() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 4);
+    g.debate = vec![5, 4, 1, 1, 1, 1];
+    g.set_themes(0, &[0, 1]);
+    assert!(g.players[0].themes.is_empty(), "three themes, no less");
+    g.set_themes(0, &[2, 3, 4]);
+    g.set_orders(0, &[Order { a: Act::Divert, t: 2 }, Order { a: Act::Poll, t: 0 }], false);
+    g.set_orders(1, &[Order { a: Act::Rig, t: 1 }], false);
+    g.resolve();
+    assert_eq!(g.debate.iter().filter(|d| **d > 9 || **d < 0).count(), 0);
+    // The poll buyer sees the truth, the others only what is published.
+    for i in 0..3 {
+        assert_eq!(g.view(0, false)["players"][i]["votes"], g.players[i].votes);
+    }
+    assert_eq!(g.view(2, false)["players"][1]["votes"], g.polls[1]);
+    assert_eq!(g.view(2, false)["players"][1]["exact"], false);
+    assert!(g.players.iter().all(|p| p.themes.len() == 3));
 }
