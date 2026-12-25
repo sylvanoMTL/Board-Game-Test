@@ -1,0 +1,12 @@
+[package]
+name = "coalition"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+coalition-core = { path = "../core" }
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }

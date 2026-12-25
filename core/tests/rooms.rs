@@ -1,0 +1,95 @@
+use coalition_core::hub::Hub;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+struct Net {
+    hub: Hub,
+    last: HashMap<u64, Value>,
+    now: u64,
+}
+impl Net {
+    fn send(&mut self, c: u64, v: Value) {
+        self.hub.receive(c, &v.to_string(), self.now);
+        self.collect();
+    }
+    fn collect(&mut self) {
+        for (c, s) in std::mem::take(&mut self.hub.out) {
+            self.last.insert(c, serde_json::from_str(&s).unwrap());
+        }
+    }
+    fn wait(&mut self, ms: u64) {
+        self.now += ms;
+        self.hub.tick(self.now);
+        self.collect();
+    }
+    fn join(&mut self, c: u64, code: &str) {
+        self.send(c, json!({"m":"join","code":code,"token":format!("secret-{c}"),"name":format!("P{c}"),"look":c}));
+    }
+}
+fn net(people: u64, set: Value) -> (Net, String) {
+    let mut n = Net { hub: Hub::new(3), last: HashMap::new(), now: 1000 };
+    n.join(1, "");
+    let code = n.last[&1]["code"].as_str().unwrap().to_string();
+    for c in 2..=people {
+        n.join(c, &code);
+    }
+    n.send(1, json!({"m":"settings","s":set}));
+    (n, code)
+}
+
+#[test]
+fn round_ends_when_all_are_ready_or_time_is_up() {
+    let (mut n, _) = net(2, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
+    n.send(2, json!({"m":"start"}));
+    assert!(n.last[&2]["table"].is_null(), "only the host starts");
+    n.send(1, json!({"m":"start"}));
+    n.send(1, json!({"m":"orders","list":[{"a":"fund"}],"ready":true}));
+    assert_eq!(n.last[&1]["table"]["phase"], "plan");
+    assert_eq!(n.last[&2]["table"]["game"]["orders"], json!([]), "plans are secret");
+    n.send(2, json!({"m":"orders","list":[],"ready":true}));
+    assert_eq!(n.last[&1]["table"]["phase"], "report");
+    n.wait(30_000);
+    assert_eq!(n.last[&1]["table"]["phase"], "plan");
+    n.wait(61_000);
+    assert_eq!(n.last[&1]["table"]["phase"], "report");
+}
+
+#[test]
+fn reconnecting_gives_the_seat_back_and_latecomers_are_press() {
+    let (mut n, code) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
+    n.send(1, json!({"m":"start"}));
+    let seat = n.last[&2]["table"]["game"]["me"].clone();
+    n.hub.disconnect(2, n.now);
+    n.send(20, json!({"m":"join","code":code,"token":"secret-2","name":"P2","look":2}));
+    assert_eq!(n.last[&20]["table"]["game"]["me"], seat);
+    n.join(9, &code);
+    let g = &n.last[&9]["table"]["game"];
+    assert_eq!(g["players"][g["me"].as_u64().unwrap() as usize]["press"], true);
+    n.join(30, "ZZZZ");
+    assert_eq!(n.last[&30]["error"], "unknown");
+}
+
+#[test]
+fn twenty_people_play_linked_tables_then_a_final() {
+    let (mut n, _) = net(20, json!({"mode":"rivals","rounds":8,"secs":30,"bots":0,"tables":0}));
+    n.send(1, json!({"m":"start"}));
+    // Bots take over most seats, so that things happen.
+    for c in 4..=20 {
+        n.hub.disconnect(c, n.now);
+    }
+    assert_eq!(n.last[&1]["tables"].as_array().unwrap().len(), 3);
+    let mut ripple = false;
+    for _ in 0..200 {
+        n.wait(20_000);
+        ripple |= n.last.values().any(|v| v["table"]["game"]["log"].to_string().contains("from_"));
+        if n.last[&1]["all_over"] == true {
+            break;
+        }
+    }
+    assert_eq!(n.last[&1]["can_final"], true);
+    assert!(ripple, "tables must influence each other");
+    n.send(1, json!({"m":"final"}));
+    let players = n.last[&1]["table"]["game"]["players"].as_array().unwrap().clone();
+    assert_eq!(players.iter().filter(|p| p["press"] == false).count(), 6);
+    assert_eq!(players.len(), 20, "everybody takes part in the final");
+}

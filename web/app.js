@@ -1,0 +1,369 @@
+// The page: shows the state sent by the hub and sends the player's choices.
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = (area, k, v) => { try { if (v === undefined) return area.getItem(k); area.setItem(k, v); } catch { return null; } };
+const load = k => store(window.localStorage ?? {}, k), save = (k, v) => store(localStorage, k, v);
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+const LOCAL = !!window.WASM; // solo version: the hub runs in this page
+lang = Math.max(0, LANGS.indexOf(load('lang') || (navigator.language || 'en').slice(0, 2)));
+let name = load('name') || '', look = +(load('look') || rand());
+let token = store(sessionStorage, 'token');
+if (!token) store(sessionStorage, 'token', token = rand().toString(36) + rand().toString(36) + rand().toString(36));
+let room = store(sessionStorage, 'room') || ''; // the room to come back to
+let S = null;          // last state received
+let open = null;       // what the sheet shows: {d}, {p}, {say}
+let endsAt = 0, lasts = 1, lan = null, muted = load('muted') === '1', wantSolo = false;
+
+// ---- Transport: WebSocket, or the hub inside this page ----
+let send = () => {};
+async function connect() {
+  if (LOCAL) {
+    const bytes = Uint8Array.from(atob(window.WASM), c => c.charCodeAt(0));
+    const x = (await WebAssembly.instantiate(bytes)).instance.exports;
+    x.start(rand());
+    const poll = () => {
+      const n = x.poll(Date.now());
+      if (n) receive(new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.data(), n)));
+    };
+    send = m => {
+      const b = new TextEncoder().encode(JSON.stringify(m)), at = x.alloc(b.length);
+      new Uint8Array(x.memory.buffer, at, b.length).set(b);
+      x.receive(Date.now());
+      poll();
+    };
+    setInterval(poll, 250);
+    return;
+  }
+  const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+  ws.onopen = () => { toast(''); send = m => ws.send(JSON.stringify(m)); if (room) join(room); };
+  ws.onmessage = e => receive(e.data);
+  ws.onclose = () => { send = () => {}; if (open !== 'stop') { toast(T('offline'), true); setTimeout(connect, 1500); } };
+}
+function join(code) { send({ m: 'join', code, token, name: name || T('player'), look }); }
+
+function receive(text) {
+  const m = JSON.parse(text);
+  if (m.error) {
+    if (m.error === 'elsewhere') open = 'stop';
+    if (m.error === 'unknown') { S = null; keepRoom(''); draw(); }
+    return toast(T('err_' + m.error), m.error === 'elsewhere');
+  }
+  const was = S?.table;
+  S = m;
+  keepRoom(m.code);
+  if (wantSolo) {
+    wantSolo = false;
+    send({ m: 'settings', s: { mode: 'rivals', rounds: 8, secs: 0, bots: 3, tables: 1 } });
+    return send({ m: 'start' });
+  }
+  const t = m.table;
+  if (t) {
+    if (t.left !== null) {
+      const end = Date.now() + t.left;
+      if (Math.abs(end - endsAt) > 700) { endsAt = end; lasts = t.left; }
+    } else endsAt = 0;
+    if (!was || was.phase !== t.phase || was.game.round !== t.game.round) {
+      open = null;
+      if (was) beep(t.phase === 'plan' ? 520 : 390);
+    }
+    for (const s of t.says) if (s.id > (was && was.id === t.id ? lastSay : 0)) { lastSay = s.id; if (was) hear(s); }
+    if (!was && !load('helped')) { save('helped', '1'); showHelp(); }
+  }
+  draw();
+}
+let lastSay = 0;
+function keepRoom(code) {
+  room = code;
+  store(sessionStorage, 'room', code);
+  if (!LOCAL) history.replaceState(null, '', code ? '#' + code : location.pathname);
+}
+
+// ---- Small helpers ----
+let toastTimer;
+function toast(text, stay) {
+  $('toast').textContent = text;
+  clearTimeout(toastTimer);
+  if (text && !stay) toastTimer = setTimeout(() => toast(''), 3500);
+}
+let audio;
+function beep(f, long = .12) {
+  if (muted) return;
+  try {
+    audio ??= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; o.type = 'triangle';
+    g.gain.setValueAtTime(.12, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + long);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + long);
+  } catch {}
+}
+// Only touch the page where something changed: keeps focus, scroll and animations.
+const shown = {};
+function put(id, html) {
+  const e = $(id);
+  if (e && (shown[id] !== html || !e.innerHTML)) { shown[id] = html; e.innerHTML = html; return true; }
+}
+const btn = (act, html, cls = '', off = false) => `<button data-do="${act}" class="${cls}" ${off ? 'disabled' : ''}>${html}</button>`;
+const G = () => S.table.game;
+const place = i => (lang ? PLACES_FR : PLACES)[G().districts[i].sector][i % (G().districts.length / 4)];
+const pname = i => i === 255 ? T('meridian') : G().players[i].name;
+const who = i => `<span class="who" style="--c:${G().players[i]?.press ? PRESS_COLOR : color(i)}">${esc(pname(i))}</span>`;
+
+// ---- Screens ----
+function draw() {
+  document.documentElement.lang = LANGS[lang];
+  const t = S?.table;
+  document.body.classList.toggle('playing', !!t);
+  drawTop();
+  if (!S) drawHome(); else if (!t) drawLobby(); else drawGame();
+}
+
+function drawTop() {
+  const t = S?.table, g = t?.game, me = g?.players[g.me];
+  let mid = '';
+  if (g) {
+    const need = me.press
+      ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span>`
+      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><span class="stat">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></span>`;
+    mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
+      <span class="stat" title="${T('city')}">${icon('city')}<small>${T('city')}</small><span class="hearts ${g.city < 4 ? 'low' : ''}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span></span>`;
+  }
+  put('top', `<span class="logo">Coalition</span>${mid}<span class="grow"></span>
+    ${t ? btn('say', icon('say'), '" aria-label="' + T('say_title')) + btn('mute', icon(muted ? 'mute' : 'sound'), '" aria-label="' + T('sound')) : ''}
+    ${btn('help', icon('help'), '" aria-label="' + T('how'))}${btn('lang', LANGS[1 - lang].toUpperCase())}${S ? btn('leave', `<span class="wide">${T('leave')}</span><span class="thin">✕</span>`, '" aria-label="' + T('leave')) : ''}`);
+}
+
+function drawHome() {
+  const invited = room || location.hash.slice(1);
+  put('main', `<div class="home"><div><h1>Coalition</h1><p class="tag">${T('tagline')}</p>${heroCity()}</div>
+    <div class="card panel"><div class="me">${btn('look', portrait(look, look % 8), '" aria-label="' + T('change_look'))}
+      <label>${T('your_name')}<input id="name" maxlength="14" autocomplete="nickname" value="${esc(name)}"></label></div>
+    ${invited && !LOCAL ? btn('join', `${T('join')} ${esc(invited)}`, 'go') + `<input id="code" type="hidden" value="${esc(invited)}">` : ''}
+    ${LOCAL ? '' : btn('create', `${T('create')}<small>${T('create_sub')}</small>`, invited ? 'big' : 'go big')}
+    ${btn('solo', `${T('play_now')}<small>${T('play_now_sub')}</small>`, LOCAL ? 'go big' : 'big')}
+    ${invited || LOCAL ? '' : `<div class="row"><input id="code" maxlength="4" placeholder="${T('code')}" aria-label="${T('code')}">${btn('join', T('join'))}</div>`}
+    ${btn('help', T('how'))}${LOCAL ? `<p class="soft">${T('solo_only')}</p>` : ''}</div></div>`);
+}
+function heroCity() {
+  const list = Array.from({ length: 12 }, (_, i) => ({ sector: i / 3 | 0, level: [3, 1, 2, 1, 2, 0, 2, 3, 1, 1, 2, 3][i], owner: [0, null, 3, 1, null, 2, 4, 0, null, 1, 5, null][i] }));
+  return `<svg class="hero" viewBox="-560 -130 1000 620" aria-hidden="true">${list.map((d, i) => districtArt(d, i, 3, false)).join('')}</svg>`;
+}
+
+function drawLobby() {
+  const s = S.set, host = S.host === S.you, on = S.members.filter(m => m.on).length, total = on + s.bots;
+  const pickOne = (k, list) => `<select id="set-${k}" data-set="${k}" ${host ? '' : 'disabled'}>${list.map(([v, l]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const link = (lan || location.origin) + '/#' + S.code;
+  const wifi = /\/\/(localhost|127\.|10\.|192\.168\.|172\.)/.test(link);
+  put('main', `<div class="lobby"><div class="card panel">
+    <h2>${T('invite')}</h2>${LOCAL ? '' : `<img class="qr" alt="QR" src="/qr?text=${encodeURIComponent(link)}"><p class="codebig">${S.code}</p>
+    <p class="soft">${T(wifi ? 'invite_wifi' : 'invite_link')}</p><div class="row"><input id="link" readonly value="${esc(link)}">${btn('copy', T('copy'))}</div>`}
+    <h3>${T('players_n', { n: total })}</h3><div class="people">${S.members.map((m, i) => `<div class="${m.on ? '' : 'off'}">${portrait(m.look, i)}${esc(m.name)}${i === S.host ? `<span class="soft">${T('host')}</span>` : ''}</div>`).join('')}</div></div>
+    <div class="card panel"><h2>${T('mode')}</h2><div class="choice">${['rivals', 'teams', 'coop'].map(m => btn('mode:' + m, T(m), s.mode === m ? 'on' : '', !host)).join('')}</div>
+    <div class="two"><label>${T('bots')}${pickOne('bots', Array.from({ length: 17 }, (_, i) => [i, i]))}</label>
+    <label>${T('secs')}${pickOne('secs', [[30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [0, T('no_limit')]])}</label>
+    <label>${T('length')}${pickOne('rounds', [[6, T('short')], [8, T('normal')], [12, T('long')]])}</label>
+    <label>${T('tables')}${pickOne('tables', [[0, T('auto')], ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n])])}</label></div>
+    <p class="soft">${T('tables_note')}</p>
+    ${host ? btn('start', T('start'), 'go', total < 2) : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}</div></div>`);
+}
+
+function drawGame() {
+  if (!$('stage')) {
+    for (const k in shown) if (k !== 'top') delete shown[k];
+    $('main').innerHTML = `<div id="clock"><i></i></div><div class="game"><div id="stage"><svg id="map"></svg><div id="news" class="card"></div><div id="talk"></div><div id="sheet" class="card"></div></div><div id="side"></div><div id="bar"><div id="acts"></div><div id="plan"></div><div id="goal"></div></div></div>`;
+  }
+  const t = S.table, g = t.game, me = g.players[g.me], day = g.round / g.rounds;
+  const sky = ['#4fb0b3', '#2f98a6', '#c97a5c', '#1d4457'][Math.min(3, Math.floor(day * 3.99 - .01))];
+  document.body.style.setProperty('--sea', sky);
+  drawMap(g, day > .75);
+  const news = (e, title) => `<p class="soft">${title}</p><h2 class="${g.need && e === g.event ? 'crisis' : ''}">${T(e)}</h2>`;
+  put('news', news(g.event, T('now')) + `<p>${T(g.event + '_x')} ${g.need ? `<b>${T('need', { n: g.need })}</b>` : ''}</p>` + (g.next ? `<p class="then soft">${T('next')} : <b>${T(g.next)}</b></p>` : ''));
+
+  const order = g.players.map((p, i) => i).sort((a, b) => g.players[a].press - g.players[b].press || g.players[b].votes - g.players[a].votes);
+  put('side', order.map(i => {
+    const p = g.players[i], info = [i === g.me ? T('you') : t.human[i] ? '' : T('bot'), p.press ? T('press') : '', p.team != null ? T('team_n', { n: p.team + 1 }) : ''].filter(Boolean).join(' · ');
+    return `<button class="pl ${t.ready[i] && t.phase === 'plan' ? 'done' : ''}" data-do="p:${i}">${portrait(p.look, i, p.press)}<span class="txt"><b>${esc(p.name)}</b><span>${info}</span></span>${p.press ? '' : `<span class="v">${p.votes}</span>`}</button>`;
+  }).join('') + `<div class="pl corp"><span class="m">M</span><span class="txt"><b>Meridian</b></span><span class="v">${g.corp.votes}</span></div>`
+    + (S.tables.length > 1 ? `<div class="card cities"><b>${T('other_cities')}</b>${S.tables.map((x, i) => i === t.id ? '' : `<div><span>${esc(x.city)}</span><span>${x.top ? esc(x.top[1]) + ' ' + x.top[0] : ''}</span></div>`).join('')}</div>` : ''));
+
+  const plan = t.phase === 'plan';
+  const solo = me.press ? ['twist', 'comeback'] : ['fund', 'deal', 'clean', 'serve', ...(g.linked ? ['export'] : [])];
+  put('acts', solo.map(a => `<button data-do="act:${a}:0" ${plan ? '' : 'disabled'} style="${can(a, 0) ? '' : 'opacity:.5'}"><span>${icon(a)} ${T(a)} ${price(a, 0)}</span><small>${T(a === 'serve' && !g.need ? 'serve_y' : a + '_x')}</small></button>`).join(''));
+  const slots = Array.from({ length: g.max }, (_, i) => {
+    const o = g.orders[i];
+    return o ? `<button class="slot full" data-do="drop:${i}" aria-label="${T('remove')} ${T(o.a)}" ${plan ? '' : 'disabled'}><span>${icon(o.a)} ${T(o.a)}</span>${target(o)}</button>` : `<div class="slot">${i + 1}</div>`;
+  }).join('');
+  const ready = t.ready[g.me], left = g.max - g.orders.length;
+  put('plan', slots + btn('ready', ready ? T('waiting') : left ? T('plan_left', { n: left }) : T('ready'), ready ? 'go on' : left ? 'go early' : 'go', !plan));
+  $('bar').hidden = t.phase === 'over';
+  $('news').hidden = !plan;
+  $('sheet').classList.toggle('aside', t.phase === 'report');
+  const [k, now, goal] = me.agenda;
+  put('goal', me.press ? T('comeback_x') : `${T('ambition')} : <b>${T('goal' + k)}</b> (${now}/${goal}, +6 ${T('votes')})`);
+  drawSheet(t, g);
+}
+const DISTRICT = ['campaign', 'build', 'block', 'spotlight'], PERSON = ['probe', 'pact', 'check', 'endorse'];
+const target = o => DISTRICT.includes(o.a) ? place(o.t) : PERSON.includes(o.a) ? esc(pname(o.t)) : '';
+const can = (a, t) => G().can.some(c => c[0] === a && c[1] === t);
+const cost = (a, t) => a === 'build' ? G().price.build[t] : G().price[a] || 0;
+const price = (a, t) => cost(a, t) ? `<span class="price">${cost(a, t)}${icon('money')}</span>` : '';
+const whyNot = (a, t) => G().orders.length >= G().max ? 'plan_full' : cost(a, t) > G().cash ? 'too_poor' : a === 'build' && G().districts[t].level < 3 ? 'must_lead' : 'cannot';
+
+function drawMap(g, night) {
+  const cols = g.districts.length / 4;
+  const side = innerWidth <= 760 ? 4 : 70;
+  $('map').setAttribute('preserveAspectRatio', side === 4 ? 'xMidYMax' : 'xMidYMid');
+  $('map').setAttribute('viewBox', `${-4 * TW - side} -120 ${(cols + 4) * TW + side * 1.4} ${(cols + 4) * TH + 160}`);
+  let labels = '', zones = '';
+  const tiles = g.districts.map((d, i) => {
+    const x = i % cols, y = d.sector, [a, b] = iso(x + .74, y + .74), n = place(i);
+    const mine = g.orders.filter(o => DISTRICT.includes(o.a) && o.t === i);
+    const small = innerWidth <= 760, w = n.length * (small ? 15.5 : 9.4) + 22, h = small ? 40 : 26;
+    if (x === 0) { const z = iso(-.06, y + .5); zones += `<text class="zone" x="${z[0]}" y="${z[1] - 6}">${T('sector' + y)}</text>`; }
+    labels += `<g pointer-events="none"><rect x="${a - w / 2}" y="${b - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${d.owner === null ? '#fffdf8' : color(d.owner)}" stroke="#fffdf8" stroke-width="2"/>
+      <text x="${a}" y="${b + (small ? 10 : 6)}" style="fill:${d.owner === null || d.owner % 8 === 2 && d.owner !== 255 ? '#22262e' : '#fff'}">${n}</text>`;
+    if (g.corp.targets.includes(i)) { const [p, q] = iso(x + .5, y + .5, 74); labels += `<g class="bob"><path d="M${p - 17} ${q - 17}h34v28h-9l-8 11-8-11h-9z" fill="${CORP_COLOR}" stroke="#fff" stroke-width="2"/><text x="${p}" y="${q + 5}" style="fill:#fff;font-size:20px">M</text></g>`; }
+    mine.forEach((o, k) => { labels += `<g transform="translate(${a - mine.length * 17 + k * 34 + 3} ${b + h / 2 - 2})"><circle cx="14" cy="14" r="15" fill="#fbe3d6" stroke="#d63d32" stroke-width="2.5"/><g transform="translate(4 4) scale(.84)" fill="none" stroke="#22262e" stroke-width="2.4">${ICONS[o.a]}</g></g>`; });
+    labels += '</g>';
+    return `<g class="d" data-do="d:${i}" tabindex="0" role="button" aria-label="${n}">${districtArt(d, i, cols, night)}</g>`;
+  }).join('');
+  put('map', zones + tiles + labels);
+}
+
+// ---- Sheet ----
+function action(a, t) {
+  const ok = can(a, t);
+  return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a)}<small>${T(a + '_x')}</small>${ok ? '' : `<small class="why">${T(whyNot(a, t))}</small>`}</span>${price(a, t)}</button>`;
+}
+const head = (pic, title, sub) => `<div class="head">${pic}<div><h2>${title}</h2><p class="soft">${sub}</p></div>${btn('close', '✕', 'x" aria-label="' + T('close'))}</div>`;
+
+function drawSheet(t, g) {
+  let html = '';
+  const press = g.players[g.me].press;
+  if (t.phase === 'over' && !open?.say) html = endSheet(t, g);
+  else if (t.phase === 'report' && !open?.say) html = reportSheet(t, g);
+  else if (open?.d !== undefined) {
+    const d = g.districts[open.d], l = d.level;
+    const pays = [[2 + 2 * l, 0], [0, 1 + l], [1, l], [1, l]][d.sector];
+    const list = d.inf.map((v, i) => [v, i]).concat([[d.corp, 255]]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+    html = head('', place(open.d), `${T('sector' + d.sector)}. ${T(`sector${d.sector}_x`)}`)
+      + `<p>${T('pays')} ${pays[0] ? `<span class="price">${pays[0]}${icon('money')}</span>` : ''} ${pays[1] ? `<span class="price">${pays[1]}${icon('votes')}</span>` : ''}</p>`
+      + (list.length ? `<div class="bars">${list.map(([v, i]) => `<div><span>${esc(pname(i))}</span><i style="width:${v * 11}%;background:${color(i)}"></i><b>${v}</b></div>`).join('')}</div>` : `<p class="soft">${T('nobody')}</p>`)
+      + (g.corp.targets.includes(open.d) ? `<p class="why">${T('corp_coming')}</p>` : '')
+      + (press ? ['spotlight'] : ['campaign', 'build', 'block']).map(a => action(a, open.d)).join('');
+  } else if (open?.p !== undefined && open.p !== g.me) {
+    const p = g.players[open.p];
+    html = head(portrait(p.look, open.p, p.press), esc(p.name), p.press ? T('press') : `${p.votes} ${T('votes')}`)
+      + (p.press ? '' : (press ? ['endorse', 'check'] : ['pact', 'probe']).filter(a => g.mode !== 'coop' || a === 'pact' || a === 'endorse').map(a => action(a, open.p)).join(''));
+  } else if (open?.say) {
+    const needs = k => T('say' + k, { t: '\u0000' }).includes('\u0000');
+    html = head(icon('say'), T('say_title'), '');
+    if (open.k === undefined) html += `<div class="says">${[0, 1, 2, 3, 4, 5, 6, 7].map(k => btn((needs(k) ? 'sayk:' : 'says:') + k, T('say' + k, { t: '…' }))).join('')}</div>`;
+    else html += `<p>${T('say_who')}</p><div class="says">${g.players.map((p, i) => i === g.me ? '' : btn(`says:${open.k}:${i}`, who(i))).join('')}</div>`;
+  }
+  put('sheet', html);
+}
+
+const HOT = ['scandal', 'crisis_no', 'resign', 'probe_betray', 'from_trouble', 'corp_grip'], NICE = ['crisis_ok', 'pact', 'comeback', 'sector', 'from_relief', 'serve'];
+const QUIET = ['campaign', 'corp', 'block_no', 'build_no'];
+function reportSheet(t, g) {
+  const onPlace = ['campaign', 'corp', 'block_ok', 'block_no', 'build', 'build_no', 'spotlight'];
+  const lines = [...g.log].sort((a, b) => QUIET.includes(a.k) - QUIET.includes(b.k));
+  return `<h2>${T('report')}</h2><div class="lines">${lines.map((l, i) => {
+    const v = { n: l.n };
+    if (l.p !== null) v.p = who(l.p);
+    if (onPlace.includes(l.k)) v.d = `<b>${place(l.t)}</b>`; else if (l.k === 'sector') v.s = T('sector' + l.t); else if (l.t !== null) v.t = who(l.t);
+    return `<p class="${HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : ''}" style="animation-delay:${Math.min(i, 14) * .18}s">${T('r_' + l.k, v)}</p>`;
+  }).join('')}</div>${btn('next', t.ready[g.me] ? '✓' : T('go_on'), 'go', t.ready[g.me])}`;
+}
+function endSheet(t, g) {
+  const o = g.outcome, w = o.winners, first = w[0], host = S.host === S.you;
+  const names = w.filter(i => !g.players[i].press).map(i => esc(pname(i))).join(', ');
+  const title = o.kind === 'collapse' && !w.length ? T('end_collapse0') : T('end_' + o.kind, { p: names, n: (g.players[first]?.team ?? 0) + 1 });
+  const cols = ['votes', 'agenda', 'savings', 'secrets', 'total'];
+  return `<div class="winner">${first !== undefined && o.kind !== 'coop' ? portrait(g.players[first].look, first) : ''}<h2>${title}</h2></div>
+    <table class="score"><tr><th></th>${cols.map(c => `<th>${T('row_' + c)}</th>`).join('')}</tr>
+    ${o.rows.map(r => `<tr class="${w.includes(r.p) ? 'win' : ''}"><td>${who(r.p)}</td>${cols.map(c => `<td>${r[c]}</td>`).join('')}</tr>`).join('')}
+    <tr><td>Meridian</td><td colspan="4"></td><td>${g.corp.votes}</td></tr></table>
+    ${w.filter(i => g.players[i].press && o.kind === 'player').map(i => `<p>${who(i)} : ${T('press_win')}</p>`).join('')}
+    ${!S.all_over ? `<p>${T('wait_tables')}</p>` : host ? (S.can_final ? btn('final', T('final'), 'go') : '') + btn('lobby', T('again'), S.can_final ? '' : 'go') : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}`;
+}
+
+function hear(s) {
+  const p = document.createElement('p'), v = { t: s.t === null ? '' : esc(pname(s.t)) };
+  if (!TEXT['say' + s.k]) return;
+  p.innerHTML = `${who(s.p)} ${T('say' + s.k, v)}`;
+  $('talk')?.append(p);
+  beep(700, .07);
+  setTimeout(() => p.remove(), 7000);
+}
+function showHelp() {
+  $('help').innerHTML = `<h2>${T('how')}</h2><dl>${T('help').map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${btn('okhelp', 'OK', 'go')}`;
+  $('help').showModal();
+}
+
+// ---- What the player does ----
+const orders = (list, ready = false) => send({ m: 'orders', list, ready });
+const DO = {
+  lang() { lang = 1 - lang; save('lang', LANGS[lang]); draw(); if ($('help').open) { $('help').close(); showHelp(); } },
+  help: showHelp,
+  okhelp() { $('help').close(); },
+  mute() { muted = !muted; save('muted', muted ? '1' : '0'); drawTop(); },
+  look() { look = rand(); save('look', look); draw(); },
+  create() { join(''); },
+  solo() { wantSolo = true; join(''); },
+  join() { const c = $('code').value.trim(); if (c) join(c); else $('code').focus(); },
+  leave() { send({ m: 'leave' }); S = null; keepRoom(''); document.body.style.removeProperty('--sea'); delete shown.main; draw(); },
+  copy() {
+    const e = $('link'); e.select();
+    (navigator.clipboard?.writeText(e.value) ?? Promise.reject()).catch(() => document.execCommand('copy')).then(() => toast(T('copied')));
+  },
+  mode(m) { send({ m: 'settings', s: { ...S.set, mode: m } }); },
+  start() { send({ m: 'start' }); },
+  final() { send({ m: 'final' }); },
+  lobby() { delete shown.main; document.body.style.removeProperty('--sea'); send({ m: 'lobby' }); },
+  next() { send({ m: 'next' }); },
+  d(i) { open = { d: +i }; draw(); },
+  p(i) { open = { p: +i }; draw(); },
+  close() { open = null; draw(); },
+  say() { open = open?.say ? null : { say: true }; draw(); },
+  sayk(k) { open = { say: true, k: +k }; draw(); },
+  says(k, t) { open = null; send({ m: 'say', k: +k, t: t === undefined ? null : +t }); },
+  act(a, t) {
+    if (!can(a, +t)) return toast(T(whyNot(a, +t)));
+    open = null; beep(600, .06);
+    orders([...G().orders, { a, t: +t }]);
+  },
+  drop(i) { orders(G().orders.filter((_, k) => k !== +i)); },
+  ready() { orders(G().orders, !S.table.ready[G().me]); },
+};
+function click(e) {
+  const b = e.target.closest('[data-do]');
+  if (!b || b.disabled) return;
+  const [f, ...args] = b.dataset.do.split(':');
+  DO[f](...args);
+}
+document.addEventListener('click', click);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && ['code', 'name'].includes(e.target.id)) document.querySelector('.home .go, .home [data-do=join]')?.click();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('g.d')) { e.preventDefault(); click(e); }
+  if (e.key === 'Escape' && open && open !== 'stop') DO.close();
+});
+document.addEventListener('input', e => { if (e.target.id === 'name') { name = e.target.value; save('name', name); } });
+document.addEventListener('change', e => { const k = e.target.dataset.set; if (k) send({ m: 'settings', s: { ...S.set, [k]: +e.target.value } }); });
+addEventListener('resize', () => { if (S?.table) draw(); });
+
+let lastTick = 0;
+setInterval(() => {
+  const c = $('clock');
+  if (!c) return;
+  const left = endsAt ? Math.max(0, endsAt - Date.now()) : 0, sec = Math.ceil(left / 1000);
+  c.firstChild.style.width = 100 * left / lasts + '%';
+  const hurry = S?.table?.phase === 'plan' && left > 0 && sec <= 10;
+  c.classList.toggle('hurry', hurry);
+  if (hurry && sec <= 5 && sec !== lastTick) { lastTick = sec; beep(880, .05); }
+}, 200);
+
+draw();
+connect();
+if (!LOCAL) fetch('/lan').then(r => r.json()).then(u => { if (/^(localhost|127\.)/.test(location.hostname)) { lan = u; if (S) draw(); } }).catch(() => {});

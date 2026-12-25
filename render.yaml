@@ -1,0 +1,5 @@
+services:
+  - type: web
+    name: coalition
+    runtime: docker
+    plan: free
