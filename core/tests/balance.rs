@@ -355,6 +355,8 @@ fn every_change_is_explained() {
             g.resolve();
             for p in 0..5 {
                 let sum = g.ledger[p].iter().fold(before[p], |s, l| (s.0 + l.1, s.1 + l.2));
+                let q = &g.players[p];
+                assert!(!q.press || q.story.is_none() && q.secrets == 0, "the press has no scandals");
                 assert_eq!(sum, (g.players[p].votes, g.players[p].money), "{:?}", g.ledger[p]);
             }
             assert_eq!(city + g.city_why.iter().map(|w| w.1).sum::<i32>(), g.city);

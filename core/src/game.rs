@@ -188,6 +188,14 @@ pub struct Player {
     pub orders: Vec<Order>,
 }
 
+impl Player {
+    /// Nobody cares about the secrets of a former candidate.
+    fn retire(&mut self) {
+        (self.secrets, self.story, self.hot) = (0, None, false);
+        self.dirt.clear();
+    }
+}
+
 #[derive(Clone, Serialize)]
 pub struct District {
     pub sector: u8,
@@ -626,7 +634,7 @@ impl Game {
                 }
             }
             let q = &mut self.players[p];
-            q.story = None;
+            q.retire();
             (q.press, q.votes, q.money, q.cred, q.ally, q.endorsed) = (true, 0, 0, 0, None, ally.map(|a| a as u8));
         }
         self.update_owners();
@@ -1277,7 +1285,7 @@ impl Game {
         for &p in &fallen {
             let q = &mut self.players[p];
             q.press = true;
-            q.story = None;
+            q.retire();
             q.votes = 0;
             q.cred = 0;
             q.endorsed = None;
