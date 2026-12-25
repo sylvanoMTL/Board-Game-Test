@@ -8,6 +8,12 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let max = if me.press { PRESS_ORDERS } else { g.actions - (level == 0) as usize };
     let noise = [500, 350, 50][level.min(2)];
     let mut list = vec![];
+    // A story about me: deny what is false, buy silence if rich, or else apologise.
+    if let Some(s) = &me.story {
+        let a = if s.fake { Act::Deny } else if s.votes > 3 && me.money >= s.hush() + 6 && level > 0 { Act::Hush } else { Act::Sorry };
+        list.push(Order { a, t: 0 });
+    }
+    let max = max + list.len();
     // Everybody does their share in a crisis: people make the difference.
     let n = g.active().len().max(1) as i32;
     let share = (g.need() + n) / (2 * n);
@@ -26,7 +32,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             }
         };
         let last = g.round == g.rounds;
-        let spent: i32 = list.iter().map(|o| g.cost(*o)).sum();
+        let spent: i32 = list.iter().map(|o| g.price(p, *o)).sum();
         let cash = me.money - spent;
         for (i, d) in g.districts.iter().enumerate() {
             let mine = d.inf[p] + 2 * list.iter().filter(|o| o.a == Act::Campaign && o.t as usize == i).count() as i32;

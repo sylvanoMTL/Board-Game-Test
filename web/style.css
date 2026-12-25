@@ -195,3 +195,6 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 @media (max-width: 760px) { #sheet > :first-child:not(.head) { padding-top: 12px; } }
 .playing #top button:not(.city) { min-width: 30px; }
 @media (max-height: 520px) { .playing #top .logo, .playing #top .stat small:not(.keep) { display: none; } .playing #top { padding: 6px 12px; } .playing #top .wide { display: none; } .playing #top .thin { display: inline; } .playing #top { gap: 2px 8px; } }
+.mystory { display: flex; gap: 8px; align-items: center; width: 100%; background: #fbd9d0; text-align: start; margin-bottom: 6px; padding: 8px 10px; font-size: 14px; }
+#sheet ul { margin: 2px 0; padding-inline-start: 20px; }
+@media (max-width: 760px), (max-height: 520px) { .playing #top .city { padding: 0; min-height: 44px; margin: -10px 0; } }

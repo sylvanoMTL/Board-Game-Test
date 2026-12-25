@@ -122,6 +122,7 @@ fn dirty_tricks() {
     let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 4);
     g.players[0].money = 30;
+    g.round = 3;
     // No raid without a Services district.
     g.set_orders(0, &[Order { a: Act::Raid, t: 1 }], false);
     assert!(g.players[0].orders.is_empty());
@@ -230,6 +231,7 @@ fn places_have_powers() {
         g.districts[at(x)].inf[p] = 5;
     };
     let price = |g: &Game, k: &str| g.view(0, false)["price"][k].as_i64().unwrap();
+    g.round = 3;
     // Police: free raids for the leader, and nobody can raid them.
     let raid = |t| Order { a: Act::Raid, t };
     give(&mut g, HOSPITAL, 0);
@@ -298,6 +300,7 @@ fn alliances_last_and_keep_off_each_other() {
     g.resolve();
     assert_eq!((g.players[0].ally, g.players[1].ally), (Some(1), Some(0)));
     g.districts[5].owner = Some(1);
+    g.round = 3;
     assert!(!g.allowed(0, &[], o(Act::Campaign, 5), false), "not where my ally leads");
     assert!(!g.allowed(0, &[], o(Act::Smear, 1), false) && !g.allowed(0, &[], o(Act::Pact, 2), false));
     assert!(!g.allowed(2, &[], o(Act::Pact, 1), false), "one ally only");
@@ -306,6 +309,7 @@ fn alliances_last_and_keep_off_each_other() {
     g.set_orders(1, &[o(Act::Campaign, 0)], false);
     g.resolve();
     assert_eq!(g.log.iter().filter(|l| l.k == "aside").count(), 1);
+    g.round = 3;
     // Betrayal is possible, in the same week.
     g.set_orders(0, &[o(Act::Break, 1), o(Act::Smear, 1)], false);
     assert_eq!(g.players[0].orders.len(), 2);
@@ -353,7 +357,53 @@ fn every_change_is_explained() {
                 let sum = g.ledger[p].iter().fold(before[p], |s, l| (s.0 + l.1, s.1 + l.2));
                 assert_eq!(sum, (g.players[p].votes, g.players[p].money), "{:?}", g.ledger[p]);
             }
-            assert_eq!((city + g.city_why.iter().map(|w| w.1).sum::<i32>()).min(MAX_CITY), g.city);
+            assert_eq!(city + g.city_why.iter().map(|w| w.1).sum::<i32>(), g.city);
+        }
+    }
+}
+
+/// Nobody loses votes to a scandal without a warning, a reason and a choice.
+#[test]
+fn scandals_warn_before_they_strike() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a, t| Order { a, t };
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
+    g.players[0].money = 40;
+    assert!(!g.allowed(0, &[], o(Act::Probe, 1), false), "the start is quiet");
+    g.round = 3;
+    g.deck = vec![Event::Boom; 12];
+    (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1), ("deal", 2)]);
+    g.set_orders(0, &[o(Act::Probe, 1), o(Act::Smear, 2)], false);
+    g.resolve();
+    assert!(g.ledger.iter().flatten().all(|l| l.0 != "scandal"), "only a warning");
+    let story = g.players[1].story.clone().unwrap();
+    assert_eq!((story.why, story.by, story.votes, story.fake), ("probe", Some(0), 4, false));
+    let loss = |g: &Game, p: usize| g.ledger[p].iter().find(|l| l.0 == "scandal").map_or((0, 0), |l| (l.1, l.2));
+    for (answer, votes, money, secrets) in [(None, -4, 0, 0), (Some(Act::Sorry), -2, 0, 0), (Some(Act::Deny), -6, 0, 0), (Some(Act::Hush), 0, -7, 3)] {
+        let mut g = g.clone();
+        g.players[1].money = 20;
+        // An answer does not use up an action.
+        let mut list = vec![o(Act::Fund, 0); g.actions];
+        list.extend(answer.map(|a| o(a, 0)));
+        g.set_orders(1, &list, false);
+        assert_eq!(g.players[1].orders.len(), list.len());
+        g.resolve();
+        assert_eq!((loss(&g, 1), g.players[1].secrets), ((votes, money), secrets), "{answer:?}");
+        assert!(g.players[1].story.is_none());
+    }
+    // A false rumour, denied by somebody with clean hands.
+    assert!(g.players[2].story.as_ref().unwrap().fake);
+    g.set_orders(2, &[o(Act::Deny, 0)], false);
+    g.resolve();
+    assert_eq!(loss(&g, 2), (-1, 0));
+}
+
+#[test]
+fn no_digging_at_the_start() {
+    for seed in 0..300 {
+        for rounds in [8, 12, 24] {
+            let g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, rounds, 0, 0, seed);
+            assert!(g.deck[..=quiet(rounds) as usize].iter().all(|e| !matches!(e, Event::Audit | Event::Leaks)));
         }
     }
 }

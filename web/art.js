@@ -69,7 +69,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.500-3 3.500v1.500M12 17v.5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M19 7q3 5 0 10"/>',
 };
-Object.assign(ICONS, { break: ICONS.pact + '<path d="M13 2l-3 7 4 3-3 9"/>', rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
+Object.assign(ICONS, { hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, break: ICONS.pact + '<path d="M13 2l-3 7 4 3-3 9"/>', rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----
