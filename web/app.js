@@ -170,7 +170,7 @@ function drawLobby() {
 function drawGame() {
   if (!$('stage')) {
     for (const k in shown) if (k !== 'top') delete shown[k];
-    $('main').innerHTML = `<div id="clock"><i></i></div><div class="game"><div id="stage"><svg id="map"></svg><div id="news" class="card"></div><div id="talk"></div><div id="sheet" class="card"></div></div><div id="side"></div><div id="bar"><div id="acts"></div><div id="plan"></div><div id="goal"></div></div></div>`;
+    $('main').innerHTML = `<div id="clock"><i></i></div><div class="game"><div id="stage"><svg id="map"></svg><div id="news" class="card"></div><div id="talk"></div><div id="shade" data-do="close" hidden></div><div id="sheet" class="card"></div></div><div id="side"></div><div id="bar"><div id="acts"></div><div id="plan"></div><div id="goal"></div></div></div>`;
   }
   const t = S.table, g = t.game, me = g.players[g.me], day = g.round / g.rounds;
   const sky = ['#4fb0b3', '#2f98a6', '#c97a5c', '#1d4457'][Math.min(3, Math.floor(day * 3.99 - .01))];
@@ -261,7 +261,12 @@ function drawSheet(t, g) {
     if (open.k === undefined) html += `<div class="says">${[0, 1, 2, 3, 4, 5, 6, 7].map(k => btn((needs(k) ? 'sayk:' : 'says:') + k, T('say' + k, { t: '…' }))).join('')}</div>`;
     else html += `<p>${T('say_who')}</p><div class="says">${g.players.map((p, i) => i === g.me ? '' : btn(`says:${open.k}:${i}`, who(i))).join('')}</div>`;
   }
-  put('sheet', html);
+  const closable = html && open;
+  // What is already planned here can be cancelled here.
+  const planned = closable && !open.say ? g.orders.map((o, i) => [o, i]).filter(([o]) => o.t === (open.d ?? open.p) && (open.d !== undefined ? DISTRICT : PERSON).includes(o.a)) : [];
+  if (closable) html += planned.map(([o, i]) => `<button class="act mine" data-do="drop:${i}">${icon(o.a)}<span>${T(o.a)}<small>${T('in_plan')}</small></span>✕</button>`).join('') + btn('close', T(planned.length ? 'close' : 'cancel'));
+  $('shade').hidden = !closable;
+  if (put('sheet', html)) $('sheet').scrollTop = 0;
 }
 
 const HOT = ['scandal', 'crisis_no', 'resign', 'probe_betray', 'from_trouble', 'corp_grip'], NICE = ['crisis_ok', 'pact', 'comeback', 'sector', 'from_relief', 'serve'];
@@ -339,6 +344,8 @@ const DO = {
 };
 function click(e) {
   const b = e.target.closest('[data-do]');
+  // A tap beside the sheet closes it.
+  if (!b && open && open !== 'stop' && e.target.closest('#stage') && !e.target.closest('#sheet')) return DO.close();
   if (!b || b.disabled) return;
   const [f, ...args] = b.dataset.do.split(':');
   DO[f](...args);

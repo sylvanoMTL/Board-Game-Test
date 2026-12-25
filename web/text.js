@@ -68,6 +68,8 @@ const TEXT = {
   plan_help: ['Tap a district, a player, or a button below.', 'Touchez un quartier, un joueur ou un bouton ci-dessous.'],
   ready: ['I’m ready', 'Je suis prêt·e'],
   waiting: ['Waiting for the others. Tap to change your plan', 'On attend les autres. Touchez pour modifier'],
+  cancel: ['Cancel', 'Annuler'],
+  in_plan: ['In your plan. Tap to cancel', 'Dans votre plan. Touchez pour annuler'],
   remove: ['Remove', 'Retirer'],
   close: ['Close', 'Fermer'],
   must_lead: ['You must lead this district, or campaign here first', 'Il faut diriger ce quartier, ou y faire campagne d’abord'],
