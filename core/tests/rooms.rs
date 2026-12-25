@@ -93,3 +93,27 @@ fn twenty_people_play_linked_tables_then_a_final() {
     assert_eq!(players.iter().filter(|p| p["press"] == false).count(), 6);
     assert_eq!(players.len(), 20, "everybody takes part in the final");
 }
+
+#[test]
+fn a_pact_offer_waits_for_an_answer() {
+    let (mut n, _) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
+    n.send(1, json!({"m":"start"}));
+    let seat = |n: &Net, c: u64| n.last[&c]["table"]["game"]["me"].as_u64().unwrap();
+    let (one, two) = (seat(&n, 1), seat(&n, 2));
+    for yes in [true, false] {
+        // The same two cannot make a pact twice in a row, so 3 asks the second time.
+        let (from, c) = if yes { (one, 1) } else { (seat(&n, 3), 3) };
+        for i in 1..=3 {
+            let list = if i == c { json!([{"a":"pact","t":two}]) } else { json!([]) };
+            n.send(i, json!({"m":"orders","list":list,"ready":true}));
+        }
+        assert_eq!(n.last[&2]["table"]["phase"], "offers");
+        assert_eq!(n.last[&2]["table"]["game"]["offers"], json!([from]));
+        assert_eq!(n.last[&1]["table"]["game"]["offers"], json!([]), "only the person asked can see it");
+        n.send(2, json!({"m":"answer","from": if yes { json!(from) } else { Value::Null }}));
+        assert_eq!(n.last[&2]["table"]["phase"], "report");
+        let log = n.last[&2]["table"]["game"]["log"].to_string();
+        assert!(log.contains(if yes { "\"pact\"" } else { "\"pact_no\"" }));
+        n.wait(30_000);
+    }
+}

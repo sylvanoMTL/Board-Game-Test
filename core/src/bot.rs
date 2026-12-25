@@ -92,3 +92,16 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     }
     list
 }
+
+/// Bots like pacts, except with somebody who is clearly ahead.
+pub fn answer(g: &mut Game, p: usize, rng: &mut Rng) {
+    let mine: Vec<u8> = g.offers().iter().filter(|o| o.1 as usize == p).map(|o| o.0).collect();
+    let me = &g.players[p];
+    let mut friendly = |&f: &u8| {
+        let mate = g.mode == Mode::Coop || g.mode == Mode::Teams && g.players[f as usize].team == me.team;
+        mate || g.polls[f as usize] <= me.votes + 6 && rng.below(4) > 0
+    };
+    if let Some(from) = mine.into_iter().find(|f| friendly(f)) {
+        g.accept(from, p as u8);
+    }
+}

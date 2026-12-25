@@ -22,6 +22,8 @@ enum Msg {
     Start,
     Orders { list: Vec<Order>, ready: bool },
     Themes { list: Vec<u8> },
+    /// Yes to the pact offered by `from`, or no to all.
+    Answer { from: Option<u8> },
     Next,
     Say { k: u8, t: Option<u8> },
     Final,
@@ -55,6 +57,7 @@ struct Member {
 #[derive(PartialEq, Clone, Copy)]
 enum Phase {
     Plan,
+    Offers, // pact offers wait for an answer
     Report,
     Over,
 }
@@ -132,6 +135,17 @@ impl Hub {
             Msg::Themes { list } => {
                 if let Some((t, p)) = room.members[me].seat {
                     room.tables[t].game.set_themes(p, &list);
+                }
+            }
+            Msg::Answer { from } => {
+                if let Some((t, p)) = room.members[me].seat {
+                    let table = &mut room.tables[t];
+                    if table.phase == Phase::Offers && !table.ready[p] {
+                        if let Some(f) = from {
+                            table.game.accept(f, p as u8);
+                        }
+                        table.ready[p] = true;
+                    }
                 }
             }
             Msg::Next => {
@@ -269,10 +283,21 @@ impl Hub {
                 table.plan(now, room.set.secs);
                 continue;
             }
-            for p in 0..table.game.players.len() {
-                if !humans.contains(&p) {
+            if table.phase == Phase::Plan {
+                let bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p)).collect();
+                for &p in &bots {
                     let o = bot::orders(&table.game, p, linked, room.set.level, &mut self.rng);
                     table.game.set_orders(p, &o, linked);
+                }
+                for &p in &bots {
+                    bot::answer(&mut table.game, p, &mut self.rng);
+                }
+                let asked: Vec<usize> = table.game.offers().iter().map(|o| o.1 as usize).filter(|p| humans.contains(p)).collect();
+                if !asked.is_empty() {
+                    table.phase = Phase::Offers;
+                    table.ready = (0..table.game.players.len()).map(|p| !asked.contains(&p)).collect();
+                    table.deadline = if room.set.secs == 0 { None } else { Some(now + 15_000) };
+                    continue;
                 }
             }
             table.game.resolve();
@@ -329,7 +354,7 @@ impl Hub {
                     .collect();
                 json!({
                     "id": t, "city": x.city, "says": x.says, "ready": x.ready, "human": on,
-                    "phase": match x.phase { Phase::Plan => "plan", Phase::Report => "report", Phase::Over => "over" },
+                    "phase": match x.phase { Phase::Plan => "plan", Phase::Offers => "offers", Phase::Report => "report", Phase::Over => "over" },
                     "left": x.deadline.map(|d| d.saturating_sub(now)),
                     "game": x.game.view(p, room.linked()),
                 })

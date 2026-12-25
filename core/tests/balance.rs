@@ -14,6 +14,7 @@ fn play(n: usize, mode: Mode, rounds: u32, size: usize, seed: u64) -> (Game, usi
             g.set_orders(p, &o, false);
             assert_eq!(g.players[p].orders, o, "a bot must only give legal orders");
         }
+        (0..n).for_each(|p| bot::answer(&mut g, p, &mut rng));
         g.resolve();
         falls += g.log.iter().filter(|l| l.k == "resign").count();
         for p in &g.players {
@@ -196,14 +197,20 @@ fn difficulty() {
 fn themes_and_polls() {
     let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 4);
-    g.debate = vec![5, 4, 1, 1, 1, 1];
     g.set_themes(0, &[0, 1]);
     assert!(g.players[0].themes.is_empty(), "three themes, no less");
     g.set_themes(0, &[2, 3, 4]);
     g.set_orders(0, &[Order { a: Act::Divert, t: 2 }, Order { a: Act::Poll, t: 0 }], false);
     g.set_orders(1, &[Order { a: Act::Rig, t: 1 }], false);
     g.resolve();
-    assert_eq!(g.debate.iter().filter(|d| **d > 9 || **d < 0).count(), 0);
+    // Without anybody pushing, a theme never jumps.
+    for _ in 0..6 {
+        g.city = 10;
+        let before = g.debate.clone();
+        g.resolve();
+        assert!(g.debate.iter().zip(&before).all(|(a, b)| (a - b).abs() <= 8 && (0..=100).contains(a)));
+        g.players[0].informed = true;
+    }
     // The poll buyer sees the truth, the others only what is published.
     for i in 0..3 {
         assert_eq!(g.view(0, false)["players"][i]["votes"], g.players[i].votes);
@@ -211,4 +218,36 @@ fn themes_and_polls() {
     assert_eq!(g.view(2, false)["players"][1]["votes"], g.polls[1]);
     assert_eq!(g.view(2, false)["players"][1]["exact"], false);
     assert!(g.players.iter().all(|p| p.themes.len() == 3));
+}
+
+#[test]
+fn places_have_powers() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 8, 5, 0, 4);
+    let at = |x: Place| x.0 as usize * 5 + x.1;
+    let give = |g: &mut Game, x: Place, p: usize| {
+        g.districts[at(x)].owner = Some(p as u8);
+        g.districts[at(x)].inf[p] = 5;
+    };
+    let price = |g: &Game, k: &str| g.view(0, false)["price"][k].as_i64().unwrap();
+    // Police: free raids for the leader, and nobody can raid them.
+    let raid = |t| Order { a: Act::Raid, t };
+    give(&mut g, HOSPITAL, 0);
+    assert!(g.allowed(0, &[], raid(1), false) && price(&g, "raid") == 4);
+    give(&mut g, POLICE, 1);
+    assert!(!g.allowed(0, &[], raid(1), false));
+    give(&mut g, POLICE, 0);
+    g.districts[at(POLICE)].inf[1] = 0;
+    assert_eq!(price(&g, "raid"), 0);
+    // University: exact votes without paying.
+    assert_eq!(g.view(0, false)["players"][1]["exact"], false);
+    give(&mut g, UNIVERSITY, 0);
+    assert_eq!(g.view(0, false)["players"][1]["exact"], true);
+    // Power & Water: two other politicians pay one each, on top of the usual income.
+    let mut dry = g.clone();
+    give(&mut g, POWER, 0);
+    g.resolve();
+    dry.resolve();
+    let usual = 1; // any Services district pays 1 money
+    assert_eq!(g.players[0].money - dry.players[0].money, usual + 2);
 }

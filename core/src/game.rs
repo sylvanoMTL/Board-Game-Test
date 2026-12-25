@@ -16,6 +16,30 @@ pub const HOUSING: u8 = 1;
 pub const MEDIA: u8 = 2;
 pub const WORKS: u8 = 3;
 
+/// Every place has its own power for its leader: (sector, column).
+/// The words are `power00`... in web/text.js.
+pub type Place = (u8, usize);
+pub const EXCHANGE: Place = (BUSINESS, 0); // interest on savings
+pub const HARBOUR: Place = (BUSINESS, 1); // raising money gives more
+pub const TECH: Place = (BUSINESS, 2); // cheaper building
+pub const MARKET: Place = (BUSINESS, 3); // money for each pair of districts
+pub const DOCKS: Place = (BUSINESS, 4); // shady deals give more
+pub const HILLSIDE: Place = (HOUSING, 0); // rich donors
+pub const RIVERSIDE: Place = (HOUSING, 1); // cheaper public events
+pub const OLD_TOWN: Place = (HOUSING, 2); // influence fades less
+pub const LANES: Place = (HOUSING, 3); // better campaigns in Housing
+pub const PARKSIDE: Place = (HOUSING, 4); // votes every round
+pub const BROADCAST: Place = (MEDIA, 0); // flattering polls
+pub const UNIVERSITY: Place = (MEDIA, 1); // a real poll every round
+pub const MUSEUM: Place = (MEDIA, 2); // votes every round
+pub const THEATRE: Place = (MEDIA, 3); // public events give more votes
+pub const PRINT: Place = (MEDIA, 4); // rumours hurt more
+pub const POWER: Place = (WORKS, 0); // the others pay their bills
+pub const HOSPITAL: Place = (WORKS, 1); // helping gives more votes
+pub const POLICE: Place = (WORKS, 2); // free raids, and none against you
+pub const FIRE: Place = (WORKS, 3); // helping counts more, no crisis damage
+pub const STATION: Place = (WORKS, 4); // cheaper campaigns
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
@@ -95,19 +119,24 @@ const NEWS: [Event; 8] = [Polls, Grants, Audit, Boom, Festival, Baby, Leaks, Don
 /// Events that people can bring about.
 pub const STRINGS: [Event; 8] = [Strike, Polls, Grants, Audit, Festival, Leaks, Donors, Boom];
 
-/// Themes of the public debate: jobs, housing, education, health, safety, environment.
-pub const THEMES: usize = 6;
+/// Themes of the public debate: jobs, housing, education, health, safety, environment,
+/// sport, science, culture, transport, taxes, tourism.
+pub const THEMES: usize = 12;
 
 impl Event {
     /// Theme that everybody talks about after this event.
     fn theme(self) -> usize {
         match self {
-            Strike | Boom | Donors => 0,
+            Boom | Donors => 0,
             Baby | Grants => 1,
-            Festival | Polls => 2,
+            Polls => 2,
             Hospital => 3,
-            Blackout | Audit | Leaks => 4,
+            Leaks => 4,
             Flood => 5,
+            Blackout => 7,
+            Festival => 8,
+            Strike => 9,
+            Audit => 10,
         }
     }
     /// Sector damaged when the crisis is not solved.
@@ -199,7 +228,9 @@ pub struct Game {
     pub corp_ads: i32, // votes Meridian buys each round, 0 in easy games
     pub corp_targets: Vec<u8>, // announced one round ahead
     pub deck: Vec<Event>,      // deck[round-1] is the current event
-    pub debate: Vec<i32>,      // attention given to each theme, 0 to 9
+    pub debate: Vec<i32>,      // attention given to each theme, 0 to 100
+    pub trend: Vec<i32>,       // how much each theme moves per round
+    pub accepted: Vec<(u8, u8)>, // pact offers accepted this round: from, to
     pub polls: Vec<i32>,       // published votes: approximate, sometimes faked
     pub extra_need: i32,       // trouble sent by another table
     pub free_probe: bool,
@@ -269,10 +300,13 @@ impl Game {
             }
         }
         // One central theme, the others a little behind.
-        let mut debate: Vec<i32> = (0..THEMES).map(|_| 1 + rng.below(3) as i32).collect();
-        debate[rng.below(THEMES)] = 5;
+        let mut debate: Vec<i32> = (0..THEMES).map(|_| 15 + rng.below(35) as i32).collect();
+        debate[rng.below(THEMES)] = 70;
+        let trend = (0..THEMES).map(|_| rng.below(9) as i32 - 4).collect();
         let mut g = Game {
             debate,
+            trend,
+            accepted: vec![],
             polls: vec![5; n],
             mode,
             round: 1,
@@ -282,7 +316,7 @@ impl Game {
             players,
             districts,
             corp_votes: 5,
-            corp_ads: 2,
+            corp_ads: 3,
             corp_targets: vec![],
             deck,
             extra_need: 0,
@@ -323,6 +357,12 @@ impl Game {
     pub fn owned(&self, p: u8, sector: Option<u8>) -> i32 {
         self.districts.iter().filter(|d| d.owner == Some(p) && sector.map_or(true, |s| d.sector == s)).count() as i32
     }
+    /// Does player `p` lead this place?
+    pub fn has(&self, p: usize, place: Place) -> bool {
+        let cols = self.districts.len() / 4;
+        place.1 < cols && self.districts[place.0 as usize * cols + place.1].owner == Some(p as u8)
+    }
+
     /// Size of the largest group of touching districts, any shape.
     pub fn block(&self, p: u8) -> usize {
         let cols = self.districts.len() / 4;
@@ -375,7 +415,16 @@ impl Game {
 
     fn price(&self, p: usize, o: Order) -> i32 {
         // The press does not pay to change the news.
-        if o.a == Act::Twist && !self.players[p].press { 3 } else { self.cost(o) }
+        let base = self.cost(o);
+        let off = match o.a {
+            Act::Twist if !self.players[p].press => -3,
+            Act::Build if self.has(p, TECH) => 1,
+            Act::Campaign if self.has(p, STATION) => 1,
+            Act::Rally if self.has(p, RIVERSIDE) => 2,
+            Act::Raid if self.has(p, POLICE) => base,
+            _ => 0,
+        };
+        (base - off).max(0)
     }
 
     /// Can player `p` add order `o` to `list`?
@@ -411,7 +460,7 @@ impl Game {
             Act::Fan => rival && same == 0 && self.players[t].hot,
             Act::Exploit => !twice && self.event().crisis().is_some() && self.mode != Mode::Coop,
             // The police only listen to those who lead a Services district.
-            Act::Raid => rival && !twice && self.owned(p as u8, Some(WORKS)) > 0,
+            Act::Raid => rival && !twice && self.owned(p as u8, Some(WORKS)) > 0 && !self.has(t, POLICE),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
             Act::Pact => person && !twice && me.last_pact != Some(o.t),
             Act::Clean | Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
@@ -451,6 +500,21 @@ impl Game {
         l
     }
 
+    /// Pact offers that are waiting for a yes or a no: (from, to).
+    pub fn offers(&self) -> Vec<(u8, u8)> {
+        let all: Vec<(u8, u8)> = (0..self.players.len())
+            .flat_map(|p| self.players[p].orders.iter().filter(|o| o.a == Act::Pact).map(move |o| (p as u8, o.t)))
+            .collect();
+        all.iter().copied().filter(|&(p, t)| !all.contains(&(t, p))).collect()
+    }
+
+    /// One offer can be accepted per round; accepting costs no action.
+    pub fn accept(&mut self, from: u8, to: u8) {
+        if self.offers().contains(&(from, to)) && !self.accepted.iter().any(|a| a.1 == to) {
+            self.accepted.push((from, to));
+        }
+    }
+
     fn say(&mut self, k: &'static str, p: Option<usize>, t: Option<usize>, n: i32) {
         let u = |x: usize| x.min(255) as u8;
         self.log.push(Line { k, p: p.map(u), t: t.map(u), n });
@@ -488,8 +552,8 @@ impl Game {
         let was_press: Vec<bool> = self.players.iter().map(|p| p.press).collect();
         let all: Vec<(usize, Order)> =
             (0..self.players.len()).flat_map(|p| self.players[p].orders.iter().map(move |o| (p, *o))).collect();
-        for (p, o) in &all {
-            let c = self.price(*p, *o);
+        let paid: Vec<i32> = all.iter().map(|(p, o)| self.price(*p, *o)).collect();
+        for ((p, _), c) in all.iter().zip(&paid) {
             self.players[*p].money -= c;
         }
         let with = |a: Act| all.iter().filter(move |x| x.1.a == a).map(|x| (x.0, x.1.t as usize)).collect::<Vec<_>>();
@@ -526,6 +590,7 @@ impl Game {
         let push = if event == Polls { 3 } else { 2 };
         for (p, d) in with(Act::Campaign) {
             if !stopped(p, d) {
+                let push = push + (self.districts[d].sector == HOUSING && self.has(p, LANES)) as i32;
                 let i = &mut self.districts[d].inf[p];
                 *i = (*i + push).min(9);
                 self.say("campaign", Some(p), Some(d), push);
@@ -536,8 +601,9 @@ impl Game {
             for d in self.districts.iter_mut().filter(|d| d.inf[p] > 0) {
                 d.inf[p] = d.inf[p].max((d.inf[p] + 1).min(5));
             }
-            self.players[p].votes += 1;
-            self.say("rally", Some(p), None, 1);
+            let v = if self.has(p, THEATRE) { 3 } else { 1 };
+            self.players[p].votes += v;
+            self.say("rally", Some(p), None, v);
         }
         for &d in &targets {
             let d = d as usize;
@@ -553,7 +619,8 @@ impl Game {
         for (p, d) in with(Act::Build) {
             let o = Order { a: Act::Build, t: d as u8 };
             if stopped(p, d) || self.districts[d].owner != Some(p as u8) {
-                self.players[p].money += self.cost(o);
+                let i = all.iter().position(|x| *x == (p, o)).unwrap();
+                self.players[p].money += paid[i];
                 self.say("build_no", Some(p), Some(d), 0);
             } else {
                 self.districts[d].level += 1;
@@ -574,11 +641,11 @@ impl Game {
         // 4. Money, clean or not.
         let fund = if event == Donors { 6 } else { 4 };
         for (p, _) in with(Act::Fund) {
-            self.players[p].money += fund;
+            self.players[p].money += fund + self.has(p, HARBOUR) as i32 * 2;
         }
         let deals = with(Act::Deal);
         for (p, _) in &deals {
-            self.players[*p].money += 8;
+            self.players[*p].money += 8 + self.has(*p, DOCKS) as i32 * 3;
             self.players[*p].secrets += 1;
         }
         // Every dirty trick leaves a trace: one secret.
@@ -612,8 +679,9 @@ impl Game {
                 self.say("smear_shield", Some(p), Some(t), 3);
             } else if hurt[t] < 2 {
                 hurt[t] += 1;
-                self.players[t].votes -= 2;
-                self.say("smear", None, Some(t), 2);
+                let v = 2 + self.has(p, PRINT) as i32;
+                self.players[t].votes -= v;
+                self.say("smear", None, Some(t), v);
             }
         }
 
@@ -622,8 +690,9 @@ impl Game {
             self.players[p].informed = true;
         }
         for (p, t) in with(Act::Divert) {
-            let force = 2 + (self.owned(p as u8, Some(MEDIA)) > 0) as i32;
-            self.debate[t] = (self.debate[t] + force).min(9);
+            let force = 12 + (self.owned(p as u8, Some(MEDIA)) > 0) as i32 * 6;
+            self.debate[t] = (self.debate[t] + force).min(100);
+            self.trend[t] += 3;
             shield_talk[p] = true;
             self.say("divert", Some(p), Some(t), force);
         }
@@ -644,7 +713,9 @@ impl Game {
         }
 
         // 6. Investigations, by rivals, by the press, or by the auditors.
-        let pacts = with(Act::Pact);
+        let mut pacts = with(Act::Pact);
+        let yes: Vec<_> = std::mem::take(&mut self.accepted).iter().map(|&(p, t)| (t as usize, p as usize)).collect();
+        pacts.extend(yes);
         let secrets: Vec<i32> = self.players.iter().map(|p| p.secrets).collect();
         let mut exposed = vec![0; self.players.len()];
         for (p, t) in with(Act::Probe) {
@@ -733,9 +804,10 @@ impl Game {
 
         // 8. Serving the city, and the crisis if there is one.
         let serves = with(Act::Serve);
-        let effort: i32 = serves.iter().map(|(p, _)| 2 + self.owned(*p as u8, Some(WORKS)).min(2)).sum();
+        let effort: i32 = serves.iter().map(|(p, _)| 2 + self.owned(*p as u8, Some(WORKS)).min(2) + self.has(*p, FIRE) as i32).sum();
         for (p, _) in &serves {
             self.players[*p].served += 1;
+            self.players[*p].votes += self.has(*p, HOSPITAL) as i32;
         }
         if let Some(sector) = event.crisis() {
             let need = need + 2 * exploits.len().min(2) as i32;
@@ -758,7 +830,8 @@ impl Game {
                 for p in self.active() {
                     self.players[p].votes -= 1;
                 }
-                for d in self.districts.iter_mut().filter(|d| d.sector == sector) {
+                let safe = self.active().into_iter().find(|&p| self.has(p, FIRE)).map(|p| p as u8);
+                for d in self.districts.iter_mut().filter(|d| d.sector == sector && (safe.is_none() || d.owner != safe)) {
                     d.level = d.level.saturating_sub(1);
                 }
                 self.say("crisis_no", None, None, effort);
@@ -825,6 +898,17 @@ impl Game {
                 None => {}
             }
         }
+        // Special places.
+        let active = self.active();
+        for &p in &active {
+            let mut money = 0;
+            if self.has(p, EXCHANGE) { money += (self.players[p].money / 8).min(3) }
+            if self.has(p, MARKET) { money += self.owned(p as u8, None) / 2 }
+            if self.has(p, HILLSIDE) { money += 2 }
+            if self.has(p, POWER) { money += (active.len() as i32 - 1).clamp(1, 4) }
+            self.players[p].money += money;
+            self.players[p].votes += self.has(p, PARKSIDE) as i32 + self.has(p, MUSEUM) as i32;
+        }
         for s in 0..4u8 {
             let size = self.districts.len() as i32 / 4;
             for p in self.active() {
@@ -849,9 +933,9 @@ impl Game {
             self.say("corp_grip", None, None, 1);
         }
 
-        // The two hottest themes bring votes to those who defend them.
+        // The three hottest themes bring votes to those who defend them.
         let hot = self.hottest();
-        for (rank, gain) in [(0, 2), (1, 1)] {
+        for (rank, gain) in [(0, 3), (1, 2), (2, 1)] {
             for p in self.active() {
                 if self.players[p].themes.contains(&hot[rank]) {
                     self.players[p].votes += gain;
@@ -860,19 +944,22 @@ impl Game {
             self.say("debate", None, Some(hot[rank] as usize), gain);
         }
         self.corp_votes += self.corp_ads;
-        // Then the debate moves on: news push a theme, the hottest one tires people.
-        let (up, down) = (self.rng.below(THEMES), self.rng.below(THEMES));
-        self.debate[hot[0] as usize] -= 1;
-        self.debate[event.theme()] += 2;
-        self.debate[up] += 1;
-        self.debate[down] -= 1;
-        self.debate.iter_mut().for_each(|d| *d = (*d).clamp(0, 9));
+        // Then the debate drifts slowly: trends turn little by little, news push a theme,
+        // very hot themes tire people and forgotten ones come back.
+        self.trend[event.theme()] += 5;
+        for i in 0..THEMES {
+            let turn = self.rng.below(5) as i32 - 2;
+            let pull = if self.debate[i] > 70 { -3 } else if self.debate[i] < 15 { 2 } else { 0 };
+            self.trend[i] = (self.trend[i] + turn + pull).clamp(-8, 8);
+            self.debate[i] = (self.debate[i] + self.trend[i]).clamp(0, 100);
+        }
 
         // Published polls are never exact. Voters like to follow the leader.
         for p in 0..self.players.len() {
             let v = self.players[p].votes;
             let blur = 2 + v / 10;
-            self.polls[p] = (v + self.rng.below(2 * blur as usize + 1) as i32 - blur).max(0);
+            let shine = self.has(p, BROADCAST) as i32 * 5;
+            self.polls[p] = (v + self.rng.below(2 * blur as usize + 1) as i32 - blur + shine).max(0);
         }
         for &(p, t) in &rigs {
             let step = 5 + self.players[t].votes / 5;
@@ -884,9 +971,11 @@ impl Game {
         }
 
         // Voters forget: strong positions fade unless they are maintained.
+        let steady = self.active().into_iter().find(|&p| self.has(p, OLD_TOWN));
         for d in &mut self.districts {
-            for i in d.inf.iter_mut().chain(std::iter::once(&mut d.corp)) {
-                if *i > 3 {
+            for (p, i) in d.inf.iter_mut().chain(std::iter::once(&mut d.corp)).enumerate() {
+                let keep = if Some(p) == steady { 5 } else { 3 };
+                if *i > keep {
                     *i -= 1;
                 }
             }
@@ -1064,10 +1153,10 @@ impl Game {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let exact = i == me || over || self.players[me].informed;
+                let exact = i == me || over || self.players[me].informed || self.has(me, UNIVERSITY);
                 let mut v = json!({
                     "name": p.name, "look": p.look, "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
-                    "themes": if i == me || self.round > 1 || over { p.themes.clone() } else { vec![] }, "press": p.press, "hot": p.hot,
+                    "themes": if i == me || self.round > 1 || over { p.themes.clone() } else { vec![] }, "press": p.press, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "led": self.owned(i as u8, None),
                 });
@@ -1094,10 +1183,12 @@ impl Game {
             }
         }
         let price = |a: Act| self.price(me, Order { a, t: 0 });
-        let build: Vec<i32> = (0..self.districts.len()).map(|t| self.cost(Order { a: Act::Build, t: t as u8 })).collect();
+        let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
             "can": can, "max": if self.players[me].press { PRESS_ORDERS } else { self.actions },
-            "strings": STRINGS, "debate": self.debate, "hottest": self.hottest(),
+            "strings": STRINGS, "debate": self.debate, "trend": self.trend,
+            "offers": self.offers().iter().filter(|o| o.1 as usize == me).map(|o| o.0).collect::<Vec<_>>(),
+            "asked": self.offers().iter().any(|o| o.0 as usize == me), "hottest": self.hottest(),
             "bonus": self.agenda_bonus(), "block": self.block(me as u8),
             "cash": self.players[me].money - orders.iter().map(|o| self.price(me, *o)).sum::<i32>(),
             "price": {"campaign": price(Act::Campaign), "block": price(Act::Block), "probe": price(Act::Probe),
