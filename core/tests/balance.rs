@@ -251,3 +251,37 @@ fn places_have_powers() {
     let usual = 1; // any Services district pays 1 money
     assert_eq!(g.players[0].money - dry.players[0].money, usual + 2);
 }
+
+/// Bots must play the same when things they cannot see are different.
+#[test]
+fn bots_do_not_cheat() {
+    for seed in 0..60 {
+        let names: Vec<_> = (0..5).map(|i| (format!("B{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            let mut other = g.clone();
+            // Everybody can read the next event on screen; the later ones are unknown.
+            let later = (g.round as usize + 1).min(other.deck.len());
+            other.deck[later..].reverse();
+            other.deck[later..].iter_mut().for_each(|e| if *e == Event::Flood { *e = Event::Audit });
+            for q in &mut other.players[1..] {
+                q.votes += 9;
+                q.money += 9;
+                q.secrets += 2;
+                q.agenda = (q.agenda + 1) % 8;
+                q.themes = vec![0, 1, 2];
+                q.orders = vec![Order { a: Act::Clean, t: 0 }];
+            }
+            for level in 0..3 {
+                let seen = bot::orders(&g, 0, false, level, &mut Rng(rng.0));
+                assert_eq!(seen, bot::orders(&other, 0, false, level, &mut Rng(rng.0)));
+            }
+            for p in 0..5 {
+                let o = bot::orders(&g, p, false, 2, &mut rng);
+                g.set_orders(p, &o, false);
+            }
+            g.resolve();
+        }
+    }
+}
