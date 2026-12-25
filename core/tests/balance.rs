@@ -271,7 +271,9 @@ fn bots_do_not_cheat() {
                 q.secrets += 2;
                 q.agenda = (q.agenda + 1) % 8;
                 q.themes = vec![0, 1, 2];
-                q.orders = vec![Order { a: Act::Clean, t: 0 }];
+                if q.ally != Some(0) {
+                    q.orders = vec![Order { a: Act::Clean, t: 0 }];
+                }
             }
             for level in 0..3 {
                 let seen = bot::orders(&g, 0, false, level, &mut Rng(rng.0));
@@ -282,6 +284,76 @@ fn bots_do_not_cheat() {
                 g.set_orders(p, &o, false);
             }
             g.resolve();
+        }
+    }
+}
+
+#[test]
+fn alliances_last_and_keep_off_each_other() {
+    let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 12, 3, 0, 4);
+    let o = |a, t| Order { a, t };
+    g.set_orders(0, &[o(Act::Pact, 1)], false);
+    g.accept(0, 1);
+    g.resolve();
+    assert_eq!((g.players[0].ally, g.players[1].ally), (Some(1), Some(0)));
+    g.districts[5].owner = Some(1);
+    assert!(!g.allowed(0, &[], o(Act::Campaign, 5), false), "not where my ally leads");
+    assert!(!g.allowed(0, &[], o(Act::Smear, 1), false) && !g.allowed(0, &[], o(Act::Pact, 2), false));
+    assert!(!g.allowed(2, &[], o(Act::Pact, 1), false), "one ally only");
+    // Both want the same free district: one of them steps aside and gets the money back.
+    g.set_orders(0, &[o(Act::Campaign, 0)], false);
+    g.set_orders(1, &[o(Act::Campaign, 0)], false);
+    g.resolve();
+    assert_eq!(g.log.iter().filter(|l| l.k == "aside").count(), 1);
+    // Betrayal is possible, in the same week.
+    g.set_orders(0, &[o(Act::Break, 1), o(Act::Smear, 1)], false);
+    assert_eq!(g.players[0].orders.len(), 2);
+    g.resolve();
+    assert_eq!((g.players[0].ally, g.players[1].ally), (None, None));
+}
+
+#[test]
+fn first_round_then_runoff() {
+    let names: Vec<_> = (0..6).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
+    assert_eq!(g.first_vote(), Some(8));
+    g.round = 8;
+    for p in 0..6 {
+        g.players[p].votes = 100 - 10 * p as i32;
+    }
+    (g.players[0].ally, g.players[5].ally) = (Some(5), Some(0));
+    g.districts[2].inf[5] = 6;
+    g.resolve();
+    assert_eq!(g.active(), vec![0, 1, 2, 3]);
+    assert!(g.players[0].votes >= 60, "half of 100, and the voters of the ally");
+    assert!(g.districts[2].inf[0] >= 2 && g.districts[2].inf[5] == 0);
+    assert_eq!(g.players[5].endorsed, Some(0), "wins too if the ally wins");
+    g.players[4].cred = 9;
+    assert!(!g.allowed(4, &[], Order { a: Act::Comeback, t: 0 }, false));
+}
+
+/// The explanations given to the player must add up exactly.
+#[test]
+fn every_change_is_explained() {
+    for seed in 0..40 {
+        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            let before: Vec<_> = g.players.iter().map(|p| (p.votes, p.money)).collect();
+            let city = g.city;
+            for p in 0..5 {
+                let o = bot::orders(&g, p, false, 2, &mut rng);
+                g.set_orders(p, &o, false);
+            }
+            (0..5).for_each(|p| bot::answer(&mut g, p, &mut rng));
+            g.resolve();
+            for p in 0..5 {
+                let sum = g.ledger[p].iter().fold(before[p], |s, l| (s.0 + l.1, s.1 + l.2));
+                assert_eq!(sum, (g.players[p].votes, g.players[p].money), "{:?}", g.ledger[p]);
+            }
+            assert_eq!((city + g.city_why.iter().map(|w| w.1).sum::<i32>()).min(MAX_CITY), g.city);
         }
     }
 }

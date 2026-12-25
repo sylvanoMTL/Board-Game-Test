@@ -19,15 +19,17 @@ Do it once, and everybody uses the same web address, with nothing to download.
 ## Rules in one minute
 
 - Everyone secretly chooses **their actions at the same time** (3 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
-- Before starting, choose the number of rounds (8 to 24), the size of the city and the level of the bots.
+- Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
 - Pick **3 themes** out of 12 to defend. They rise and fall gradually. The hottest themes of the debate bring votes, and you can change the subject.
 - **Campaign** to lead districts, **build** to earn more from them, **block** your rivals.
-- **Bonus votes** each round for a full line of districts, for one district of each colour, or for 4 touching districts.
+- **Bonus votes** each week for a full line of districts, for one district of each colour, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
-- Offer a **pact**: the other player accepts or refuses before the round is played. **Investigating** someone who hides a secret ruins them.
-- Events are announced one round ahead, so you can plan for them.
+- Form an **alliance** with one candidate: votes every week, and you stay out of each other's districts until one of you breaks it.
+- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify with half of their votes. The others can support a finalist.
+- Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
+- Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. If it finishes first, everybody loses.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.

@@ -44,7 +44,7 @@ const ICONS = {
   money: '<circle cx="12" cy="12" r="8.5"/><path d="M15 9q-3-3-5 0t1 3 4 3-6 1M12 6v12"/>',
   secrets: '<path d="M2 12q10-13 20 0-10 13-20 0zM4 20L20 4"/>',
   cred: '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.200 1.200-6.300L3 9.600l6.300-.8z"/>',
-  city: '<path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0112 6a4.700 4.700 0 019 2.500C21 14.500 12 20 12 20z"/>',
+  city: '<path d="M3 21V10h6v11M9 21V4h7v17M16 21v-9h5v9M2 21h20M12 8h1M12 12h1M12 16h1"/>',
   campaign: '<path d="M4 10v5h4l9 4V6l-9 4zM20 10v5"/>',
   build: '<path d="M4 21V9l8-5 8 5v12zM9 21v-6h6v6"/>',
   block: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
@@ -69,7 +69,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.500-3 3.500v1.500M12 17v.5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M19 7q3 5 0 10"/>',
 };
-Object.assign(ICONS, { rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
+Object.assign(ICONS, { break: ICONS.pact + '<path d="M13 2l-3 7 4 3-3 9"/>', rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----

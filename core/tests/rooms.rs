@@ -100,8 +100,8 @@ fn a_pact_offer_waits_for_an_answer() {
     n.send(1, json!({"m":"start"}));
     let seat = |n: &Net, c: u64| n.last[&c]["table"]["game"]["me"].as_u64().unwrap();
     let (one, two) = (seat(&n, 1), seat(&n, 2));
-    for yes in [true, false] {
-        // The same two cannot make a pact twice in a row, so 3 asks the second time.
+    for yes in [false, true] {
+        // Player 3 is refused, then player 1 is accepted.
         let (from, c) = if yes { (one, 1) } else { (seat(&n, 3), 3) };
         for i in 1..=3 {
             let list = if i == c { json!([{"a":"pact","t":two}]) } else { json!([]) };

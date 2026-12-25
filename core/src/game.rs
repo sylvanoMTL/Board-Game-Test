@@ -49,7 +49,8 @@ pub enum Act {
     Block,
     // on a person
     Probe,
-    Pact,
+    Pact,  // offer an alliance
+    Break, // end the alliance
     Smear, // fake rumour: votes lost now
     Frame, // fake scandal: plants a secret
     Raid,  // police search
@@ -73,8 +74,8 @@ pub enum Act {
     Comeback,
 }
 
-const ALL_ACTS: [Act; 24] = [
-    Act::Rig, Act::Poll, Act::Divert,    Act::Fan, Act::Exploit,    Act::Smear, Act::Frame, Act::Raid, Act::Rally,
+const ALL_ACTS: [Act; 25] = [
+    Act::Break,    Act::Rig, Act::Poll, Act::Divert,    Act::Fan, Act::Exploit,    Act::Smear, Act::Frame, Act::Raid, Act::Rally,
     Act::Campaign, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean,
     Act::Serve, Act::Export, Act::Check, Act::Endorse, Act::Spotlight, Act::Twist, Act::Comeback,
 ];
@@ -167,9 +168,10 @@ pub struct Player {
     pub cred: i32,
     pub endorsed: Option<u8>,
     pub served: i32,
-    pub pacts: i32,
+    pub pacts: i32, // weeks spent in an alliance
+    pub ally: Option<u8>,
     pub built: i32,
-    pub last_pact: Option<u8>,
+    pub last_pact: Option<u8>, // just broke up: no new alliance with them this week
     pub orders: Vec<Order>,
 }
 
@@ -238,6 +240,11 @@ pub struct Game {
     pub log: Vec<Line>,
     pub ripples: Vec<Ripple>, // to send, emptied by the hub
     pub inbox: Vec<Ripple>,   // received, applied at the end of the round
+    pub starters: usize,
+    pub ledger: Vec<Vec<(&'static str, i32, i32)>>, // why votes and money changed this week
+    snap: Vec<(i32, i32)>,
+    pub city_was: i32,
+    pub city_why: Vec<(&'static str, i32)>,
     pub outcome: Option<Outcome>,
     pub rng: Rng,
 }
@@ -267,6 +274,7 @@ impl Game {
                 endorsed: None,
                 served: 0,
                 pacts: 0,
+                ally: None,
                 built: 0,
                 last_pact: None,
                 orders: vec![],
@@ -325,6 +333,11 @@ impl Game {
             log: vec![],
             ripples: vec![],
             inbox: vec![],
+            starters: n,
+            ledger: vec![vec![]; n],
+            snap: vec![],
+            city_was: 8,
+            city_why: vec![],
             outcome: None,
             rng,
         };
@@ -337,10 +350,11 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, secrets: 0, press: true, hot: false, themes: vec![], informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, built: 0, last_pact: None, orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, ally: None, built: 0, last_pact: None, orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
+        self.ledger.push(vec![]);
         self.districts.iter_mut().for_each(|d| d.inf.push(0));
         self.players.len() - 1
     }
@@ -446,7 +460,13 @@ impl Game {
             return false;
         }
         let rival = person && self.mode != Mode::Coop && !(self.mode == Mode::Teams && self.players[t].team == me.team);
+        // Allies leave each other alone, unless they break up first.
+        let ally = me.ally.filter(|_| !list.iter().any(|x| x.a == Act::Break));
+        let theirs = district && ally.is_some() && self.districts[t].owner == ally;
+        let rival = rival && ally != Some(o.t);
         match o.a {
+            Act::Campaign | Act::Build | Act::Block if theirs => false,
+            Act::Break => !twice && me.ally == Some(o.t),
             Act::Campaign => district,
             Act::Build => {
                 // You lead it, or you campaign there first and hope to.
@@ -462,12 +482,12 @@ impl Game {
             // The police only listen to those who lead a Services district.
             Act::Raid => rival && !twice && self.owned(p as u8, Some(WORKS)) > 0 && !self.has(t, POLICE),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
-            Act::Pact => person && !twice && me.last_pact != Some(o.t),
+            Act::Pact => person && !twice && me.ally.is_none() && self.players[t].ally.is_none() && me.last_pact != Some(o.t),
             Act::Clean | Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
             Act::Check => person && same == 0 && self.mode != Mode::Coop,
             Act::Endorse => person && !twice,
             Act::Spotlight => district && same == 0,
-            Act::Comeback => !twice && me.cred >= COMEBACK,
+            Act::Comeback => !twice && me.cred >= COMEBACK && self.first_vote().map_or(true, |v| self.round <= v),
             Act::Fund | Act::Deal | Act::Serve => true,
         }
     }
@@ -500,6 +520,80 @@ impl Game {
         l
     }
 
+    /// Week of the first vote, at two thirds of the campaign. Only when it makes sense.
+    pub fn first_vote(&self) -> Option<u32> {
+        if self.mode == Mode::Rivals && self.starters >= 3 { Some((self.rounds * 2 + 1) / 3) } else { None }
+    }
+    /// How many candidates qualify for the second round.
+    pub fn seats(&self) -> usize {
+        match self.active().len() {
+            0..=3 => 2,
+            4 | 5 => 3,
+            _ => 4,
+        }
+    }
+
+    /// First round: the best qualify and keep half of their votes; the others join the press
+    /// and, if their ally qualified, call their voters to support them.
+    fn election(&mut self) {
+        let mut rank = self.active();
+        rank.sort_by_key(|&p| (-self.players[p].votes, -self.players[p].served, p));
+        let seats = self.seats().min(rank.len());
+        let (ins, outs) = rank.split_at(seats);
+        for &p in &rank {
+            let v = self.players[p].votes;
+            self.say(if ins.contains(&p) { "first_in" } else { "first_out" }, Some(p), None, v);
+        }
+        for &p in ins {
+            self.players[p].votes = (self.players[p].votes / 2).max(1);
+        }
+        self.corp_votes /= 2;
+        self.book("half");
+        for &p in outs {
+            let ally = self.players[p].ally.map(|a| a as usize).filter(|a| ins.contains(a));
+            if let Some(a) = ally {
+                let v = self.players[p].votes.max(0) / 4;
+                self.players[a].votes += v;
+                self.players[a].ally = None;
+                self.say("transfer", Some(p), Some(a), v);
+                self.book("transfer");
+            }
+            for d in &mut self.districts {
+                if let Some(a) = ally {
+                    d.inf[a] = (d.inf[a] + d.inf[p] / 2).min(9);
+                }
+                d.inf[p] = 0;
+                if d.owner == Some(p as u8) {
+                    d.owner = None;
+                }
+            }
+            let q = &mut self.players[p];
+            (q.press, q.votes, q.money, q.cred, q.ally, q.endorsed) = (true, 0, 0, 0, None, ally.map(|a| a as u8));
+        }
+        self.update_owners();
+        self.book("out");
+        for &p in ins {
+            self.polls[p] = self.players[p].votes;
+        }
+    }
+
+    /// Write down what changed since the last call, under a name the page can explain.
+    fn book(&mut self, why: &'static str) {
+        let now: Vec<(i32, i32)> = self.players.iter().map(|p| (p.votes, p.money)).collect();
+        for p in 0..now.len() {
+            let (v, m) = (now[p].0 - self.snap[p].0, now[p].1 - self.snap[p].1);
+            if v != 0 || m != 0 {
+                self.ledger[p].push((why, v, m));
+            }
+        }
+        self.snap = now;
+    }
+
+    fn heal(&mut self, why: &'static str, n: i32) {
+        self.city = (self.city + n).min(MAX_CITY);
+        self.city_why.push((why, n));
+    }
+
     /// Pact offers that are waiting for a yes or a no: (from, to).
     pub fn offers(&self) -> Vec<(u8, u8)> {
         let all: Vec<(u8, u8)> = (0..self.players.len())
@@ -510,7 +604,8 @@ impl Game {
 
     /// One offer can be accepted per round; accepting costs no action.
     pub fn accept(&mut self, from: u8, to: u8) {
-        if self.offers().contains(&(from, to)) && !self.accepted.iter().any(|a| a.1 == to) {
+        let free = |p: u8| self.players[p as usize].ally.is_none();
+        if self.offers().contains(&(from, to)) && free(from) && free(to) && !self.accepted.iter().any(|a| a.1 == to) {
             self.accepted.push((from, to));
         }
     }
@@ -547,6 +642,10 @@ impl Game {
             return;
         }
         self.log.clear();
+        self.ledger.iter_mut().for_each(|l| l.clear());
+        self.city_why.clear();
+        self.city_was = self.city;
+        self.snap = self.players.iter().map(|p| (p.votes, p.money)).collect();
         let event = self.event();
         let need = self.need();
         let was_press: Vec<bool> = self.players.iter().map(|p| p.press).collect();
@@ -557,6 +656,23 @@ impl Game {
             self.players[*p].money -= c;
         }
         let with = |a: Act| all.iter().filter(move |x| x.1.a == a).map(|x| (x.0, x.1.t as usize)).collect::<Vec<_>>();
+
+        self.book("spent");
+        // Broken alliances come first: they are public, and voters dislike it.
+        for p in &mut self.players {
+            p.last_pact = None;
+        }
+        for (p, t) in with(Act::Break) {
+            if self.players[p].ally == Some(t as u8) {
+                self.players[p].ally = None;
+                self.players[t].ally = None;
+                self.players[p].last_pact = Some(t as u8);
+                self.players[t].last_pact = Some(p as u8);
+                self.players[p].votes -= 2;
+                self.say("break", Some(p), Some(t), 2);
+            }
+        }
+        self.book("alliance");
 
         // Who has no programme yet takes the hot topic and two others.
         for p in 0..self.players.len() {
@@ -586,9 +702,24 @@ impl Game {
             }
         }
 
+        self.book("block");
+
         // 2. Campaigns, Meridian included.
         let push = if event == Polls { 3 } else { 2 };
-        for (p, d) in with(Act::Campaign) {
+        let campaigns = with(Act::Campaign);
+        // Two allies never fight for the same district: the weaker steps aside and is refunded.
+        let aside = |g: &Game, p: usize, d: usize| {
+            let inf = &g.districts[d].inf;
+            g.players[p].ally.map(|a| a as usize).map_or(false, |a| campaigns.contains(&(a, d)) && (inf[a], p) > (inf[p], a))
+        };
+        let leave: Vec<bool> = campaigns.iter().map(|&(p, d)| aside(self, p, d)).collect();
+        for (&(p, d), leave) in campaigns.iter().zip(leave) {
+            if leave {
+                let i = all.iter().position(|x| *x == (p, Order { a: Act::Campaign, t: d as u8 })).unwrap();
+                self.players[p].money += paid[i];
+                self.say("aside", Some(p), Some(d), 0);
+                continue;
+            }
             if !stopped(p, d) {
                 let push = push + (self.districts[d].sector == HOUSING && self.has(p, LANES)) as i32;
                 let i = &mut self.districts[d].inf[p];
@@ -605,6 +736,7 @@ impl Game {
             self.players[p].votes += v;
             self.say("rally", Some(p), None, v);
         }
+        self.book("rally");
         for &d in &targets {
             let d = d as usize;
             if !blocks.iter().any(|b| b.1 == d) {
@@ -638,6 +770,7 @@ impl Game {
             }
         }
 
+        self.book("refund");
         // 4. Money, clean or not.
         let fund = if event == Donors { 6 } else { 4 };
         for (p, _) in with(Act::Fund) {
@@ -661,6 +794,7 @@ impl Game {
             self.say("rumour", None, None, self.rumour);
         }
 
+        self.book("funds");
         // 5. Coming clean protects you this round.
         let mut shield = vec![false; self.players.len()];
         for (p, _) in with(Act::Clean) {
@@ -670,6 +804,7 @@ impl Game {
             self.say("clean", Some(p), None, 0);
         }
 
+        self.book("clean");
         let mut shield_talk = shield.clone();
         // Fake rumours. At most two hurt the same person in a round.
         let mut hurt = vec![0; self.players.len()];
@@ -685,6 +820,7 @@ impl Game {
             }
         }
 
+        self.book("smear");
         // Changing the subject; media districts make you louder. It also ends the talk about you.
         for (p, _) in with(Act::Poll) {
             self.players[p].informed = true;
@@ -712,6 +848,7 @@ impl Game {
             }
         }
 
+        self.book("fan");
         // 6. Investigations, by rivals, by the press, or by the auditors.
         let mut pacts = with(Act::Pact);
         let yes: Vec<_> = std::mem::take(&mut self.accepted).iter().map(|&(p, t)| (t as usize, p as usize)).collect();
@@ -750,6 +887,7 @@ impl Game {
                 }
             }
         }
+        self.book("probe");
         // Police raids: money seized from the guilty, shame on you if innocent.
         let mut raided = vec![false; self.players.len()];
         for (p, t) in with(Act::Raid) {
@@ -764,6 +902,7 @@ impl Game {
                 self.say("raid_no", Some(p), Some(t), 3);
             }
         }
+        self.book("raid");
         let mut fallen = vec![];
         for p in 0..self.players.len() {
             if exposed[p] > 0 {
@@ -784,23 +923,27 @@ impl Game {
             self.players[t].secrets += 1;
         }
 
-        // 7. Pacts pay only when both sides chose each other.
-        for p in &mut self.players {
-            p.last_pact = None;
-        }
+        self.book("scandal");
+        // 7. Alliances: one at a time, until somebody breaks it.
         for &(p, t) in &pacts {
-            if pacts.contains(&(t, p)) {
-                self.players[p].votes += 2;
-                self.players[p].money += 2;
-                self.players[p].pacts += 1;
-                self.players[p].last_pact = Some(t as u8);
-                if p < t {
-                    self.say("pact", Some(p), Some(t), 2);
+            let free = self.players[p].ally.is_none() && self.players[t].ally.is_none();
+            if pacts.contains(&(t, p)) && free {
+                for (a, b) in [(p, t), (t, p)] {
+                    self.players[a].ally = Some(b as u8);
+                    self.players[a].votes += 1;
+                    self.players[a].money += 2;
                 }
-            } else {
+                self.say("pact", Some(p), Some(t), 2);
+            } else if self.players[p].ally != Some(t as u8) {
                 self.say("pact_no", Some(p), Some(t), 0);
             }
         }
+        // Allies recommend each other to their voters.
+        for p in self.players.iter_mut().filter(|p| p.ally.is_some()) {
+            p.votes += 1;
+            p.pacts += 1;
+        }
+        self.book("alliance");
 
         // 8. Serving the city, and the crisis if there is one.
         let serves = with(Act::Serve);
@@ -822,11 +965,11 @@ impl Game {
                 self.players[*p].votes += if solved { 3 } else { 1 };
             }
             if solved {
-                self.city += 1;
+                self.heal("crisis_ok", 1);
                 self.say("crisis_ok", None, None, effort);
                 self.ripples.push(Ripple::Relief);
             } else {
-                self.city -= 3;
+                self.heal("crisis_no", -3);
                 for p in self.active() {
                     self.players[p].votes -= 1;
                 }
@@ -841,7 +984,7 @@ impl Game {
             for (p, _) in &serves {
                 self.players[*p].votes += 1;
             }
-            self.city += 1;
+            self.heal("serve", 1);
             self.say("serve", None, None, serves.len() as i32);
         }
         for (p, _) in with(Act::Export) {
@@ -850,6 +993,7 @@ impl Game {
             self.say("export", Some(p), None, 2);
         }
 
+        self.book("help");
         // 9. The press.
         let mut lit = vec![1; self.districts.len()];
         for (p, d) in with(Act::Spotlight) {
@@ -874,6 +1018,7 @@ impl Game {
             self.say("twist", Some(p).filter(|_| was_press[p]), None, 0);
         }
 
+        self.book("press");
         // 10. Districts pay their leader.
         for i in 0..self.districts.len() {
             let (s, l, owner) = (self.districts[i].sector, self.districts[i].level as i32, self.districts[i].owner);
@@ -898,6 +1043,7 @@ impl Game {
                 None => {}
             }
         }
+        self.book("districts");
         // Special places.
         let active = self.active();
         for &p in &active {
@@ -909,6 +1055,7 @@ impl Game {
             self.players[p].money += money;
             self.players[p].votes += self.has(p, PARKSIDE) as i32 + self.has(p, MUSEUM) as i32;
         }
+        self.book("places");
         for s in 0..4u8 {
             let size = self.districts.len() as i32 / 4;
             for p in self.active() {
@@ -929,10 +1076,11 @@ impl Game {
             }
         }
         if self.owned(CORP, None) * 5 >= self.districts.len() as i32 * 2 {
-            self.city -= 1;
+            self.heal("corp_grip", -1);
             self.say("corp_grip", None, None, 1);
         }
 
+        self.book("lines");
         // The three hottest themes bring votes to those who defend them.
         let hot = self.hottest();
         for (rank, gain) in [(0, 3), (1, 2), (2, 1)] {
@@ -954,6 +1102,7 @@ impl Game {
             self.debate[i] = (self.debate[i] + self.trend[i]).clamp(0, 100);
         }
 
+        self.book("themes");
         // Published polls are never exact. Voters like to follow the leader.
         for p in 0..self.players.len() {
             let v = self.players[p].votes;
@@ -970,6 +1119,7 @@ impl Game {
             self.say("lead", Some(p), None, 2);
         }
 
+        self.book("poll");
         // Voters forget: strong positions fade unless they are maintained.
         let steady = self.active().into_iter().find(|&p| self.has(p, OLD_TOWN));
         for d in &mut self.districts {
@@ -994,6 +1144,9 @@ impl Game {
             q.cred = 0;
             q.endorsed = None;
             q.money = 0;
+            if let Some(a) = q.ally.take() {
+                self.players[a as usize].ally = None;
+            }
             for d in &mut self.districts {
                 d.inf[p] /= 2;
                 if d.owner == Some(p as u8) {
@@ -1018,6 +1171,7 @@ impl Game {
             self.say("comeback", Some(p), None, v);
         }
 
+        self.book("career");
         // 12. Allowance, with a hand for whoever is last.
         let active = self.active();
         for &p in &active {
@@ -1029,7 +1183,10 @@ impl Game {
             self.players[last].money += 2;
         }
 
-        self.city = self.city.min(MAX_CITY);
+        self.book("allowance");
+        if self.first_vote() == Some(self.round) && self.city > 0 {
+            self.election();
+        }
         self.free_probe = false;
         for p in &mut self.players {
             p.orders.clear();
@@ -1071,7 +1228,7 @@ impl Game {
         match q.agenda {
             s @ 0..=3 => (self.owned(p as u8, Some(s)), 2),
             4 => (q.served, long / 2),
-            5 => (q.pacts, (long * 3 / 8).max(2)),
+            5 => (q.pacts, long / 2),
             6 => (q.built, (long / 2).min(8)),
             _ => (self.owned(p as u8, None), 4),
         }
@@ -1135,7 +1292,7 @@ impl Game {
                 self.say("from_trouble", None, None, 2);
             }
             Ripple::Relief => {
-                self.city = (self.city + 1).min(MAX_CITY);
+                self.heal("from_relief", 1);
                 self.say("from_relief", None, None, 1);
             }
             Ripple::Scandal => {
@@ -1156,7 +1313,7 @@ impl Game {
                 let exact = i == me || over || self.players[me].informed || self.has(me, UNIVERSITY);
                 let mut v = json!({
                     "name": p.name, "look": p.look, "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
-                    "themes": if i == me || self.round > 1 || over { p.themes.clone() } else { vec![] }, "press": p.press, "hot": p.hot, "guarded": self.has(i, POLICE),
+                    "themes": if i == me || self.round > 1 || over { p.themes.clone() } else { vec![] }, "press": p.press, "ally": p.ally, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "led": self.owned(i as u8, None),
                 });
@@ -1176,16 +1333,20 @@ impl Game {
         let mut can = vec![];
         for a in ALL_ACTS {
             for t in 0..self.districts.len().max(self.players.len()) {
-                let single = !matches!(a, Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
+                let single = !matches!(a, Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Break | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
                 if !(single && t > 0) && self.allowed(me, orders, Order { a, t: t as u8 }, linked) {
                     can.push(json!([a, t]));
                 }
             }
         }
+        // Allies share their plans.
+        let ally_orders = self.players[me].ally.map(|a| &self.players[a as usize].orders);
         let price = |a: Act| self.price(me, Order { a, t: 0 });
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
             "can": can, "max": if self.players[me].press { PRESS_ORDERS } else { self.actions },
+            "ally_orders": ally_orders, "first_vote": self.first_vote(), "seats": self.seats(),
+            "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "strings": STRINGS, "debate": self.debate, "trend": self.trend,
             "offers": self.offers().iter().filter(|o| o.1 as usize == me).map(|o| o.0).collect::<Vec<_>>(),
             "asked": self.offers().iter().any(|o| o.0 as usize == me), "hottest": self.hottest(),

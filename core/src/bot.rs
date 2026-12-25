@@ -35,6 +35,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let value = d.level as i32 * 2 + ambition + 3;
             let gap = rival - mine;
             // Worth it when it takes the lead or protects a narrow one.
+            // Allies see each other's plans and stay out of the way.
+            let ally = me.ally.map(|a| &g.players[a as usize].orders);
+            let shared = ally.map_or(false, |l| l.contains(&Order { a: Act::Campaign, t: i as u8 }));
+            let gap = if shared { 9 } else { gap };
             let push = if gap >= 0 && gap < 2 { 5 } else if gap < 0 && gap > -2 { 1 } else if gap == 2 { 1 } else { -6 };
             add(value + push, Act::Campaign, i);
             if d.owner == Some(p as u8) {
@@ -49,6 +53,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let lead = (g.polls[i] - mean).clamp(-3, 4);
             add(g.rumour * 2 + lead + (g.event() == Event::Leaks) as i32 * 2, Act::Probe, i);
             add(6 - lead.max(0), Act::Pact, i);
+            // An ally who runs away with the election is no longer useful.
+            add(if g.polls[i] > g.polls[p] + 25 { 6 } else { -20 }, Act::Break, i);
             let dirt = me.secrets * 3;
             if level > 0 {
                 add(1 + lead - dirt, Act::Smear, i);

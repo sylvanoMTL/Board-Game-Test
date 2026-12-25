@@ -125,7 +125,7 @@ function drawTop() {
       ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span>`
       : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><span class="stat">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></span>`;
     mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
-      <span class="stat" title="${T('city')}">${icon('city')}<small>${T('city')}</small><span class="hearts ${g.city < 4 ? 'low' : ''}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span></span>`;
+      <button class="stat city" data-do="city" aria-label="${T('city')} ${g.city}/10">${icon('city')}<small>${T('city_short')}</small><span class="hearts ${g.city < 4 ? 'low' : ''}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span></button>`;
   }
   put('top', `<span class="logo">Coalition</span>${mid}<span class="grow"></span>
     ${t ? btn('say', icon('say'), '" aria-label="' + T('say_title')) + btn('mute', icon(muted ? 'mute' : 'sound'), '" aria-label="' + T('sound')) : ''}
@@ -180,17 +180,18 @@ function drawGame() {
   drawMap(g, day > .75);
   const news = (e, title) => `<p class="soft">${title}</p><h2 class="${g.need && e === g.event ? 'crisis' : ''}">${T(e)}</h2>`;
   put('news', news(g.event, T('now')) + `<p>${T(g.event + '_x')} ${g.need ? `<b>${T('need', { n: g.need, k: Math.ceil(g.need / 2) })}</b>` : ''}</p>` + (g.next ? `<p class="then soft">${T('next')} : <b>${T(g.next)}</b></p>` : '')
+    + (g.first_vote && !me.press ? `<p class="vote ${g.round === g.first_vote ? 'crisis' : ''}">${icon('votes')} ${g.round > g.first_vote ? T('runoff', { n: g.rounds }) : T(g.round === g.first_vote ? 'vote_now' : 'vote_in', { n: g.first_vote, k: g.seats })}</p>` : '')
     + `<p class="soft talkline"><span>${T('talk')}</span><button data-do="themes">${T('all_themes')}</button></p>${debate(g, me.themes, i => `th:${i}`, g.hottest.filter((t, r) => r < 3 || me.themes.includes(t)))}`);
 
   const order = g.players.map((p, i) => i).sort((a, b) => g.players[a].press - g.players[b].press || g.players[b].votes - g.players[a].votes);
   put('side', order.map(i => {
-    const p = g.players[i], info = [i === g.me ? T('you') : t.human[i] ? '' : T('bot'), p.press ? T('press') : '', p.hot ? T('hot') : '', p.team != null ? T('team_n', { n: p.team + 1 }) : ''].filter(Boolean).join(' · ');
+    const p = g.players[i], info = [i === g.me ? T('you') : t.human[i] ? '' : T('bot'), p.press ? T('press') : '', p.hot ? T('hot') : '', p.ally !== null ? `${icon('pact')} ${esc(pname(p.ally))}` : '', p.team != null ? T('team_n', { n: p.team + 1 }) : ''].filter(Boolean).join(' · ');
     return `<button class="pl ${t.ready[i] && t.phase === 'plan' ? 'done' : ''}" data-do="p:${i}">${portrait(p.look, i, p.press)}<span class="txt"><b>${p.hot ? icon('fan') : ''}${esc(p.name)}</b><span>${info}</span></span>${p.press ? '' : `<span class="v">${p.exact ? '' : '<small>≈</small>'}${p.votes}</span>`}</button>`;
   }).join('') + `<div class="pl corp"><span class="m">M</span><span class="txt"><b>Meridian</b></span><span class="v">${g.corp.votes}</span></div>`
     + (S.tables.length > 1 ? `<div class="card cities"><b>${T('other_cities')}</b>${S.tables.map((x, i) => i === t.id ? '' : `<div><span>${esc(x.city)}</span><span>${x.top ? esc(x.top[1]) + ' ' + x.top[0] : ''}</span></div>`).join('')}</div>` : ''));
 
   const plan = t.phase === 'plan';
-  const solo = me.press ? ['comeback'] : ['fund', 'deal', 'clean', 'serve'];
+  const solo = me.press ? (g.first_vote && g.round > g.first_vote ? [] : ['comeback']) : ['fund', 'deal', 'clean', 'serve'];
   put('acts', solo.map(a => `<button data-do="act:${a}:0" ${plan ? '' : 'disabled'} style="${can(a, 0) ? '' : 'opacity:.5'}"><span>${icon(a)} ${T(a)} ${price(a, 0)}</span><small>${T(a === 'serve' && !g.need ? 'serve_y' : a + '_x')}</small></button>`).join('') + `<button data-do="more" ${plan ? '' : 'disabled'}><span>${icon('more')} ${T('more')}</span><small>${(me.press ? ['twist'] : ['poll', 'rally', 'twist']).map(a => T(a)).join(', ')}</small></button>`);
   const slots = Array.from({ length: g.max }, (_, i) => {
     const o = g.orders[i];
@@ -202,19 +203,19 @@ function drawGame() {
   $('news').hidden = t.phase === 'report' || t.phase === 'over';
   $('sheet').classList.toggle('aside', t.phase === 'report');
   const [k, now, goal] = me.agenda;
-  put('goal', me.press ? T('comeback_x') : `${T('ambition')} : <b>${T('goal' + k, { n: goal })}</b> (${now}/${goal}, +${g.bonus} ${T('votes')})<span class="bonus"><br>${T('bonuses')} : ${T('bonuses_x')}</span>`);
+  put('goal', me.press ? T(g.first_vote && g.round > g.first_vote ? 'final_press' : 'comeback_x') : `${T('ambition')} : <b>${T('goal' + k, { n: goal })}</b> (${now}/${goal}, +${g.bonus} ${T('votes')})<span class="bonus"><br>${T('bonuses')} : ${T('bonuses_x')}</span>`);
   drawSheet(t, g);
 }
 // The six themes with their heat; a star marks those you defend.
 // `list` limits what is shown; the three hottest say how many votes they bring.
 const debate = (g, mine, act, list = g.debate.map((_, i) => i)) => `<div class="themes">${list.map(i => `<button data-do="${act(i)}" class="${g.hottest.indexOf(i) < 3 ? 'top' : ''} ${mine.includes(i) ? 'mine' : ''}"><span>${mine.includes(i) ? '★ ' : ''}${T('theme' + i)} ${g.trend[i] > 1 ? '▲' : g.trend[i] < -1 ? '▼' : ''}</span>${g.hottest.indexOf(i) < 3 ? `<b>+${3 - g.hottest.indexOf(i)}</b>` : ''}<i style="width:${g.debate[i]}%"></i></button>`).join('')}</div>`;
-const DISTRICT = ['campaign', 'build', 'block', 'spotlight'], PERSON = ['probe', 'pact', 'check', 'endorse', 'smear', 'frame', 'raid', 'fan', 'rig'];
+const DISTRICT = ['campaign', 'build', 'block', 'spotlight'], PERSON = ['probe', 'pact', 'break', 'check', 'endorse', 'smear', 'frame', 'raid', 'fan', 'rig'];
 const TRICKS = ['smear', 'frame', 'rig'];
 const target = o => DISTRICT.includes(o.a) ? place(o.t) : PERSON.includes(o.a) ? esc(pname(o.t)) : o.a === 'twist' ? T(G().strings[o.t]) : o.a === 'divert' ? T('theme' + o.t) : '';
 const can = (a, t) => G().can.some(c => c[0] === a && c[1] === t);
 const cost = (a, t) => a === 'build' ? G().price.build[t] : G().price[a] || 0;
 const price = (a, t) => cost(a, t) ? `<span class="price">${cost(a, t)}${icon('money')}</span>` : '';
-const whyNot = (a, t) => G().orders.length >= G().max ? 'plan_full' : cost(a, t) > G().cash ? 'too_poor' : a === 'build' && G().districts[t].level < 3 ? 'must_lead' : a === 'raid' ? (G().players[t].guarded ? 'guarded' : 'need_works') : a === 'fan' && !G().players[t].hot ? 'need_hot' : a === 'exploit' && !G().need ? 'need_crisis' : 'cannot';
+const whyNot = (a, t) => G().orders.length >= G().max ? 'plan_full' : DISTRICT.includes(a) && G().districts[t].owner !== null && G().districts[t].owner === G().players[G().me].ally ? 'ally_district' : a === 'pact' && (G().players[t].ally !== null || G().players[G().me].ally !== null) ? 'has_ally' : cost(a, t) > G().cash ? 'too_poor' : a === 'build' && G().districts[t].level < 3 ? 'must_lead' : a === 'raid' ? (G().players[t].guarded ? 'guarded' : 'need_works') : a === 'fan' && !G().players[t].hot ? 'need_hot' : a === 'exploit' && !G().need ? 'need_crisis' : 'cannot';
 
 function drawMap(g, night) {
   const cols = g.districts.length / 4;
@@ -230,6 +231,7 @@ function drawMap(g, night) {
     labels += `<g pointer-events="none"><rect x="${a - w / 2}" y="${b - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${d.owner === null ? '#fffdf8' : color(d.owner)}" stroke="#fffdf8" stroke-width="2"/>
       <text x="${a}" y="${b + (small ? 10 : 6)}" style="fill:${d.owner === null || d.owner % 8 === 2 && d.owner !== 255 ? '#22262e' : '#fff'}">${n}</text>`;
     if (g.corp.targets.includes(i)) { const [p, q] = iso(x + .5, y + .5, 74); labels += `<g class="bob"><path d="M${p - 17} ${q - 17}h34v28h-9l-8 11-8-11h-9z" fill="${CORP_COLOR}" stroke="#fff" stroke-width="2"/><text x="${p}" y="${q + 5}" style="fill:#fff;font-size:20px">M</text></g>`; }
+    if (g.ally_orders?.some(o => DISTRICT.includes(o.a) && o.t === i)) labels += `<circle cx="${a + w / 2}" cy="${b - h / 2}" r="${small ? 13 : 9}" fill="${color(g.players[g.me].ally)}" stroke="#fff" stroke-width="3"/>`;
     mine.forEach((o, k) => { labels += `<g transform="translate(${a - mine.length * 17 + k * 34 + 3} ${b + h / 2 - 2})"><circle cx="14" cy="14" r="15" fill="#fbe3d6" stroke="#d63d32" stroke-width="2.5"/><g transform="translate(4 4) scale(.84)" fill="none" stroke="#22262e" stroke-width="2.4">${ICONS[o.a]}</g></g>`; });
     labels += '</g>';
     return `<g class="d" data-do="d:${i}" tabindex="0" role="button" aria-label="${n}">${districtArt(d, i, cols, night)}</g>`;
@@ -269,9 +271,11 @@ function drawSheet(t, g) {
       + (press ? ['spotlight'] : ['campaign', 'build', 'block']).map(a => action(a, open.d)).join('');
   } else if (open?.p !== undefined && open.p !== g.me) {
     const p = g.players[open.p], attack = g.mode !== 'coop' && !(g.mode === 'teams' && p.team === g.players[g.me].team);
-    html = head(portrait(p.look, open.p, p.press), esc(p.name), p.press ? T('press') : `${p.votes} ${T('votes')}${p.exact ? '' : ` (${T('about')})`}${p.themes.length ? `. ${T('defends')} ${p.themes.map(i => T('theme' + i)).join(', ')}` : ''}`)
-      + (p.press ? '' : (press ? ['endorse', 'check'] : ['pact', 'fan', 'probe', 'raid']).filter(a => attack || a === 'pact' || a === 'endorse').filter(a => a !== 'fan' || p.hot).map(a => action(a, open.p)).join('')
-      + (press || !attack ? '' : `<div><h3>${T('tricks')}</h3><p class="soft">${T('tricks_x')}</p></div>` + TRICKS.map(a => action(a, open.p)).join('')));
+    html = head(portrait(p.look, open.p, p.press), esc(p.name), p.press ? T('press') : `${p.votes} ${T('votes')}${p.exact ? '' : ` (${T('about')})`}${p.ally !== null ? `. ${T('allied', { p: esc(pname(p.ally)) })}` : ''}${p.themes.length ? `. ${T('defends')} ${p.themes.map(i => T('theme' + i)).join(', ')}` : ''}`)
+      + (p.press ? '' : (press ? ['endorse', 'check'] : g.players[g.me].ally === open.p && !g.orders.some(o => o.a === 'break') ? ['break'] : ['pact', 'fan', 'probe', 'raid']).filter(a => attack || a === 'pact' || a === 'break' || a === 'endorse').filter(a => a !== 'fan' || p.hot).map(a => action(a, open.p)).join('')
+      + (press || !attack || g.players[g.me].ally === open.p && !g.orders.some(o => o.a === 'break') ? '' : `<div><h3>${T('tricks')}</h3><p class="soft">${T('tricks_x')}</p></div>` + TRICKS.map(a => action(a, open.p)).join('')));
+  } else if (open?.city) {
+    html = head(icon('city'), `${T('city')} : ${g.city}/10`, T('city_help')) + `<dl>${T('city_tips').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b}</dd></div>`).join('')}</dl>`;
   } else if (open?.themes) {
     html = head(icon('divert'), T('talk'), T('talk_x')) + debate(g, g.players[g.me].themes, i => `th:${i}`, g.hottest);
   } else if (picking()) {
@@ -296,12 +300,19 @@ function drawSheet(t, g) {
   if (put('sheet', html)) $('sheet').scrollTop = 0;
 }
 
-const HOT = ['scandal', 'crisis_no', 'resign', 'probe_betray', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit'], NICE = ['crisis_ok', 'pact', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
+const HOT = ['scandal', 'crisis_no', 'resign', 'probe_betray', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit', 'break'], NICE = ['crisis_ok', 'pact', 'comeback', 'sector', 'mixed', 'block', 'lead', 'transfer', 'from_relief', 'serve'];
 const QUIET = ['debate', 'campaign', 'corp', 'corp_build', 'block_no', 'build_no'];
 function reportSheet(t, g) {
-  const onPlace = ['campaign', 'corp', 'corp_build', 'block_ok', 'block_no', 'build', 'build_no', 'spotlight'];
-  const lines = [...g.log].sort((a, b) => QUIET.includes(a.k) - QUIET.includes(b.k));
-  return `<h2>${T('report')}</h2><div class="lines">${lines.map((l, i) => {
+  const onPlace = ['campaign', 'corp', 'corp_build', 'aside', 'block_ok', 'block_no', 'build', 'build_no', 'spotlight'];
+  // Why did my votes, my money and the city change? Always said first.
+  const sign = n => n ? `<b class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b>` : '';
+  const sum = k => g.ledger.reduce((s, l) => s + l[k], 0);
+  const week = g.ledger.length ? `<table class="week"><tr><th>${T('your_week')}</th><th>${icon('votes')}</th><th>${icon('money')}</th></tr>${g.ledger.map(l => `<tr><td>${T('w_' + l[0])}</td><td>${sign(l[1])}</td><td>${sign(l[2])}</td></tr>`).join('')}<tr class="sum"><td>${T('row_total')}</td><td>${sign(sum(1)) || '0'}</td><td>${sign(sum(2)) || '0'}</td></tr></table>` : '';
+  const city = g.city_why.length ? `<p class="cityline ${g.city < g.city_was ? 'hot' : 'nice'}">${icon('city')} <b>${T('city_change', { a: g.city_was, b: g.city })}</b> (${g.city_why.map(([k, n]) => `${T('c_' + k)} ${n > 0 ? '+' : '−'}${Math.abs(n)}`).join(', ')})</p>` : '';
+  const vote = g.log.filter(l => l.k === 'first_in' || l.k === 'first_out');
+  const result = vote.length ? `<div class="result"><h2>${T('vote_title')}</h2><p class="soft">${T('vote_x')}</p>${vote.map(l => `<div class="${l.k}">${portrait(g.players[l.p].look, l.p)}<b>${esc(pname(l.p))}</b><i style="width:${Math.max(3, 34 * l.n / Math.max(1, vote[0].n))}%;background:${color(l.p)}"></i><span>${l.n}</span><em>${T(l.k === 'first_in' ? 'qualified' : 'out')}</em></div>`).join('')}</div>` : '';
+  const lines = g.log.filter(l => !vote.includes(l)).sort((a, b) => QUIET.includes(a.k) - QUIET.includes(b.k));
+  return `<div>${result}${city}${week}<h2>${T('report')}</h2></div><div class="lines">${lines.map((l, i) => {
     const v = { n: l.n };
     if (l.p !== null) v.p = who(l.p);
     if (onPlace.includes(l.k)) v.d = `<b>${place(l.t)}</b>`; else if (l.k === 'divert' || l.k === 'debate') v.x = T('theme' + l.t); else if (l.k === 'sector') v.s = T('sector' + l.t); else if (l.t !== null) v.t = who(l.t);
@@ -361,6 +372,7 @@ const DO = {
   th(i) { open = { th: +i }; draw(); },
   pick(i) { picked = picked.includes(+i) ? picked.filter(k => k !== +i) : [...picked, +i].slice(-3); draw(); },
   pickok() { send({ m: 'themes', list: picked }); picked = []; },
+  city() { open = { city: true }; draw(); },
   themes() { open = { themes: true }; draw(); },
   answer(i) { send({ m: 'answer', from: i === undefined ? null : +i }); },
   more() { open = { more: true }; draw(); },
