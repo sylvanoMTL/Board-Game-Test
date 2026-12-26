@@ -31,7 +31,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money (dirty tricks included), and win with them. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
-- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and half of their voters hesitate again. The others can join a finalist.
+- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and a quarter of their voters hesitate again. Half of the voters of the others choose a finalist with close ideas. The eliminated can join a finalist.
 - **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
 - Events are announced one week ahead, so you can plan for them.

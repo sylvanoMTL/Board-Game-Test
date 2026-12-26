@@ -361,7 +361,7 @@ fn standing_down_moves_voters() {
 #[test]
 fn voters_are_undecided_first() {
     for rounds in [8, 12, 20] {
-        for n in [2, 4, 8] {
+        for n in [2, 3, 4, 8] {
             let mut share = vec![0; rounds as usize + 1];
             for seed in 0..40 {
                 let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
@@ -394,14 +394,14 @@ fn first_round_then_runoff() {
     }
     g.resolve();
     assert_eq!(g.active(), vec![0, 1, 2, 3]);
-    assert!((30..45).contains(&g.players[0].votes), "half of the voters hesitate again");
+    assert!((50..75).contains(&g.players[0].votes), "a quarter of the voters hesitate again, others arrive");
     // The eliminated can still tell their voters whom to support.
-    assert!(g.players[5].pool >= 30);
+    assert!(g.players[5].pool >= 15);
     let v = g.transfer(5, 0).1;
     g.set_orders(5, &[Order { a: Act::Pact, t: 0 }], false);
     g.accept(5, 0);
     g.resolve();
-    assert!(v >= 12 && g.players[5].boss == Some(0));
+    assert!(v >= 6 && g.players[5].boss == Some(0));
     assert!(g.log.iter().any(|l| l.k == "join" && l.n == v));
     g.players[4].cred = 9;
     assert!(!g.allowed(4, &[], Order { a: Act::Comeback, t: 0 }, false));

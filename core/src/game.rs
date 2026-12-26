@@ -710,8 +710,8 @@ impl Game {
         }
     }
 
-    /// First round: the best qualify, but half of their voters hesitate again. The others
-    /// join the press, and may still tell their voters whom to support.
+    /// First round: the best qualify, but a quarter of their voters hesitate again. The others
+    /// join the press. Half of their voters pick a finalist with close ideas, the rest wait for advice.
     fn election(&mut self) {
         let mut rank = self.active();
         rank.sort_by_key(|&p| (-self.players[p].votes, -self.players[p].served, p));
@@ -722,11 +722,15 @@ impl Game {
             self.say(if ins.contains(&p) { "first_in" } else { "first_out" }, Some(p), None, v);
         }
         for &p in ins {
-            self.players[p].votes = (self.players[p].votes / 2).max(1);
+            self.players[p].votes = (self.players[p].votes * 3 / 4).max(1);
         }
-        self.corp_votes /= 2;
+        self.corp_votes = self.corp_votes * 3 / 4;
         self.book("half");
+        let mut moved = vec![0; self.players.len()];
         for &p in outs {
+            let shared = |t: usize| 1 + 2 * self.players[p].themes.iter().filter(|x| self.players[t].themes.contains(x)).count() as i32;
+            let (half, all) = (self.players[p].votes.max(0) / 2, ins.iter().map(|&t| shared(t)).sum::<i32>());
+            ins.iter().for_each(|&t| moved[t] += half * shared(t) / all.max(1));
             self.dismiss(p);
             for d in &mut self.districts {
                 d.inf[p] = 0;
@@ -736,10 +740,14 @@ impl Game {
             }
             let q = &mut self.players[p];
             q.retire();
-            (q.press, q.pool, q.votes, q.money, q.cred, q.endorsed) = (true, q.votes, 0, q.money / 2, 0, None);
+            (q.press, q.pool, q.votes, q.money, q.cred, q.endorsed) = (true, q.votes / 2, 0, q.money / 2, 0, None);
         }
         self.update_owners();
         self.book("out");
+        for &p in ins {
+            self.players[p].votes += moved[p];
+        }
+        self.book("moved");
         for &p in ins {
             self.polls[p] = self.players[p].votes;
         }
