@@ -18,19 +18,21 @@ Do it once, and everybody uses the same web address, with nothing to download.
 
 ## Rules in one minute
 
-- Everyone secretly chooses **their actions at the same time** (3 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
+- Everyone secretly chooses **their actions at the same time** (4 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
 - Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
-- Pick **3 themes** out of 12 to defend. They rise and fall gradually. The hottest themes of the debate bring votes, and you can change the subject.
 - **Campaign** to lead districts, **build** to earn more from them, **block** your rivals.
 - **Bonus votes** each week for a full line of districts, for one district of each colour, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
-- **Themes** heat up and cool down every week. Defend three of them, and change your programme when the wind turns.
+- **Themes**: bet on one of 12 each week, for free. Strong ones bring more votes but tire people; a weak one can suddenly explode, more likely when many bet on it. A political scientist sees it coming.
+- **Meetings** are booked 1 to 3 weeks ahead. A full hall brings many votes, an empty one costs some.
+- **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
+- **Influence** only fades in the districts where you do nothing.
 - **Activists** convince undecided voters every week, posters only once. **Companies** give money, legally or as illegal commissions that leave secrets.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
-- **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money (dirty tricks included), and win with them. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
+- **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
 - **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and a quarter of their voters hesitate again. Half of the voters of the others choose a finalist with close ideas. The eliminated can join a finalist.
 - **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.

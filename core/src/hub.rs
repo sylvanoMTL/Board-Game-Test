@@ -22,6 +22,8 @@ enum Msg {
     Start,
     Orders { list: Vec<Order>, ready: bool },
     Themes { list: Vec<u8> },
+    /// Yes or no to what deputy `p` suggests.
+    Idea { p: usize, yes: bool },
     Bones { list: Vec<u8> },
     /// Yes to the pact offered by `from`, or no to all.
     Answer { from: Option<u8> },
@@ -144,7 +146,17 @@ impl Hub {
             }
             Msg::Themes { list } => {
                 if let Some((t, p)) = room.members[me].seat {
-                    room.tables[t].game.set_themes(p, &list);
+                    if let (Some(&x), Phase::Plan) = (list.first(), room.tables[t].phase) {
+                        room.tables[t].game.bet(p, x);
+                    }
+                }
+            }
+            Msg::Idea { p: from, yes } => {
+                if let Some((t, p)) = room.members[me].seat {
+                    let q = room.tables[t].game.players.get_mut(from).filter(|q| q.boss == Some(p as u8));
+                    if let Some(idea) = q.and_then(|q| q.idea.as_mut()) {
+                        idea.1 = Some(yes);
+                    }
                 }
             }
             Msg::Bones { list } => {
@@ -300,12 +312,16 @@ impl Hub {
             }
             if table.phase == Phase::Plan {
                 let bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p)).collect();
+                for &p in &humans {
+                    table.game.players[p].plot = None;
+                }
                 for &p in &bots {
+                    table.game.players[p].asks = table.game.players[p].boss.map_or(false, |b| humans.contains(&(b as usize)));
                     let o = bot::orders(&table.game, p, linked, room.set.level, &mut self.rng);
                     table.game.set_orders(p, &o, linked);
                 }
                 for &p in &bots {
-                    bot::answer(&mut table.game, p, &mut self.rng);
+                    bot::answer(&mut table.game, p, room.set.level, &mut self.rng);
                 }
                 let asked: Vec<usize> = table.game.offers().iter().map(|o| o.1 as usize).filter(|p| humans.contains(p)).collect();
                 if !asked.is_empty() {
@@ -316,6 +332,12 @@ impl Hub {
                 }
             }
             table.game.resolve();
+            for p in 0..table.game.players.len() {
+                table.game.players[p].idea = None;
+                if !humans.contains(&p) {
+                    bot::suggest(&mut table.game, p, linked, &mut self.rng);
+                }
+            }
             table.ready.iter_mut().for_each(|r| *r = false);
             table.started = now;
             if table.game.outcome.is_some() {

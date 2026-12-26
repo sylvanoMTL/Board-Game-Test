@@ -248,3 +248,10 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .choices button { background: #fff; padding: 6px 10px; line-height: 1.3; text-align: start; font-size: 14px; } .choices button:disabled { opacity: 1; background: none; border: 1px dashed #b9b3a6; color: #6d6a62; }
 .choices small { display: block; font-weight: 500; font-size: 13px; } .choices small .ico { width: 15px; height: 15px; vertical-align: -3px; }
 .talkline { white-space: nowrap; gap: 4px; } .talkline button { padding: 2px 8px; }
+.themes small { display: block; font-weight: 500; font-size: 11px; color: #6d6a62; line-height: 1.2; } #sheet .themes small { font-size: 13px; } .themes button:disabled { opacity: 1; }
+.baro { display: flex; align-items: center; gap: 3px; width: 100%; background: none; padding: 5px 0; font-size: 13px; font-weight: 500; text-align: start; min-height: 0; } .baro span { margin-left: 6px; line-height: 1.25; }
+.baro i { flex: none; width: 8px; height: 16px; border-radius: 3px; background: #d8d2c4; } .baro.b0 i:first-child { background: #23915f; } .baro.b1 i:nth-child(-n+2) { background: #e58a1f; } .baro.b2 i { background: var(--go); }
+.idea { display: flex; gap: 8px; align-items: center; background: #dff1e4; border-radius: 12px; padding: 8px 10px; margin: 6px 0; font-size: 14px; line-height: 1.3; } .idea .face { width: 34px; height: 34px; flex: none; } .idea span button { padding: 3px 14px; min-height: 28px; font-size: 13px; margin: 5px 6px 0 0; }
+.choices em { font-style: normal; font-weight: 700; } .f0 { color: var(--go); } .f1 { color: #a8620c; } .f2 { color: #1c7a4f; }
+#sheet .plotlist p { animation: none; opacity: 1; }
+.idea div > span:last-child { display: block; }

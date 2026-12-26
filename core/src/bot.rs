@@ -3,12 +3,12 @@ use crate::game::*;
 use crate::rng::Rng;
 
 /// Level 0 is easy, 1 normal, 2 hard: easier bots choose less well and do less.
-/// Deputies always do their best, whoever they work for.
+/// The deputies of a person always do their best.
 pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> Vec<Order> {
     let me = &g.players[p];
     // A deputy thinks for the candidate.
     let lead = g.side(p);
-    let level = if me.boss.is_some() { 2 } else { level };
+    let level = if me.boss.is_some() && (me.asks || g.players[lead].guest) { 2 } else { level };
     let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
     let max = if me.press { PRESS_ORDERS } else { (g.actions - rest).max(1) };
     let noise = [900, 450, 50][level.min(2)];
@@ -21,6 +21,11 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     }
     // Only silence takes an action.
     let max = max + list.iter().filter(|o| o.a != Act::Hush).count();
+    // What was prepared for this week, or approved by the candidate.
+    let ready = me.plot.filter(|x| x.1 == g.round).map(|x| x.0).or(me.idea.filter(|x| x.1 == Some(true)).map(|x| x.0));
+    if let Some(o) = ready.filter(|&o| g.allowed(p, &list, o, linked)) {
+        list.push(o);
+    }
     // Everybody does their share in a crisis: people make the difference.
     let n = g.active().len().max(1) as i32;
     let share = (g.need() + n) / (2 * n);
@@ -60,23 +65,24 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mean = g.active().iter().map(|&i| g.polls[i]).sum::<i32>() / g.active().len().max(1) as i32;
         for i in 0..g.players.len() {
             let ahead = (g.polls[i] - mean).clamp(-3, 4);
-            add(g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40, Act::Probe, i);
+            add(-(me.asks as i32) * 80 + g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40, Act::Probe, i);
             // Better be deputy than nothing.
             let hopeless = me.press || mood && behind(g, p) && (g.polls[i] > me.votes || g.players[i].guest);
-            // They go where the ideas are close, not to the strongest.
-            let taste = g.transfer(p, i).0 / 5 - ahead + g.players[i].guest as i32 * 20;
+            // They go where the ideas are close, and where there is room for them.
+            let taste = g.transfer(p, i).0 / 5 - 6 * g.deputies(i).len() as i32 + g.players[i].guest as i32 * 20;
             add(if hopeless { taste } else { -40 }, Act::Pact, i);
             add(if g.polls[i] * 2 < me.votes && g.round * 3 > g.rounds { 6 } else { -40 }, Act::Invite, i);
-            let dirt = me.secrets * 3;
-            add(ahead + if level > 0 { 3 } else { -1 }, Act::Dig, i);
-            if level > 0 {
+            // Candidates prepare these long before; a deputy may have to ask first.
+            if me.boss.is_some() && !me.asks {
+                add(ahead + 3, Act::Dig, i);
+            }
+            if me.boss.is_some() && !me.asks && level > 0 {
                 // With no career left to lose, a deputy goes for the strongest rival.
-                let bold = me.boss.is_some() as i32 * 9;
-                add(1 + ahead + bold - dirt, Act::Smear, i);
-                add(ahead - dirt, Act::Frame, i);
-                // A deputy does not gamble with the votes of the candidate.
-                add(if me.boss.is_some() { -40 } else { g.rumour + ahead - 2 }, Act::Raid, i);
-                add(5 + ahead + bold, Act::Fan, i);
+                add(10 + ahead, Act::Smear, i);
+                add(ahead, Act::Frame, i);
+                add(14 + ahead, Act::Fan, i);
+            } else if me.boss.is_none() && level > 0 {
+                add(5 + ahead, Act::Fan, i);
             }
             add(4 + g.rumour, Act::Check, i);
             add(4 + ahead + (me.endorsed == Some(i as u8)) as i32 * 2, Act::Endorse, i);
@@ -94,9 +100,12 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         if level > 0 {
             add(1 + danger - me.secrets * 3, Act::Exploit, 0);
         }
-        let top = g.hottest()[0];
-        for &t in &me.themes {
-            add(if me.themes.contains(&top) { -4 } else { 5 }, Act::Divert, t as usize);
+        if let Some(t) = me.bet {
+            add(3 - 2 * g.level(t as usize) as i32, Act::Divert, t as usize);
+        }
+        // A hall that can be filled; the big ones once well known.
+        for t in 0..3 {
+            add(if g.forecast(p, t) == 2 { 7 + 2 * t as i32 } else { -9 }, Act::Meeting, t);
         }
         if level > 0 {
             add(1 - me.secrets * 3, Act::Rig, p);
@@ -122,12 +131,6 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         if level > 0 {
             add(open - 2 - me.secrets * 4, Act::Propaganda, 0);
         }
-        // Leave a forgotten theme for one that everybody talks about.
-        let new = top as usize;
-        for (k, &old) in me.themes.iter().enumerate() {
-            let better = g.debate[new] + 2 * g.trend[new] - g.debate[old as usize] - 2 * g.trend[old as usize];
-            add(if left > 2 { better / 10 - 1 } else { -9 }, Act::Adopt, k * THEMES + new);
-        }
         // Pick the best after a little noise, so bots stay unpredictable.
         let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(noise) as i32);
         match pick {
@@ -147,8 +150,44 @@ fn behind(g: &Game, p: usize) -> bool {
     if runoff { rank >= 2 } else { active.len() > 3 && rank >= g.seats() && g.round * 5 >= g.rounds * 2 }
 }
 
+/// Whom to attack: rather those who are ahead in the polls.
+fn target(g: &Game, p: usize, rng: &mut Rng) -> Option<usize> {
+    (0..g.players.len()).filter(|&t| g.rival(p, t)).max_by_key(|&t| g.polls[t] + rng.below(40) as i32)
+}
+
+/// A deputy suggests something to the candidate, who decides.
+pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
+    let t = target(g, p, rng);
+    let mut acts = [Act::Raid, Act::Fan, Act::Dig, Act::Probe, Act::Smear, Act::Frame];
+    rng.shuffle(&mut acts);
+    let mut ideas = acts.iter().filter_map(|&a| t.map(|t| Order { a, t: t as u8 }));
+    g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && g.allowed(p, &[], o, linked)).map(|o| (o, None));
+}
+
+/// The rest of the week of a bot: a theme to bet on, a plot two weeks ahead, and answers.
 /// Bots welcome a deputy, and stand down for somebody who is clearly ahead.
-pub fn answer(g: &mut Game, p: usize, rng: &mut Rng) {
+pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
+    if !g.players[p].press {
+        // Like everybody else, they only see if a theme is weak, medium or strong.
+        let hope = |t: usize| [15, 22, if g.age[t] >= TIRED { 18 } else { 38 }][g.level(t)];
+        let best = (0..THEMES).max_by_key(|&t| hope(t) + rng.below([40, 25, 15][level.min(2)]) as i32);
+        g.bet(p, best.unwrap() as u8);
+        let week = g.round + 2;
+        if g.players[p].plot.map_or(true, |x| x.1 <= g.round) {
+            let acts = [Act::Dig, Act::Probe, Act::Smear, Act::Raid, Act::Frame];
+            let a = acts[rng.below(if level == 0 { 2 } else { 5 })];
+            let able = a != Act::Raid || g.owned(p as u8, Some(WORKS)) > 0;
+            // Too many secrets already: no more dirty work.
+            let safe = g.players[p].secrets < 2 || matches!(a, Act::Dig | Act::Probe);
+            let keen = able && safe && week > quiet(g.rounds) && week <= g.rounds && rng.below(100) < [30, 60, 85][level.min(2)];
+            let t = target(g, p, rng);
+            // What is due this week stays known until it happens.
+            let next = t.filter(|_| keen).map(|t| (Order { a, t: t as u8 }, week));
+            if next.is_some() || g.players[p].plot.map_or(false, |x| x.1 < g.round) {
+                g.players[p].plot = next;
+            }
+        }
+    }
     let votes = g.players[p].votes;
     let late = behind(g, p);
     let yes = g.offers().into_iter().find(|&(f, t, stand_down)| {
