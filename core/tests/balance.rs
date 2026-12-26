@@ -454,8 +454,8 @@ fn scandals_warn_before_they_strike() {
     for (answer, votes, money, secrets) in [(None, -4, 0, 0), (Some(Act::Sorry), -2, 0, 0), (Some(Act::Deny), -6, 0, 0), (Some(Act::Hush), 0, -7, 3)] {
         let mut g = g.clone();
         g.players[1].money = 20;
-        // An answer does not use up an action.
-        let mut list = vec![o(Act::Fund, 0); g.actions];
+        // Only silence uses up an action.
+        let mut list = vec![o(Act::Fund, 0); g.actions - (answer == Some(Act::Hush)) as usize];
         list.extend(answer.map(|a| o(a, 0)));
         g.set_orders(1, &list, false);
         assert_eq!(g.players[1].orders.len(), list.len());
@@ -463,6 +463,7 @@ fn scandals_warn_before_they_strike() {
         assert_eq!((loss(&g, 1), g.players[1].secrets), ((votes, money), secrets), "{answer:?}");
         assert!(g.players[1].story.is_none());
     }
+    assert!(!g.allowed(1, &vec![o(Act::Fund, 0); g.actions], o(Act::Hush, 0), false));
     // A false rumour, denied by somebody with clean hands.
     assert!(g.players[2].story.as_ref().unwrap().fake);
     let mut court = g.clone();
@@ -640,4 +641,39 @@ fn building_brings_votes() {
         g.resolve();
         assert!(g.ledger[0].contains(&("build", votes, 0)));
     }
+}
+
+/// Leading many districts must show in the votes.
+#[test]
+fn districts_make_votes() {
+    let mut why: BTreeMap<&str, i32> = BTreeMap::new();
+    let (mut most, mut others, mut first, mut games) = (0, 0, 0, 0);
+    for n in [4, 6, 8] {
+        for seed in 0..150 {
+            let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+            let mut rng = Rng(seed);
+            while g.round < 8 {
+                (0..n).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+                g.resolve();
+                g.ledger.iter().flatten().filter(|l| l.1 > 0).for_each(|l| *why.entry(l.0).or_insert(0) += l.1);
+            }
+            let list = g.active();
+            // Only somebody who clearly leads the most districts.
+            let mut led: Vec<_> = list.iter().map(|&p| (g.owned(p as u8, None), p)).collect();
+            led.sort();
+            let (top, p) = led[led.len() - 1];
+            if top < led[led.len() - 2].0 + 2 { continue }
+            games += 1;
+            most += g.players[p].votes;
+            others += list.iter().filter(|&&q| q != p).map(|&q| g.players[q].votes).sum::<i32>() / (list.len() as i32 - 1);
+            first += list.iter().all(|&q| g.players[q].votes <= g.players[p].votes) as i32;
+        }
+    }
+    let all: i32 = why.values().sum();
+    let mut why: Vec<_> = why.into_iter().map(|(k, v)| (100 * v / all, k)).collect();
+    why.sort();
+    why.reverse();
+    println!("most districts: {} votes, the others {}, first in {}% of {games} games. Votes come from {why:?}", most / games, others / games, first * 100 / games);
+    assert!(first * 100 / games > 60);
 }

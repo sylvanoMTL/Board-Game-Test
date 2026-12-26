@@ -87,7 +87,11 @@ pub enum Act {
 }
 
 impl Act {
-    /// An answer to a story does not use up an action.
+    /// Buying silence takes an action; the other answers are free.
+    fn free(self) -> bool {
+        self.answer() && self != Act::Hush
+    }
+    /// An answer to a story about yourself.
     pub fn answer(self) -> bool {
         matches!(self, Act::Hush | Act::Sorry | Act::Deny | Act::Sue)
     }
@@ -263,6 +267,9 @@ pub struct Aid {
 pub const BONES: usize = 12;
 const BONE: [(i32, i32); 3] = [(2, 3), (4, 5), (7, 8)];
 const DIG_GAIN: i32 = 2;
+
+/// Votes that any district brings to its leader each week.
+pub const LEAD: i32 = 2;
 
 /// Activists: how many come at once, and at most.
 const RECRUITS: i32 = 2;
@@ -452,7 +459,7 @@ impl Game {
             inbox: vec![],
             starters: n,
             aid: vec![],
-            electors: rounds as i32 * (n as i32 + 1) * 5,
+            electors: rounds as i32 * (n as i32 + 1) * 7,
             ledger: vec![vec![]; n],
             snap: vec![],
             city_was: 8,
@@ -572,7 +579,7 @@ impl Game {
         let district = t < self.districts.len();
         let same = list.iter().filter(|x| **x == o).count();
         let twice = list.iter().any(|x| x.a == o.a);
-        if list.iter().filter(|x| !x.a.answer()).count() >= if o.a.answer() { 99 } else if me.press { PRESS_ORDERS } else { self.actions } {
+        if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else if me.press { PRESS_ORDERS } else { self.actions } {
             return false;
         }
         if list.iter().map(|x| self.price(p, *x)).sum::<i32>() + self.price(p, o) > me.money {
@@ -1446,9 +1453,9 @@ impl Game {
         for i in 0..self.districts.len() {
             let (s, l, owner) = (self.districts[i].sector, self.districts[i].level as i32, self.districts[i].owner);
             let (mut money, mut votes) = match s {
-                BUSINESS => (2 + 2 * l, 0),
-                HOUSING => (0, 1 + l),
-                _ => (1, l),
+                BUSINESS => (2 + 2 * l, LEAD),
+                HOUSING => (0, LEAD + 1 + l),
+                _ => (1, LEAD + l),
             };
             if event == Boom && s == BUSINESS || event == Baby && s == HOUSING {
                 money *= 2;
@@ -1830,7 +1837,7 @@ impl Game {
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.players[me].crew), "recruit": RECRUITS, "max": MAX_CREW},
             "bone": BONE, "gifts": gifts, "donors": self.players[me].donors,
-            "mode": self.mode, "round": self.round, "rounds": self.rounds, "city": self.city,
+            "lead": LEAD, "mode": self.mode, "round": self.round, "rounds": self.rounds, "city": self.city,
             "me": me, "players": players, "districts": self.districts,
             "corp": {"votes": self.corp_votes, "targets": self.corp_targets, "led": self.owned(CORP, None)},
             "event": self.event(), "next": self.next_event(), "need": self.need(),

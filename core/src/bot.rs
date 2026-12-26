@@ -19,7 +19,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= s.hush() + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
-    let max = max + list.len();
+    // Only silence takes an action.
+    let max = max + list.iter().filter(|o| o.a != Act::Hush).count();
     // Everybody does their share in a crisis: people make the difference.
     let n = g.active().len().max(1) as i32;
     let share = (g.need() + n) / (2 * n);
