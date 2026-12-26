@@ -172,7 +172,7 @@ function drawLobby() {
 function drawGame() {
   if (!$('stage')) {
     for (const k in shown) if (k !== 'top') delete shown[k];
-    $('main').innerHTML = `<div id="clock"><i></i></div><div class="game"><div id="stage"><svg id="map"></svg><div id="news" class="card"></div><div id="talk"></div><div id="shade" data-do="close" hidden></div><div id="sheet" class="card"></div></div><div id="side"></div><div id="bar"><div id="acts"></div><div id="plan"></div><div id="goal"></div></div></div>`;
+    $('main').innerHTML = `<div id="clock"><i></i><b role="timer"></b></div><div class="game"><div id="stage"><svg id="map"></svg><div id="news" class="card"></div><div id="talk"></div><div id="shade" data-do="close" hidden></div><div id="sheet" class="card"></div></div><div id="side"></div><div id="bar"><div id="acts"></div><div id="plan"></div><div id="goal"></div></div></div>`;
   }
   const t = S.table, g = t.game, me = g.players[g.me], day = g.round / g.rounds;
   const sky = ['#4fb0b3', '#2f98a6', '#c97a5c', '#1d4457'][Math.min(3, Math.floor(day * 3.99 - .01))];
@@ -195,7 +195,7 @@ function drawGame() {
 
   const plan = t.phase === 'plan';
   const solo = me.boss !== null ? ['fund', 'serve'] : me.press ? (g.first_vote && g.round > g.first_vote ? [] : ['comeback']) : ['fund', 'deal', 'clean', 'serve'];
-  put('acts', solo.map(a => `<button data-do="act:${a}:0" ${plan ? '' : 'disabled'} style="${can(a, 0) ? '' : 'opacity:.5'}"><span>${icon(a)} ${T(a)} ${price(a, 0)}</span><small>${T(a === 'serve' && !g.need ? 'serve_y' : a + '_x')}</small></button>`).join('') + (me.boss !== null ? '' : `<button data-do="more" ${plan ? '' : 'disabled'}><span>${icon('more')} ${T('more')}</span><small>${(me.press ? ['twist'] : ['poll', 'rally', 'twist']).map(a => T(a)).join(', ')}</small></button>`));
+  put('acts', solo.map(a => `<button data-do="act:${a}:0" title="${T(a === 'serve' && !g.need ? 'serve_y' : a + '_x')}" ${plan ? '' : 'disabled'} style="${can(a, 0) ? '' : 'opacity:.5'}"><span>${icon(a)} ${T(a)} ${price(a, 0)}</span><small>${T(a === 'serve' && !g.need ? 'serve_y' : a + '_x')}</small></button>`).join('') + (me.boss !== null ? '' : `<button data-do="more" ${plan ? '' : 'disabled'}><span>${icon('more')} ${T('more')}</span><small>${(me.press ? ['twist'] : ['poll', 'rally', 'twist']).map(a => T(a)).join(', ')}</small></button>`));
   const moves = g.orders.map((o, i) => [o, i]).filter(([o]) => !ANSWERS.includes(o.a));
   const slots = Array.from({ length: g.max }, (_, i) => {
     const [o, k] = moves[i] ?? [];
@@ -472,9 +472,12 @@ setInterval(() => {
   const c = $('clock');
   if (!c) return;
   const left = endsAt ? Math.max(0, endsAt - Date.now()) : 0, sec = Math.ceil(left / 1000);
-  c.firstChild.style.width = 100 * left / lasts + '%';
+  // The time left: green, then orange, then red.
+  const part = left / lasts;
+  c.className = !endsAt ? '' : 'on ' + (part < .2 || sec <= 10 ? 'red' : part < .5 ? 'orange' : 'green');
+  c.firstChild.style.width = 100 * part + '%';
+  c.lastChild.textContent = endsAt ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '';
   const hurry = S?.table?.phase === 'plan' && left > 0 && sec <= 10;
-  c.classList.toggle('hurry', hurry);
   if (hurry && sec <= 5 && sec !== lastTick) { lastTick = sec; beep(880, .05); }
 }, 200);
 
