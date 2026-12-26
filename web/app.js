@@ -169,6 +169,17 @@ function drawLobby() {
     ${host ? btn('start', T('start'), 'go', total < 2) : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}</div></div>`);
 }
 
+// Weeks still to play before the next vote, this one included.
+function toVote(g) {
+  const first = g.first_vote && g.round <= g.first_vote, n = (first ? g.first_vote : g.rounds) - g.round + 1;
+  const v = T(first ? 'vote1' : g.first_vote ? 'vote2' : 'vote0');
+  return { first, n, text: n > 1 ? T('weeks_to', { v }) : T('last_week', { v }) };
+}
+function countdown(g) {
+  const { first, n, text } = toVote(g);
+  return `<p class="vote ${n === 1 ? 'crisis' : ''}"><b class="count">${n}</b><span>${text}${first ? `<small>${T('qualify', { k: g.seats })}</small>` : ''}</span></p>`;
+}
+
 function drawGame() {
   if (!$('stage')) {
     for (const k in shown) if (k !== 'top') delete shown[k];
@@ -183,7 +194,7 @@ function drawGame() {
   const seg = (w, c, i) => w > 0 ? `<i style="width:${100 * w / Math.max(g.electors, 1)}%;background:${c}"></i>` : '';
   const voters = `<button class="voters" data-do="voters" aria-label="${T('voters')}"><span class="line">${g.players.map((p, i) => p.press ? '' : seg(p.votes, color(i))).join('')}${seg(g.corp.votes, CORP_COLOR)}</span><small>${T('undecided')} : <b>${Math.round(100 * g.undecided / g.electors)} %</b></small></button>`;
   put('news', voters + (s ? `<button class="mystory" data-do="story">${icon('fan')}<span>${T('story_planned')} : <b>${T(said?.a ?? 'ignore')}</b></span></button>` : '') + news(g.event, T('now')) + `<p>${T(g.event + '_x')} ${g.need ? `<b>${T('need', { n: g.need, k: Math.ceil(g.need / 2) })}</b>` : ''}</p>` + (g.next ? `<p class="then soft">${T('next')} : <b>${T(g.next)}</b></p>` : '')
-    + (g.first_vote && !me.press ? `<p class="vote ${g.round === g.first_vote ? 'crisis' : ''}">${icon('votes')} ${g.round > g.first_vote ? T('runoff', { n: g.rounds }) : T(g.round === g.first_vote ? 'vote_now' : 'vote_in', { n: g.first_vote, k: g.seats })}</p>` : '')
+    + countdown(g)
     + `<p class="soft talkline"><span>${T('talk')}</span><button data-do="themes">${T('all_themes')}</button></p>${debate(g, me.themes, i => `th:${i}`, g.hottest.filter((t, r) => r < 3 || me.themes.includes(t)))}`);
 
   const order = g.players.map((p, i) => i).sort((a, b) => g.players[a].press - g.players[b].press || g.players[b].votes - g.players[a].votes);
@@ -397,7 +408,7 @@ function reportSheet(t, g) {
   // The three hot themes share one line.
   const hot = g.log.filter(l => l.k === 'debate');
   const lines = g.log.filter(l => !vote.includes(l) && !hot.slice(1).includes(l)).sort((a, b) => mine(b) - mine(a) || QUIET.includes(a.k) - QUIET.includes(b.k));
-  return `<h2 class="band">${T('week_title', { n: g.outcome ? g.round : g.round - 1 })}</h2><div>${result}${alarm}${teamReport(g)}${city}${week}</div><div><h3>${T('report')}</h3><div class="lines">${lines.map((l, i) => {
+  return `<h2 class="band">${T('week_title', { n: g.outcome ? g.round : g.round - 1 })}${g.outcome ? '' : `<small>${toVote(g).n > 1 ? toVote(g).n + ' ' : ''}${toVote(g).text}</small>`}</h2><div>${result}${alarm}${teamReport(g)}${city}${week}</div><div><h3>${T('report')}</h3><div class="lines">${lines.map((l, i) => {
     const v = { n: l.n };
     if (l.p !== null) v.p = who(l.p);
     if (onPlace.includes(l.k)) v.d = `<b>${place(l.t)}</b>`; else if (l.k === 'debate') v.x = hot.map(h => `${T('theme' + h.t)} <b>+${h.n}</b>`).join(', '); else if (['divert', 'adopt'].includes(l.k)) v.x = T('theme' + l.t); else if (l.k === 'skeleton') v.x = T('bone' + l.n); else if (l.k === 'sector') v.s = T('sector' + l.t); else if (l.t !== null) v.t = who(l.t);
