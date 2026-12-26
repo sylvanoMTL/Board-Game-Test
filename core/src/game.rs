@@ -1070,7 +1070,8 @@ impl Game {
         }
         self.update_owners();
 
-        // 3. Building needs the lead in the district.
+        // 3. Building needs the lead in the district. The opening ceremony brings votes.
+        let mut openings = vec![];
         for (p, d) in with(Act::Build) {
             let o = Order { a: Act::Build, t: d as u8 };
             if stopped(p, d) || self.districts[d].owner != Some(p as u8) {
@@ -1081,7 +1082,8 @@ impl Game {
                 self.districts[d].level += 1;
                 self.players[p].built += 1;
                 let l = self.districts[d].level as i32;
-                self.say("build", Some(p), Some(d), l);
+                openings.push((p, l + 1));
+                self.say("build", Some(p), Some(d), l + 1);
             }
         }
 
@@ -1094,6 +1096,10 @@ impl Game {
         }
 
         self.book("refund");
+        for (p, v) in openings {
+            self.players[p].votes += v;
+        }
+        self.book("build");
         // 4. Money, clean or not.
         let fund = if event == Donors { 6 } else { 4 };
         for (p, _) in with(Act::Fund) {

@@ -231,10 +231,10 @@ const leaders = d => {
 };
 function drawMap(g, night) {
   const cols = g.districts.length / 4;
-  const side = innerWidth <= 760 ? 4 : 70;
-  $('map').setAttribute('preserveAspectRatio', side === 4 ? 'xMidYMax' : 'xMidYMid');
+  const phone = innerWidth <= 760, side = phone ? 40 : 70;
+  $('map').setAttribute('preserveAspectRatio', phone ? 'xMidYMax' : 'xMidYMid');
   $('map').setAttribute('viewBox', `${-4 * TW - side} -120 ${(cols + 4) * TW + side * 1.4} ${(cols + 4) * TH + 160}`);
-  let labels = '', zones = '';
+  let labels = '', marks = '', zones = '';
   const tiles = g.districts.map((d, i) => {
     const x = i % cols, y = d.sector, [a, b] = iso(x + .74, y + .74), n = place(i);
     const mine = g.orders.filter(o => DISTRICT.includes(o.a) && o.t === i), first = leaders(d), tie = first.length > 1;
@@ -244,20 +244,21 @@ function drawMap(g, night) {
     if (tie) labels += `<linearGradient id="tie${i}">${first.map((p, k) => `<stop offset="${k / first.length}" stop-color="${color(p)}"/><stop offset="${(k + 1) / first.length}" stop-color="${color(p)}"/>`).join('')}</linearGradient>`;
     labels += `<g pointer-events="none"><rect x="${a - w / 2}" y="${b - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${tie || d.owner === null ? '#fffdf8' : color(d.owner)}" stroke="${tie ? `url(#tie${i})` : '#fffdf8'}" stroke-width="${tie ? small ? 7 : 5 : 2}"/>
       <text x="${a}" y="${b + (small ? 10 : 6)}" style="fill:${tie || d.owner === null || d.owner % 8 === 2 && d.owner !== 255 ? '#22262e' : '#fff'}">${n}</text>`;
-    if (g.corp.targets.includes(i)) { const [p, q] = iso(x + .5, y + .5, 74); labels += `<g class="bob"><path d="M${p - 17} ${q - 17}h34v28h-9l-8 11-8-11h-9z" fill="${CORP_COLOR}" stroke="#fff" stroke-width="2"/><text x="${p}" y="${q + 5}" style="fill:#fff;font-size:20px">M</text></g>`; }
+    // Meridian is coming: a badge on the label, so that it never covers another district.
+    if (g.corp.targets.includes(i)) { const r = small ? 19 : 12, p = a - w / 2 - r + 3; labels += `<g class="corpmark"><rect x="${p - r}" y="${b - r}" width="${2 * r}" height="${2 * r}" rx="5" fill="${CORP_COLOR}" stroke="#fff" stroke-width="2.5"/><text x="${p}" y="${b + r * .5}" style="fill:#fff;font-size:${r * 1.4}px">M</text></g>`; }
     if (g.ally_orders?.some(o => DISTRICT.includes(o.a) && o.t === i)) labels += `<circle cx="${a + w / 2}" cy="${b - h / 2}" r="${small ? 13 : 9}" fill="${color(g.players[g.me].boss ?? g.me)}" stroke="#fff" stroke-width="3"/>`;
-    mine.forEach((o, k) => { labels += `<g transform="translate(${a - mine.length * 17 + k * 34 + 3} ${b + h / 2 - 2})"><circle cx="14" cy="14" r="15" fill="#fbe3d6" stroke="#d63d32" stroke-width="2.5"/><g transform="translate(4 4) scale(.84)" fill="none" stroke="#22262e" stroke-width="2.4">${ICONS[o.a]}</g></g>`; });
+    mine.forEach((o, k) => { marks += `<g class="mark" pointer-events="none" transform="translate(${a - mine.length * 17 + k * 34 + 3} ${b + h / 2 - 2})"><circle cx="14" cy="14" r="15" fill="#fbe3d6" stroke="#d63d32" stroke-width="2.5"/><g transform="translate(4 4) scale(.84)" fill="none" stroke="#22262e" stroke-width="2.4">${ICONS[o.a]}</g></g>`; });
     labels += '</g>';
     return `<g class="d" data-do="d:${i}" tabindex="0" role="button" aria-label="${n}">${districtArt(d, i, cols, night, tie ? first.map(color) : [])}</g>`;
   }).join('');
-  put('map', zones + tiles + labels);
+  put('map', zones + tiles + labels + marks);
 }
 
 // ---- Sheet ----
 function action(a, t) {
   const g = G(), ok = can(a, t), me = a === 'rig' && t === g.me ? '_me' : '';
   const name = a === 'adopt' ? T('theme' + g.players[g.me].themes[t / 12 | 0]) : ['posters', 'donor', 'kickback'].includes(a) ? target({ a, t }) : '';
-  const n = { posters: g.reach.posters[t], propaganda: g.reach.propaganda, donor: g.gifts[t]?.[0], kickback: g.gifts[t]?.[1], dig: g.players[t]?.closet }[a];
+  const n = { posters: g.reach.posters[t], propaganda: g.reach.propaganda, donor: g.gifts[t]?.[0], kickback: g.gifts[t]?.[1], dig: g.players[t]?.closet, build: (g.districts[t]?.level ?? 0) + 2 }[a];
   const why = ok ? '' : whyNot(a, t), s = T('sector' + t);
   return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a + me)} ${name}<small>${T(a + me + '_x', { n, s, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { s, n: why === 'donor_wait' ? g.donors[t] : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
 }

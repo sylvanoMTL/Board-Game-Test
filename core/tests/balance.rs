@@ -630,3 +630,14 @@ fn the_strongest_leads() {
     println!("districts: {wrong} led by the wrong person, {ties} ties, of {all}");
     assert_eq!(wrong, 0);
 }
+
+#[test]
+fn building_brings_votes() {
+    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
+    (g.districts[0].owner, g.districts[0].inf[0], g.players[0].money) = (Some(0), 9, 20);
+    for votes in [2, 3] {
+        g.set_orders(0, &[Order { a: Act::Build, t: 0 }], false);
+        g.resolve();
+        assert!(g.ledger[0].contains(&("build", votes, 0)));
+    }
+}
