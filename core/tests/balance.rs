@@ -76,8 +76,8 @@ fn orders_cannot_exceed_money_or_count() {
     let names = vec![("A".to_string(), 0), ("B".to_string(), 0)];
     let mut g = Game::new(&names, Mode::Rivals, 8, 0, 0, 1);
     g.players[0].money = 5;
-    let o = Order { a: Act::Campaign, t: 0 };
-    g.set_orders(0, &[o, o, o, o], false);
+    let o = |t| Order { a: Act::Block, t };
+    g.set_orders(0, &[o(0), o(1), o(2), o(3)], false);
     assert_eq!(g.players[0].orders.len(), 2);
     g.set_orders(0, &[Order { a: Act::Campaign, t: 200 }, Order { a: Act::Probe, t: 0 }], false);
     assert!(g.players[0].orders.is_empty());
@@ -86,7 +86,7 @@ fn orders_cannot_exceed_money_or_count() {
 /// A planning player must beat lazy ones, or the game is only luck.
 #[test]
 fn strategy_beats_luck() {
-    let acts = [Act::Campaign, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean, Act::Serve, Act::Smear, Act::Frame, Act::Raid, Act::Rally, Act::Twist, Act::Fan, Act::Exploit, Act::Rig, Act::Divert, Act::Poll];
+    let acts = [Act::Campaign, Act::Recruit, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean, Act::Serve, Act::Smear, Act::Frame, Act::Raid, Act::Rally, Act::Twist, Act::Fan, Act::Exploit, Act::Rig, Act::Divert, Act::Poll];
     // Player 0 plays well; the others play at random, or repeat one favourite action.
     for favourite in [None, Some(Act::Campaign), Some(Act::Serve), Some(Act::Clean), Some(Act::Deal), Some(Act::Probe), Some(Act::Smear), Some(Act::Raid), Some(Act::Rally)] {
         let (mut wins, games) = (0, 300);
@@ -145,6 +145,7 @@ fn dirty_tricks() {
 fn any_shape_of_four_neighbours_counts() {
     let names: Vec<_> = (0..2).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 8, 3, 0, 4);
+    g.districts.iter_mut().for_each(|d| d.owner = None);
     for d in [0, 1, 4, 7] {
         g.districts[d].owner = Some(0);
     }
@@ -172,10 +173,11 @@ fn difficulty() {
                     let l = if p == 0 { me } else { Some(level) };
                     let mut o = vec![];
                     match l {
+                        Some(9) => o = normal(&g, p, false, &mut rng),
                         Some(l) => o = bot::orders(&g, p, false, l, &mut rng),
                         // A beginner: sensible kinds of action, no plan.
                         None => for _ in 0..40 {
-                            let a = [Act::Campaign, Act::Build, Act::Fund, Act::Serve, Act::Rally][rng.below(5)];
+                            let a = [Act::Campaign, Act::Recruit, Act::Build, Act::Fund, Act::Serve, Act::Rally][rng.below(6)];
                             let x = Order { a, t: rng.below(12) as u8 };
                             if g.allowed(p, &o, x, false) { o.push(x) }
                         },
@@ -207,6 +209,7 @@ fn difficulty() {
         wins / 3
     };
     for level in 0..3 {
+        println!("bots level {level}: somebody who only campaigns wins {}%; 7 bots: {}%", rate(Some(9), level, 4), rate(Some(9), level, 8));
         println!("bots level {level}: beginner wins {}%, good player {}%; 7 bots: {}%, {}%", rate(None, level, 4), rate(Some(2), level, 4), rate(None, level, 8), rate(Some(2), level, 8));
     }
     assert!(rate(Some(2), 0, 4) > 60 && rate(None, 0, 4) > 50);
@@ -276,9 +279,11 @@ fn meetings_are_booked_in_advance() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
     g.deck = vec![Event::Boom; 12];
     let gain = |g: &Game| g.ledger[0].iter().find(|l| l.0 == "meeting").map_or(0, |l| l.1);
-    for (crew, result) in [(10, 9), (0, -3)] {
+    for (crew, result) in [(10, 15), (0, -5)] {
         let mut g = g.clone();
-        (g.players[0].money, g.players[0].crew) = (20, crew);
+        g.players[0].money = 20;
+        g.districts.iter_mut().for_each(|d| (d.inf, d.share) = (vec![0, 0], vec![0, 0, 0]));
+        (0..4).for_each(|d| g.districts[d].inf[0] = crew);
         g.debate = vec![if crew > 0 { 90 } else { 0 }; THEMES];
         g.trend = vec![0; THEMES];
         g.set_orders(0, &[Order { a: Act::Meeting, t: 1 }], false);
@@ -355,17 +360,154 @@ fn deputies_ask_first() {
     assert!(asked > 50);
 }
 
-/// Influence stays where you act, and fades elsewhere.
+/// Recruit first, then campaign. Influence is a share of the people: it travels, and it is forgotten.
 #[test]
-fn influence_fades_without_work() {
-    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
-    (g.districts[0].inf[0], g.districts[1].inf[0], g.players[0].money) = (9, 9, 30);
+fn influence_is_alive() {
+    let o = |a, t| Order { a, t };
+    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 3, 0, 4);
     g.deck = vec![Event::Boom; 12];
-    for (kept, left) in [(10, 8), (10, 7)] {
-        g.set_orders(0, &[Order { a: Act::Campaign, t: 0 }], false);
-        g.resolve();
-        assert_eq!((g.districts[0].inf[0], g.districts[1].inf[0]), (kept, left));
+    for d in &mut g.districts {
+        (d.inf, d.share, d.owner) = (vec![0, 0], vec![0, 0, 0], None);
     }
+    let calm = |g: &mut Game| { g.corp_targets.clear(); g.city = 10; g.players[0].money = 99; };
+    calm(&mut g);
+    assert!(!g.allowed(0, &[], o(Act::Campaign, 0), false), "nobody there to campaign");
+    g.set_orders(0, &[o(Act::Recruit, 0)], false);
+    g.resolve();
+    assert_eq!(g.districts[0].inf[0], 3);
+    let mut few = g.clone();
+    // More activists convince more people.
+    let mut many = g.clone();
+    many.districts[0].inf[0] = 9;
+    let share = |g: &mut Game| { calm(g); g.set_orders(0, &[o(Act::Campaign, 0)], false); g.resolve(); g.districts[0].share[0] };
+    let (small, big) = (share(&mut few), share(&mut many));
+    assert!(small > 90 && big > small * 3 / 2, "{small} {big}");
+    // Districts 1 and 3 touch district 0; 8 is far away.
+    calm(&mut many);
+    many.resolve();
+    let at = |g: &Game, d: usize| g.districts[d].share[0];
+    assert!(at(&many, 1) > at(&many, 8) && at(&many, 1) == at(&many, 3) && at(&many, 8) >= 0);
+    // Without activists nor work, people forget.
+    many.districts[0].inf[0] = 0;
+    let top = at(&many, 0);
+    (0..6).for_each(|_| { calm(&mut many); many.resolve(); });
+    assert!(at(&many, 0) < top / 2, "{top} {}", at(&many, 0));
+    // Influence never exceeds the people, and the changes given to the player add up.
+    for seed in 0..60 {
+        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            let before: Vec<i32> = (0..5).map(|p| g.crew(p)).collect();
+            (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+            (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+            g.resolve();
+            for d in &g.districts {
+                assert!(d.share.iter().all(|&x| x >= 0) && d.share.iter().sum::<i32>() <= 1000, "{:?}", d.share);
+            }
+            if g.log.iter().any(|l| l.k.starts_with("first_") || l.k == "resign") { continue }
+            for p in g.active() {
+                assert_eq!(before[p] + g.crew_why[p].iter().map(|w| w.1).sum::<i32>(), g.crew(p));
+            }
+        }
+    }
+}
+
+/// A normal candidate: help in a crisis, recruit, campaign, build, find money. No tricks.
+fn normal(g: &Game, p: usize, dirty: bool, rng: &mut Rng) -> Vec<Order> {
+    let mut list = vec![];
+    let mut add = |a: Act, t: usize| {
+        let o = Order { a, t: t as u8 };
+        let ok = g.allowed(p, &list, o, false);
+        if ok { list.push(o) }
+        ok
+    };
+    let size = g.districts.len();
+    if g.need() > 0 { add(Act::Serve, 0); }
+    if dirty && g.round > 2 {
+        (0..4).any(|s| add(Act::Donor, (s + g.round as usize) % 4));
+        if g.players[p].secrets == 0 && rng.below(3) == 0 { add([Act::Deal, Act::Foreign, Act::Propaganda][rng.below(3)], 0); }
+    }
+    if g.players[p].money < 9 { add(Act::Fund, 0); }
+    // Campaign where it brings the most, with enough people.
+    let mut best: Vec<usize> = (0..size).collect();
+    best.sort_by_key(|&d| -g.gain(p, d) * g.pays(d).0);
+    if g.round % 2 == 1 {
+        // New people next to the places where one is already liked.
+        let new = (0..size).max_by_key(|&d| g.districts[d].share[p] / 10 - 9 * g.districts[d].inf[p] + rng.below(20) as i32).unwrap();
+        add(Act::Recruit, new);
+    }
+    let mut done = 0;
+    for d in best { if done < 2 && add(Act::Campaign, d) { done += 1 } }
+    for d in 0..size { if g.districts[d].owner == Some(p as u8) && add(Act::Build, d) { break } }
+    let few = (0..size).filter(|&d| g.districts[d].inf[p] > 0).min_by_key(|&d| g.districts[d].inf[p]).unwrap_or(0);
+    add(Act::Recruit, few);
+    add(Act::Fund, 0);
+    list
+}
+
+/// Campaigns of 24 weeks, one layer after the other: normal campaigns only, then
+/// the events, then money and corruption, then everything that players do to each other.
+#[test]
+fn long_campaigns() {
+    let n = 4;
+    let mut spread = vec![];
+    for (layer, name) in ["normal", "+events", "+money", "+chaos"].iter().enumerate() {
+        let games = 150;
+        let mut week = vec![[0i64; 9]; 25];
+        let (mut finals, mut turns, mut held, mut broke) = (vec![], 0, 0, 0);
+        for seed in 0..games {
+            let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, seed);
+            if layer == 0 { g.deck = vec![Event::Donors; 24]; }
+            let mut rng = Rng(seed);
+            let (mut ahead, mut mid) = (9, 9);
+            while g.outcome.is_none() {
+                let w = g.round as usize;
+                for p in 0..n {
+                    let o = if layer < 3 && !g.players[p].press { normal(&g, p, layer == 2, &mut rng) } else { bot::orders(&g, p, false, 1, &mut rng) };
+                    g.set_orders(p, &o, false);
+                    if layer == 3 { bot::answer(&mut g, p, 1, &mut rng) }
+                }
+                let owner: Vec<_> = g.districts.iter().map(|d| d.owner).collect();
+                g.resolve();
+                let size = g.districts.len() as i64;
+                let mut votes: Vec<_> = g.active().iter().map(|&p| (g.players[p].votes, p)).collect();
+                votes.sort();
+                votes.reverse();
+                let per = |f: &dyn Fn(&District) -> i32| g.districts.iter().map(|d| f(d) as i64).sum::<i64>() / size;
+                let now = [votes[0].0 as i64, votes.last().unwrap().0 as i64, (100 * g.undecided() / g.electors) as i64,
+                    per(&|d| *d.share.iter().max().unwrap() / 10), per(&|d| d.share.iter().sum::<i32>() / 10), per(&|d| 10 * d.inf.iter().sum::<i32>()),
+                    100 * g.districts.iter().zip(&owner).filter(|x| x.0.owner != *x.1).count() as i64 / size,
+                    g.active().iter().map(|&p| g.players[p].money as i64).sum::<i64>() / votes.len() as i64, 100 * g.owned(CORP, None) as i64 / size];
+                (0..9).for_each(|k| week[w][k] += now[k]);
+                turns += (votes[0].1 != ahead && w > 3) as i32;
+                ahead = votes[0].1;
+                if w == 12 { mid = ahead }
+            }
+            broke += (g.city <= 0) as i64;
+            held += (g.outcome.as_ref().unwrap().winners.first() == Some(&(mid as u8))) as i64;
+            finals.push(week[15][0]);
+            let top = g.active().iter().map(|&p| g.players[p].votes).max().unwrap();
+            *finals.last_mut().unwrap() = top as i64;
+        }
+        finals.sort();
+        println!("campaign {name}: week [best, last, undecided%, leader%, all%, activists*10, owners changed%, money, meridian%]");
+        for w in [1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17, 18, 20, 22, 23, 24] {
+            println!("campaign {w:>3} {:?}", week[w].map(|x| x / games as i64));
+        }
+        let (low, mid, high) = (finals[games as usize / 10], finals[games as usize / 2], finals[games as usize * 9 / 10]);
+        spread.push((high - low) * 100 / mid);
+        // The same campaign must tell about the same story, and the end must stay alive.
+        let mean = |w: usize, k: usize| week[w][k] / games as i64;
+        assert!(broke * 100 < games as i64 * [3, 8, 8, 8][layer], "{name}: {broke} cities went bankrupt");
+        assert!((1..24).all(|w| w == 16 || mean(w + 1, 0) * 100 >= mean(w, 0) * 93), "{name}: votes grow");
+        assert!(mean(8, 2) > 50 && mean(15, 2) > 10 && mean(20, 2) > 5, "{name}: people decide little by little");
+        assert!((4..24).map(|w| mean(w, 6)).sum::<i64>() > 20 * 5, "{name}: districts change hands");
+        println!("campaign {name}: winner {low} to {high} votes in 8 games of 10; lead changes {:.1}; the leader at half-time wins {}%; {broke} bankrupt", turns as f32 / games as f32, held * 100 / games as i64);
+    }
+    println!("campaign spread by layer, in % of the median: {spread:?}");
+    assert!(spread[0] < 35, "a normal campaign must be predictable");
 }
 
 #[test]
@@ -376,8 +518,11 @@ fn places_have_powers() {
     let give = |g: &mut Game, x: Place, p: usize| {
         g.districts[at(x)].owner = Some(p as u8);
         g.districts[at(x)].inf[p] = 5;
+        g.districts[at(x)].share[p] = 500;
     };
     let price = |g: &Game, k: &str| g.view(0, false)["price"][k].as_i64().unwrap();
+    // Nobody has a home here.
+    g.districts.iter_mut().for_each(|d| (d.inf, d.share, d.owner) = (vec![0; 3], vec![0; 4], None));
     g.round = 3;
     // Police: free raids for the leader, and nobody can raid them.
     let raid = |t| Order { a: Act::Raid, t };
@@ -386,7 +531,7 @@ fn places_have_powers() {
     give(&mut g, POLICE, 1);
     assert!(!g.allowed(0, &[], raid(1), false));
     give(&mut g, POLICE, 0);
-    g.districts[at(POLICE)].inf[1] = 0;
+    g.districts[at(POLICE)].share[1] = 0;
     assert_eq!(price(&g, "raid"), 0);
     // University: exact votes without paying.
     assert_eq!(g.view(0, false)["players"][1]["exact"], false);
@@ -395,6 +540,7 @@ fn places_have_powers() {
     // Power & Water: two other politicians pay one each, on top of the usual income.
     let mut dry = g.clone();
     give(&mut g, POWER, 0);
+    g.districts[at(POWER)].inf[0] = 0; // no more wages
     g.resolve();
     dry.resolve();
     let usual = 1; // any Services district pays 1 money
@@ -451,7 +597,8 @@ fn standing_down_moves_voters() {
     g.deck = vec![Event::Boom; 12];
     (g.players[0].votes, g.players[1].votes) = (40, 30);
     (g.players[0].themes, g.players[1].themes) = (vec![0, 1, 2], vec![2, 3, 4]);
-    (g.districts[5].inf[1], g.districts[5].owner) = (6, Some(1));
+    g.districts.iter_mut().for_each(|d| (d.inf, d.share, d.owner) = (vec![0; 4], vec![0; 5], None));
+    (g.districts[5].inf[1], g.districts[5].share[1], g.districts[5].owner) = (6, 600, Some(1));
     // One theme in common, one district: 55 + 10 + 5 percent.
     assert_eq!(g.transfer(1, 0), (70, 21));
     g.set_orders(1, &[o(Act::Pact, 0)], false);
@@ -482,10 +629,13 @@ fn standing_down_moves_voters() {
     assert!(dirty.aid.iter().any(|a| a.what == "fan" && a.votes == 1));
     // The deputy works for the candidate, and cannot get in the way.
     g.players[1].money = 10;
-    g.set_orders(1, &[o(Act::Campaign, 3), o(Act::Fund, 0)], false);
-    g.set_orders(0, &[o(Act::Campaign, 3)], false);
+    g.set_orders(1, &[o(Act::Recruit, 3), o(Act::Fund, 0)], false);
     g.resolve();
     assert!(g.districts[3].inf[0] >= 3 && g.districts[3].inf[1] == 0);
+    g.set_orders(1, &[o(Act::Campaign, 3)], false);
+    assert_eq!(g.players[1].orders.len(), 1, "with the activists of the team");
+    g.resolve();
+    assert!(g.districts[3].share[0] > 80 && g.districts[3].share[1] == 0);
     // And wins with them.
     g.round = 12;
     g.players[0].votes = 900;
@@ -617,7 +767,7 @@ fn no_digging_at_the_start() {
     for seed in 0..300 {
         for rounds in [8, 12, 24] {
             let g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, rounds, 0, 0, seed);
-            assert!(g.deck[..=quiet(rounds) as usize].iter().all(|e| !matches!(e, Event::Audit | Event::Leaks)));
+            assert!(g.deck[..=quiet(rounds) as usize].iter().all(|e| !matches!(e, Event::Audit | Event::Leaks | Event::Accident)));
         }
     }
 }
@@ -663,23 +813,25 @@ fn only_the_undecided_listen() {
     let o = |a, t| Order { a, t };
     let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
     g.deck = vec![Event::Boom; 12];
-    g.set_orders(0, &[o(Act::Recruit, 0), o(Act::Posters, 1), o(Act::Posters, 2)], false);
+    let crew = g.crew(0);
+    g.set_orders(0, &[o(Act::Recruit, 0), o(Act::Recruit, 0), o(Act::Posters, 1), o(Act::Posters, 2)], false);
     assert_eq!(g.players[0].orders.len(), 2, "one budget a week");
     let gain = |g: &Game, k: &str| g.ledger[0].iter().find(|l| l.0 == k).map_or(0, |l| l.1);
     let mut full = g.clone();
     g.resolve();
-    assert_eq!((g.players[0].crew, gain(&g, "crew"), gain(&g, "posters")), (2, 2, 5));
+    assert_eq!((crew, g.crew(0), gain(&g, "crew"), gain(&g, "posters")), (4, 7, 0, 9));
     full.players[1].votes = full.electors - 20;
     full.resolve();
-    assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (1, 2), "few are left to convince");
+    assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (0, 4), "few are left to convince");
     // A company gives once, then waits. Illegal money needs power in the sector.
+    g.districts.iter_mut().for_each(|d| d.owner = None);
     let cash = g.players[0].money;
     assert!(!g.allowed(0, &[], o(Act::Kickback, 0), false));
     g.set_orders(0, &[o(Act::Donor, 0)], false);
     g.resolve();
     assert!(g.players[0].money >= cash + 7 && g.players[0].secrets == 0);
     assert!(!g.allowed(0, &[], o(Act::Donor, 0), false) && g.allowed(0, &[], o(Act::Donor, 1), false));
-    (g.districts[0].owner, g.districts[0].inf[0]) = (Some(0), 9);
+    (g.districts[0].owner, g.districts[0].share[0]) = (Some(0), 900);
     g.set_orders(0, &[o(Act::Kickback, 0)], false);
     g.resolve();
     assert_eq!(g.players[0].secrets, 2);
@@ -778,9 +930,9 @@ fn the_strongest_leads() {
             (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
             g.resolve();
             for d in &g.districts {
-                let power = |o: u8| if o == CORP { d.corp } else { d.inf[o as usize] };
-                let top = d.inf.iter().copied().max().unwrap().max(d.corp);
-                let firsts = d.inf.iter().chain([&d.corp]).filter(|&&i| i == top && top > 0).count();
+                let power = |o: u8| d.share[if o == CORP { 5 } else { o as usize }];
+                let top = *d.share.iter().max().unwrap();
+                let firsts = d.share.iter().filter(|&&i| i == top && top >= LEADER).count();
                 all += 1;
                 ties += (firsts > 1) as i32;
                 wrong += if top == 0 { d.owner.is_some() } else { d.owner.map_or(firsts == 1, |o| power(o) < top) } as i32;
@@ -794,7 +946,7 @@ fn the_strongest_leads() {
 #[test]
 fn building_brings_votes() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
-    (g.districts[0].owner, g.districts[0].inf[0], g.players[0].money) = (Some(0), 9, 20);
+    (g.districts[0].owner, g.districts[0].share[0], g.players[0].money) = (Some(0), 900, 20);
     for votes in [2, 3] {
         g.set_orders(0, &[Order { a: Act::Build, t: 0 }], false);
         g.resolve();
@@ -802,7 +954,7 @@ fn building_brings_votes() {
     }
 }
 
-/// Leading many districts must show in the votes.
+/// Influence must show in the votes.
 #[test]
 fn districts_make_votes() {
     let mut why: BTreeMap<&str, i32> = BTreeMap::new();
@@ -818,11 +970,11 @@ fn districts_make_votes() {
                 g.ledger.iter().flatten().filter(|l| l.1 > 0).for_each(|l| *why.entry(l.0).or_insert(0) += l.1);
             }
             let list = g.active();
-            // Only somebody who clearly leads the most districts.
-            let mut led: Vec<_> = list.iter().map(|&p| (g.owned(p as u8, None), p)).collect();
+            // Only somebody who clearly has the most influence in the city.
+            let mut led: Vec<_> = list.iter().map(|&p| (g.districts.iter().map(|d| d.share[p]).sum::<i32>(), p)).collect();
             led.sort();
             let (top, p) = led[led.len() - 1];
-            if top < led[led.len() - 2].0 + 2 { continue }
+            if top * 4 < led[led.len() - 2].0 * 5 { continue }
             games += 1;
             most += g.players[p].votes;
             others += list.iter().filter(|&&q| q != p).map(|&q| g.players[q].votes).sum::<i32>() / (list.len() as i32 - 1);
@@ -833,14 +985,14 @@ fn districts_make_votes() {
     let mut why: Vec<_> = why.into_iter().map(|(k, v)| (100 * v / all, k)).collect();
     why.sort();
     why.reverse();
-    println!("most districts: {} votes, the others {}, first in {}% of {games} games. Votes come from {why:?}", most / games, others / games, first * 100 / games);
-    assert!(first * 100 / games > 60);
+    println!("most influence: {} votes, the others {}, first in {}% of {games} games. Votes come from {why:?}", most / games, others / games, first * 100 / games);
+    assert!(first * 100 / games > 50 && most * 6 > others * 7);
 }
 
 #[test]
 fn beating_meridian_pays() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
-    (g.districts[0].owner, g.districts[0].corp, g.districts[0].inf[0]) = (Some(CORP), 3, 2);
+    (g.districts[0].owner, g.districts[0].inf[0], g.districts[0].share) = (Some(CORP), 6, vec![200, 0, 250]);
     g.corp_targets.clear();
     g.set_orders(0, &[Order { a: Act::Campaign, t: 0 }], false);
     g.resolve();

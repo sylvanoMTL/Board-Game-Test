@@ -20,7 +20,8 @@ Do it once, and everybody uses the same web address, with nothing to download.
 
 - Everyone secretly chooses **their actions at the same time** (4 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
 - Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
-- **Campaign** to lead districts, **build** to earn more from them, **block** your rivals.
+- **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead, **block** your rivals.
+- **Influence is alive**: it spreads to the neighbouring districts and a little to the whole city, and people forget, above all whoever has the most. Every week, each district gives votes and money to everybody, by influence.
 - **Bonus votes** each week for a full line of districts, for one district of each colour, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
@@ -28,8 +29,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Themes**: bet on one of 12 each week, for free. Strong ones bring more votes but tire people; a weak one can suddenly explode, more likely when many bet on it. A political scientist sees it coming.
 - **Meetings** are booked 1 to 3 weeks ahead. A full hall brings many votes, an empty one costs some.
 - **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
-- **Influence** only fades in the districts where you do nothing.
-- **Activists** convince undecided voters every week, posters only once. **Companies** give money, legally or as illegal commissions that leave secrets.
+- **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Companies** give money, legally or as illegal commissions that leave secrets.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
@@ -38,7 +38,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
 - Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
-- **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads 40% of them, the city declines; if it finishes first, everybody loses.
+- **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.
 - With **several cities**, scandals and crises spill over, and the best players meet in a grand final where all the others are the press.
 

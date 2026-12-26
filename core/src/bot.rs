@@ -11,7 +11,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let level = if me.boss.is_some() && (me.asks || g.players[lead].guest) { 2 } else { level };
     let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
     let max = if me.press { PRESS_ORDERS } else { (g.actions - rest).max(1) };
-    let noise = [900, 450, 50][level.min(2)];
+    let noise = [900, 560, 50][level.min(2)];
     let mood = rng.below(2) == 0;
     let mut list = vec![];
     // A story about me: deny what is false, buy silence if rich, or else apologise.
@@ -47,14 +47,15 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let spent: i32 = list.iter().map(|o| g.price(p, *o)).sum();
         let cash = me.money - spent;
         for (i, d) in g.districts.iter().enumerate() {
-            let mine = d.inf[lead] + 2 * list.iter().filter(|o| o.a == Act::Campaign && o.t as usize == i).count() as i32;
-            let rival = d.inf.iter().enumerate().filter(|x| x.0 != lead).map(|x| *x.1).max().unwrap_or(0).max(d.corp);
             let ambition = (me.agenda == d.sector || g.owned(p as u8, Some(d.sector)) > 0) as i32 * 2;
-            let value = d.level as i32 * 2 + ambition + 3;
-            let gap = rival - mine;
+            let (mine, gain) = (d.share[lead], g.gain(lead, i));
+            let rival = d.share.iter().enumerate().filter(|x| x.0 != lead).map(|x| *x.1).max().unwrap_or(0);
             // Worth it when it takes the lead or protects a narrow one.
-            let push = (d.owner == Some(CORP) && (0..2).contains(&gap)) as i32 * 3 + if gap >= 0 && gap < 2 { 5 } else if gap < 0 && gap > -2 { 1 } else if gap == 2 { 1 } else { -6 };
-            add(value + push, Act::Campaign, i);
+            let push = if mine <= rival && mine + gain > rival { 4 } else if (rival..rival + 80).contains(&mine) { 2 } else { 0 };
+            add(d.level as i32 + ambition + push + gain / 25, Act::Campaign, i);
+            // Activists first: where some people already listen, and a few places at a time.
+            let team = d.inf[lead];
+            add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 - 3 * team / 2 - last as i32 * 9, Act::Recruit, i);
             if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner.is_some() || g.corp_targets.contains(&(i as u8)) {
@@ -114,10 +115,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         add(known * 2 - 2, Act::Rally, 0);
         add(if me.press { 3 } else { -me.secrets * 3 }, Act::Twist, rng.below(STRINGS.len()));
         add(20, Act::Comeback, 0);
-        // The undecided are worth more early: activists come back every week.
-        let left = (g.rounds - g.round) as i32;
         let open = 10 * g.undecided() / g.electors.max(1);
-        add(open + left.min(6) - 7 - me.crew / 3, Act::Recruit, 0);
         for size in 0..3 {
             add(open - 3 + (cash > 14) as i32 * size as i32 * 2 - (cash < 10) as i32 * 4, Act::Posters, size);
         }
@@ -130,6 +128,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
         if level > 0 {
             add(open - 2 - me.secrets * 4, Act::Propaganda, 0);
+            add(5 - me.secrets * 5, Act::Foreign, 0);
         }
         // Pick the best after a little noise, so bots stay unpredictable.
         let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(noise) as i32);
