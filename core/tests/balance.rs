@@ -677,3 +677,14 @@ fn districts_make_votes() {
     println!("most districts: {} votes, the others {}, first in {}% of {games} games. Votes come from {why:?}", most / games, others / games, first * 100 / games);
     assert!(first * 100 / games > 60);
 }
+
+#[test]
+fn beating_meridian_pays() {
+    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
+    (g.districts[0].owner, g.districts[0].corp, g.districts[0].inf[0]) = (Some(CORP), 3, 2);
+    g.corp_targets.clear();
+    g.set_orders(0, &[Order { a: Act::Campaign, t: 0 }], false);
+    g.resolve();
+    assert_eq!(g.districts[0].owner, Some(0));
+    assert!(g.ledger[0].contains(&("freed", 4, 0)));
+}

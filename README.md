@@ -36,7 +36,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
 - Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
-- **Meridian**, an automatic company, buys districts. If it finishes first, everybody loses.
+- **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads 40% of them, the city declines; if it finishes first, everybody loses.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.
 - With **several cities**, scandals and crises spill over, and the best players meet in a grand final where all the others are the press.
 

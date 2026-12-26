@@ -48,7 +48,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let value = d.level as i32 * 2 + ambition + 3;
             let gap = rival - mine;
             // Worth it when it takes the lead or protects a narrow one.
-            let push = if gap >= 0 && gap < 2 { 5 } else if gap < 0 && gap > -2 { 1 } else if gap == 2 { 1 } else { -6 };
+            let push = (d.owner == Some(CORP) && (0..2).contains(&gap)) as i32 * 3 + if gap >= 0 && gap < 2 { 5 } else if gap < 0 && gap > -2 { 1 } else if gap == 2 { 1 } else { -6 };
             add(value + push, Act::Campaign, i);
             if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);

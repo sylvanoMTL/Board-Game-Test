@@ -271,6 +271,9 @@ const DIG_GAIN: i32 = 2;
 /// Votes that any district brings to its leader each week.
 pub const LEAD: i32 = 2;
 
+/// Votes for taking a district back from Meridian.
+const FREED: i32 = 4;
+
 /// Activists: how many come at once, and at most.
 const RECRUITS: i32 = 2;
 const MAX_CREW: i32 = 10;
@@ -1056,6 +1059,7 @@ impl Game {
 
         // 2. Campaigns, Meridian included.
         let push = if event == Polls { 3 } else { 2 };
+        let taken: Vec<usize> = (0..self.districts.len()).filter(|&d| self.districts[d].owner == Some(CORP)).collect();
         for (p, d) in with(Act::Campaign) {
             if !stopped(p, d) {
                 let push = push + (self.districts[d].sector == HOUSING && self.has(side[p], LANES)) as i32;
@@ -1084,6 +1088,13 @@ impl Game {
             }
         }
         self.update_owners();
+        for d in taken {
+            if let Some(p) = self.districts[d].owner.filter(|&p| p != CORP) {
+                self.players[p as usize].votes += FREED;
+                self.say("freed", Some(p as usize), Some(d), FREED);
+            }
+        }
+        self.book("freed");
 
         // 3. Building needs the lead in the district. The opening ceremony brings votes.
         let mut openings = vec![];
@@ -1845,7 +1856,7 @@ impl Game {
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.players[me].crew), "recruit": RECRUITS, "max": MAX_CREW},
             "bone": BONE, "gifts": gifts, "donors": self.players[me].donors,
-            "lead": LEAD, "mode": self.mode, "round": self.round, "rounds": self.rounds, "city": self.city,
+            "lead": LEAD, "freed": FREED, "mode": self.mode, "round": self.round, "rounds": self.rounds, "city": self.city,
             "me": me, "players": players, "districts": self.districts,
             "corp": {"votes": self.corp_votes, "targets": self.corp_targets, "led": self.owned(CORP, None)},
             "event": self.event(), "next": self.next_event(), "need": self.need(),
