@@ -52,6 +52,7 @@ struct Member {
     look: u32,
     conn: Option<u64>,
     seat: Option<(usize, usize)>, // table, player
+    stars: i32, // experience: elected as a deputy in earlier campaigns
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -117,6 +118,14 @@ impl Hub {
             Msg::Start if host && room.tables.is_empty() => room.start(now, &mut self.rng),
             Msg::Final if host && room.can_final() => room.start_final(now, &mut self.rng),
             Msg::Lobby if host && room.over() => {
+                // A deputy who wins starts the next campaign better known and better funded.
+                for m in &mut room.members {
+                    let Some((t, p)) = m.seat else { continue };
+                    let game = &room.tables[t].game;
+                    if game.players[p].boss.is_some() && game.outcome.as_ref().map_or(false, |o| o.winners.contains(&(p as u8))) {
+                        m.stars = (m.stars + 1).min(3);
+                    }
+                }
                 room.tables.clear();
                 room.is_final = false;
                 room.members.retain(|m| m.conn.is_some());
@@ -255,7 +264,7 @@ impl Hub {
                     room.tables[t].ready.push(false);
                     seat = Some((t, p));
                 }
-                room.members.push(Member { token, name, look, conn: Some(conn), seat });
+                room.members.push(Member { token, name, look, conn: Some(conn), seat, stars: 0 });
             }
         }
         self.publish(&code);
@@ -330,7 +339,7 @@ impl Hub {
         let members: Vec<Value> = room
             .members
             .iter()
-            .map(|m| json!({"name": m.name, "look": m.look, "on": m.conn.is_some(), "table": m.seat.map(|s| s.0)}))
+            .map(|m| json!({"name": m.name, "look": m.look, "on": m.conn.is_some(), "stars": m.stars, "table": m.seat.map(|s| s.0)}))
             .collect();
         let tables: Vec<Value> = room
             .tables
@@ -417,6 +426,13 @@ impl Room {
             .enumerate()
             .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], Game::new(n, self.set.mode, self.set.rounds, self.set.size, self.set.actions, rng.next()), now, &self.set))
             .collect();
+        for m in &self.members {
+            if let Some((t, p)) = m.seat {
+                let q = &mut self.tables[t].game.players[p];
+                q.votes += 4 * m.stars;
+                q.money += 4 * m.stars;
+            }
+        }
     }
 
     /// Best players of every table meet; everybody else covers the final as press.

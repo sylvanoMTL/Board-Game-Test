@@ -272,10 +272,11 @@ fn bots_do_not_cheat() {
                 q.money += 9;
                 q.secrets += 2;
                 q.agenda = (q.agenda + 1) % 8;
-                q.themes = vec![0, 1, 2];
-                if q.ally != Some(0) {
-                    q.orders = vec![Order { a: Act::Clean, t: 0 }];
+                // Programmes are public from the second week.
+                if g.round == 1 {
+                    q.themes = vec![0, 1, 2];
                 }
+                q.orders = vec![Order { a: Act::Clean, t: 0 }];
             }
             for level in 0..3 {
                 let seen = bot::orders(&g, 0, false, level, &mut Rng(rng.0));
@@ -291,30 +292,67 @@ fn bots_do_not_cheat() {
 }
 
 #[test]
-fn alliances_last_and_keep_off_each_other() {
+fn standing_down_moves_voters() {
     let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 12, 3, 0, 4);
     let o = |a, t| Order { a, t };
-    g.set_orders(0, &[o(Act::Pact, 1)], false);
-    g.accept(0, 1);
-    g.resolve();
-    assert_eq!((g.players[0].ally, g.players[1].ally), (Some(1), Some(0)));
-    g.districts[5].owner = Some(1);
+    assert!(!g.allowed(1, &[], o(Act::Pact, 0), false), "not in the first weeks");
     g.round = 3;
-    assert!(!g.allowed(0, &[], o(Act::Campaign, 5), false), "not where my ally leads");
-    assert!(!g.allowed(0, &[], o(Act::Smear, 1), false) && !g.allowed(0, &[], o(Act::Pact, 2), false));
-    assert!(!g.allowed(2, &[], o(Act::Pact, 1), false), "one ally only");
-    // Both want the same free district: one of them steps aside and gets the money back.
-    g.set_orders(0, &[o(Act::Campaign, 0)], false);
-    g.set_orders(1, &[o(Act::Campaign, 0)], false);
+    g.deck = vec![Event::Boom; 12];
+    (g.players[0].votes, g.players[1].votes) = (40, 30);
+    (g.players[0].themes, g.players[1].themes) = (vec![0, 1, 2], vec![2, 3, 4]);
+    (g.districts[5].inf[1], g.districts[5].owner) = (6, Some(1));
+    // One theme in common, one district: 40 + 10 + 5 percent.
+    assert_eq!(g.transfer(1, 0), (55, 16));
+    g.set_orders(1, &[o(Act::Pact, 0)], false);
+    assert_eq!(g.offers(), vec![(1, 0, false)]);
+    let mut no = g.clone();
+    no.resolve();
+    assert!(!no.players[1].press, "nothing happens without a yes");
+    g.accept(1, 0);
+    let before = g.undecided();
     g.resolve();
-    assert_eq!(g.log.iter().filter(|l| l.k == "aside").count(), 1);
-    g.round = 3;
-    // Betrayal is possible, in the same week.
-    g.set_orders(0, &[o(Act::Break, 1), o(Act::Smear, 1)], false);
-    assert_eq!(g.players[0].orders.len(), 2);
+    assert_eq!((g.players[1].press, g.players[1].boss, g.players[1].votes), (true, Some(0), 0));
+    assert!(g.players[0].votes >= 56 && g.undecided() < before + 14);
+    assert_eq!((g.districts[5].inf[1], g.districts[5].owner), (0, Some(0)), "the deputy leaves the district");
+    assert!(!g.allowed(2, &[], o(Act::Pact, 0), false), "one deputy before the first vote");
+    // The deputy works for the candidate, and cannot get in the way.
+    g.players[1].money = 10;
+    g.set_orders(1, &[o(Act::Campaign, 3), o(Act::Fund, 0)], false);
+    g.set_orders(0, &[o(Act::Campaign, 3)], false);
     g.resolve();
-    assert_eq!((g.players[0].ally, g.players[1].ally), (None, None));
+    assert!(g.districts[3].inf[0] >= 3 && g.districts[3].inf[1] == 0);
+    // And wins with them.
+    g.round = 12;
+    g.players[0].votes = 900;
+    g.resolve();
+    assert_eq!(g.outcome.unwrap().winners, vec![0, 1]);
+}
+
+/// Every vote belongs to somebody; at first nearly everybody is undecided.
+#[test]
+fn voters_are_undecided_first() {
+    for rounds in [8, 12, 20] {
+        for n in [2, 4, 8] {
+            let mut share = vec![0; rounds as usize + 1];
+            for seed in 0..40 {
+                let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+                let mut g = Game::new(&names, Mode::Rivals, rounds, 0, 0, seed);
+                let mut rng = Rng(seed);
+                while g.outcome.is_none() {
+                    share[g.round as usize] += g.undecided() * 100 / g.electors;
+                    (0..n).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+                    (0..n).for_each(|p| bot::answer(&mut g, p, &mut rng));
+                    g.resolve();
+                    let sum: i32 = g.active().iter().map(|&p| g.players[p].votes.max(0)).sum::<i32>() + g.corp_votes;
+                    assert!(sum <= g.electors, "{sum} votes for {} voters", g.electors);
+                }
+            }
+            let share: Vec<i32> = share[1..].iter().map(|s| s / 40).collect();
+            println!("undecided {rounds} weeks {n} players: {share:?}");
+            assert!(share[0] > 80);
+        }
+    }
 }
 
 #[test]
@@ -324,15 +362,19 @@ fn first_round_then_runoff() {
     assert_eq!(g.first_vote(), Some(8));
     g.round = 8;
     for p in 0..6 {
-        g.players[p].votes = 100 - 10 * p as i32;
+        g.players[p].votes = 60 - 5 * p as i32;
     }
-    (g.players[0].ally, g.players[5].ally) = (Some(5), Some(0));
-    g.districts[2].inf[5] = 6;
     g.resolve();
     assert_eq!(g.active(), vec![0, 1, 2, 3]);
-    assert!(g.players[0].votes >= 60, "half of 100, and the voters of the ally");
-    assert!(g.districts[2].inf[0] >= 2 && g.districts[2].inf[5] == 0);
-    assert_eq!(g.players[5].endorsed, Some(0), "wins too if the ally wins");
+    assert!((30..45).contains(&g.players[0].votes), "half of the voters hesitate again");
+    // The eliminated can still tell their voters whom to support.
+    assert!(g.players[5].pool >= 30);
+    let v = g.transfer(5, 0).1;
+    g.set_orders(5, &[Order { a: Act::Pact, t: 0 }], false);
+    g.accept(5, 0);
+    g.resolve();
+    assert!(v >= 12 && g.players[5].boss == Some(0));
+    assert!(g.log.iter().any(|l| l.k == "join" && l.n == v));
     g.players[4].cred = 9;
     assert!(!g.allowed(4, &[], Order { a: Act::Comeback, t: 0 }, false));
 }
@@ -395,9 +437,14 @@ fn scandals_warn_before_they_strike() {
     }
     // A false rumour, denied by somebody with clean hands.
     assert!(g.players[2].story.as_ref().unwrap().fake);
-    g.set_orders(2, &[o(Act::Deny, 0)], false);
+    let mut court = g.clone();
+    court.players[2].money = 9;
+    court.set_orders(2, &[o(Act::Sue, 0)], false);
+    court.resolve();
+    assert_eq!((loss(&court, 2), loss(&court, 0)), ((2, -3), (-3, 0)), "the author pays");
     g.resolve();
-    assert_eq!(loss(&g, 2), (-1, 0));
+    assert_eq!(loss(&g, 2), (0, 0), "clean hands lose nothing");
+    assert!(!g.allowed(0, &[], o(Act::Smear, 2), false), "and are left in peace for a while");
 }
 
 #[test]

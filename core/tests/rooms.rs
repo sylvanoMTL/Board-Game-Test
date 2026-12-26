@@ -58,6 +58,10 @@ fn round_ends_when_all_are_ready_or_time_is_up() {
 fn reconnecting_gives_the_seat_back_and_latecomers_are_press() {
     let (mut n, code) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
     n.send(1, json!({"m":"start"}));
+    // Nobody stands down in the first two weeks.
+    while n.last[&1]["table"]["game"]["round"] != 3 || n.last[&1]["table"]["phase"] != "plan" {
+        n.wait(5_000);
+    }
     let seat = n.last[&2]["table"]["game"]["me"].clone();
     n.hub.disconnect(2, n.now);
     n.send(20, json!({"m":"join","code":code,"token":"secret-2","name":"P2","look":2}));
@@ -98,22 +102,69 @@ fn twenty_people_play_linked_tables_then_a_final() {
 fn a_pact_offer_waits_for_an_answer() {
     let (mut n, _) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
     n.send(1, json!({"m":"start"}));
+    // Nobody stands down in the first two weeks.
+    while n.last[&1]["table"]["game"]["round"] != 3 || n.last[&1]["table"]["phase"] != "plan" {
+        // Everybody helps, or the city would be bankrupt before the end.
+        for i in 1..=3 {
+            n.send(i, json!({"m":"orders","list":[{"a":"serve","t":0},{"a":"serve","t":0}],"ready":false}));
+        }
+        n.wait(5_000);
+    }
     let seat = |n: &Net, c: u64| n.last[&c]["table"]["game"]["me"].as_u64().unwrap();
     let (one, two) = (seat(&n, 1), seat(&n, 2));
     for yes in [false, true] {
         // Player 3 is refused, then player 1 is accepted.
         let (from, c) = if yes { (one, 1) } else { (seat(&n, 3), 3) };
         for i in 1..=3 {
-            let list = if i == c { json!([{"a":"pact","t":two}]) } else { json!([]) };
+            let list = if i == c { json!([{"a":"pact","t":two}, {"a":"serve","t":0}]) } else { json!([{"a":"serve","t":0}, {"a":"serve","t":0}]) };
             n.send(i, json!({"m":"orders","list":list,"ready":true}));
         }
         assert_eq!(n.last[&2]["table"]["phase"], "offers");
-        assert_eq!(n.last[&2]["table"]["game"]["offers"], json!([from]));
+        assert_eq!(n.last[&2]["table"]["game"]["offers"][0]["p"], json!(from));
         assert_eq!(n.last[&1]["table"]["game"]["offers"], json!([]), "only the person asked can see it");
         n.send(2, json!({"m":"answer","from": if yes { json!(from) } else { Value::Null }}));
         assert_eq!(n.last[&2]["table"]["phase"], "report");
         let log = n.last[&2]["table"]["game"]["log"].to_string();
-        assert!(log.contains(if yes { "\"pact\"" } else { "\"pact_no\"" }));
+        assert!(log.contains(if yes { "\"join\"" } else { "\"pact_no\"" }));
         n.wait(30_000);
     }
+}
+
+/// A deputy who wins starts the next campaign with an advantage.
+#[test]
+fn deputies_gain_experience() {
+    for level in 0..60 {
+        let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":3,"tables":0,"level":level % 3}));
+        n.send(1, json!({"m":"start"}));
+        for _ in 0..60 {
+            let t = n.last[&1]["table"].clone();
+            if n.last[&1]["all_over"] == true {
+                break;
+            }
+            let g = &t["game"];
+            let me = g["me"].as_u64().unwrap() as usize;
+            let mut to = 0;
+            for (i, p) in g["players"].as_array().unwrap().iter().enumerate() {
+                if i != me && p["press"] == false && p["votes"].as_i64() >= g["players"][to]["votes"].as_i64() {
+                    to = i;
+                }
+            }
+            match t["phase"].as_str().unwrap() {
+                "plan" => n.send(1, json!({"m":"orders","list":[{"a":"pact","t":to}],"ready":true})),
+                "offers" => n.send(1, json!({"m":"answer","from":null})),
+                _ => n.send(1, json!({"m":"next"})),
+            }
+        }
+        let g = n.last[&1]["table"]["game"].clone();
+        let won = g["outcome"]["winners"].as_array().unwrap().contains(&g["me"]);
+        if won && !g["players"][g["me"].as_u64().unwrap() as usize]["boss"].is_null() {
+            n.send(1, json!({"m":"lobby"}));
+            assert_eq!(n.last[&1]["members"][0]["stars"], 1);
+            n.send(1, json!({"m":"start"}));
+            let g = &n.last[&1]["table"]["game"];
+            assert_eq!(g["players"][g["me"].as_u64().unwrap() as usize]["votes"], 9);
+            return;
+        }
+    }
+    panic!("no deputy ever won");
 }

@@ -26,9 +26,10 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
-- Form an **alliance** with one candidate: votes every week, and you stay out of each other's districts until one of you breaks it.
-- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify with half of their votes. The others can support a finalist.
-- **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. The first weeks are free of attacks.
+- **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
+- **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy, keep playing, and win with them. An elected deputy starts the next campaign with more votes and money.
+- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and half of their voters hesitate again. The others can join a finalist.
+- **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
 - Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
