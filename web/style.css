@@ -243,3 +243,8 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .count { flex: none; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 18px; display: grid; place-items: center; } .vote.crisis .count { background: var(--go); }
 .band small { display: block; font-weight: 400; font-size: 12px; opacity: .85; }
 #sheet .head .m { width: 40px; height: 40px; flex: none; border-radius: 10px; background: #2b2d38; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 20px; }
+.choices { background: #f1ecdf; border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; } .choices .soft { font-size: 13px; }
+.choices > div { display: grid; gap: 6px; } .choices .in2 { grid-template-columns: 1fr 1fr; } .choices .in3 { grid-template-columns: 1fr 1fr 1fr; }
+.choices button { background: #fff; padding: 6px 10px; line-height: 1.3; text-align: start; font-size: 14px; } .choices button:disabled { opacity: 1; background: none; border: 1px dashed #b9b3a6; color: #6d6a62; }
+.choices small { display: block; font-weight: 500; font-size: 13px; } .choices small .ico { width: 15px; height: 15px; vertical-align: -3px; }
+.talkline { white-space: nowrap; gap: 4px; } .talkline button { padding: 2px 8px; }
