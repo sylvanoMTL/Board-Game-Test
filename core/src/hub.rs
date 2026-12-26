@@ -22,6 +22,7 @@ enum Msg {
     Start,
     Orders { list: Vec<Order>, ready: bool },
     Themes { list: Vec<u8> },
+    Bones { list: Vec<u8> },
     /// Yes to the pact offered by `from`, or no to all.
     Answer { from: Option<u8> },
     Next,
@@ -144,6 +145,11 @@ impl Hub {
             Msg::Themes { list } => {
                 if let Some((t, p)) = room.members[me].seat {
                     room.tables[t].game.set_themes(p, &list);
+                }
+            }
+            Msg::Bones { list } => {
+                if let Some((t, p)) = room.members[me].seat {
+                    room.tables[t].game.set_bones(p, &list);
                 }
             }
             Msg::Answer { from } => {

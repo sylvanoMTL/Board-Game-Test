@@ -219,7 +219,7 @@ fn themes_and_polls() {
         g.city = 10;
         let before = g.debate.clone();
         g.resolve();
-        assert!(g.debate.iter().zip(&before).all(|(a, b)| (a - b).abs() <= 8 && (0..=100).contains(a)));
+        assert!(g.debate.iter().zip(&before).all(|(a, b)| (a - b).abs() <= DRIFT && (0..=100).contains(a)));
         g.players[0].informed = true;
     }
     // The poll buyer sees the truth, the others only what is published.
@@ -277,7 +277,11 @@ fn bots_do_not_cheat() {
             let later = (g.round as usize + 1).min(other.deck.len());
             other.deck[later..].reverse();
             other.deck[later..].iter_mut().for_each(|e| if *e == Event::Flood { *e = Event::Audit });
+            // The share of undecided voters is on screen: keep it the same.
+            other.corp_votes -= 9 * g.active().iter().filter(|&&q| q > 0).count() as i32;
             for q in &mut other.players[1..] {
+                // How many skeletons are left is public, not which ones.
+                q.bones.iter_mut().for_each(|b| *b = 11 - *b);
                 q.votes += 9;
                 q.money += 9;
                 q.secrets += 2;
@@ -513,4 +517,116 @@ fn bots_make_useful_deputies() {
     println!("deputies, {weeks} weeks: {acts:?}; offers in {} of {games} games, usually week {}", asked.len(), asked[asked.len() / 2]);
     assert!(asked.len() as u64 > games / 2 && asked[asked.len() / 2] < 10);
     assert!((acts["smear"] + acts.get("fan").unwrap_or(&0)) * 5 > weeks);
+}
+
+/// Activists and posters win the undecided, never the voters of the others.
+#[test]
+fn only_the_undecided_listen() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a, t| Order { a, t };
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
+    g.deck = vec![Event::Boom; 12];
+    g.set_themes(0, &[0, 1, 2]);
+    g.set_orders(0, &[o(Act::Recruit, 0), o(Act::Posters, 1), o(Act::Posters, 2)], false);
+    assert_eq!(g.players[0].orders.len(), 2, "one budget a week");
+    let gain = |g: &Game, k: &str| g.ledger[0].iter().find(|l| l.0 == k).map_or(0, |l| l.1);
+    let mut full = g.clone();
+    g.resolve();
+    assert_eq!((g.players[0].crew, gain(&g, "crew"), gain(&g, "posters")), (2, 2, 5));
+    full.players[1].votes = full.electors - 20;
+    full.resolve();
+    assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (0, 0), "nobody left to convince");
+    // Another theme in the middle of the campaign.
+    g.set_orders(0, &[o(Act::Adopt, 1 * THEMES as u8 + 7)], false);
+    g.resolve();
+    assert_eq!(g.players[0].themes, vec![0, 2, 7]);
+    // A company gives once, then waits. Illegal money needs power in the sector.
+    let cash = g.players[0].money;
+    assert!(!g.allowed(0, &[], o(Act::Kickback, 0), false));
+    g.set_orders(0, &[o(Act::Donor, 0)], false);
+    g.resolve();
+    assert!(g.players[0].money >= cash + 7 && g.players[0].secrets == 0);
+    assert!(!g.allowed(0, &[], o(Act::Donor, 0), false) && g.allowed(0, &[], o(Act::Donor, 1), false));
+    (g.districts[0].owner, g.districts[0].inf[0]) = (Some(0), 9);
+    g.set_orders(0, &[o(Act::Kickback, 0)], false);
+    g.resolve();
+    assert_eq!(g.players[0].secrets, 2);
+}
+
+/// The three hottest themes change often enough, but not all at once.
+#[test]
+fn the_debate_moves() {
+    let (mut new, mut weeks) = (0, 0);
+    for seed in 0..200 {
+        let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, seed);
+        for _ in 0..11 {
+            g.city = 10;
+            let old = g.hottest()[..3].to_vec();
+            g.resolve();
+            new += g.hottest()[..3].iter().filter(|t| !old.contains(t)).count();
+            weeks += 1;
+        }
+    }
+    println!("new hot themes per week: {:.2}", new as f32 / weeks as f32);
+    assert!((weeks * 6 / 10..weeks * 3 / 2).contains(&new));
+}
+
+/// Skeletons bring money at the start, and cost votes once dug up.
+#[test]
+fn skeletons_in_the_closet() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a, t| Order { a, t };
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
+    let cash = g.players[1].money;
+    g.set_bones(1, &[8, 0]);
+    assert!(g.players[1].bones.is_empty(), "three, no less");
+    g.set_bones(1, &[8, 0, 5]);
+    g.set_bones(1, &[9, 10, 11]);
+    assert_eq!((g.players[1].money - cash, g.players[1].bones.clone()), (13, vec![0, 5, 8]));
+    assert!(g.view(0, false)["players"][1].get("bones").is_none(), "they are secret");
+    g.deck = vec![Event::Boom; 12];
+    g.resolve();
+    assert!(g.players.iter().all(|p| p.bones.len() == 3));
+    assert!(!g.allowed(0, &[], o(Act::Dig, 1), false), "the start is quiet");
+    g.round = 4;
+    for (answer, lost, left) in [(None, 3, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 3)] {
+        let mut g = g.clone();
+        g.players[1].money = 20;
+        g.set_orders(0, &[o(Act::Dig, 1)], false);
+        g.resolve();
+        let s = g.players[1].story.clone().unwrap();
+        assert_eq!((s.why, s.bone, s.votes, s.fake), ("bone", Some(0), 3, false));
+        g.set_orders(1, &answer.map(|a| o(a, 0)).into_iter().collect::<Vec<_>>(), false);
+        g.resolve();
+        let loss = g.ledger[1].iter().find(|l| l.0 == "scandal").map_or(0, |l| -l.1);
+        assert_eq!((loss, g.players[1].bones.len()), (lost, left), "{answer:?}");
+        // Its name is in the papers, unless silence was bought.
+        assert_eq!(g.log.iter().any(|l| l.k == "skeleton"), left == 2);
+    }
+}
+
+/// Whoever leads a district is the strongest there, or equal to the strongest.
+#[test]
+fn the_strongest_leads() {
+    let (mut wrong, mut ties, mut all) = (0, 0, 0);
+    for seed in 0..150 {
+        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &o, false); });
+            (0..5).for_each(|p| bot::answer(&mut g, p, &mut rng));
+            g.resolve();
+            for d in &g.districts {
+                let power = |o: u8| if o == CORP { d.corp } else { d.inf[o as usize] };
+                let top = d.inf.iter().copied().max().unwrap().max(d.corp);
+                let firsts = d.inf.iter().chain([&d.corp]).filter(|&&i| i == top && top > 0).count();
+                all += 1;
+                ties += (firsts > 1) as i32;
+                wrong += if top == 0 { d.owner.is_some() } else { d.owner.map_or(firsts == 1, |o| power(o) < top) } as i32;
+            }
+        }
+    }
+    println!("districts: {wrong} led by the wrong person, {ties} ties, of {all}");
+    assert_eq!(wrong, 0);
 }

@@ -26,6 +26,9 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
+- **Themes** heat up and cool down every week. Defend three of them, and change your programme when the wind turns.
+- **Activists** convince undecided voters every week, posters only once. **Companies** give money, legally or as illegal commissions that leave secrets.
+- **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money (dirty tricks included), and win with them. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
 - **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and half of their voters hesitate again. The others can join a finalist.

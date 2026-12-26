@@ -69,7 +69,13 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.500-3 3.500v1.500M12 17v.5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M19 7q3 5 0 10"/>',
 };
-Object.assign(ICONS, { hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, invite: ICONS.pact, sue: ICONS.check ?? ICONS.probe, rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
+Object.assign(ICONS, {
+  recruit: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20v-2q0-4 6-4t6 4v2M18 8v8M14.500 12h7"/>',
+  posters: '<path d="M5 3h14v13H5zM12 16v5M8 7h8M8 11h5"/>',
+  donor: '<path d="M4 21V5h9v16M13 10h7v11M2 21h20M7 9h3M7 13h3M7 17h3"/>',
+  dig: '<path d="M7 7a2.500 2.500 0 10-3 3l10 10a2.500 2.500 0 103-3zM17 3v6M14 6h6"/>',
+});
+Object.assign(ICONS, { cash: ICONS.money, win: ICONS.recruit, propaganda: ICONS.campaign, kickback: ICONS.deal, adopt: ICONS.rally, hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, invite: ICONS.pact, sue: ICONS.check ?? ICONS.probe, rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----
@@ -108,13 +114,15 @@ function tree(x, y) {
 }
 
 // One district: the more it is built, the taller it gets.
-function districtArt(d, i, cols, night) {
+function districtArt(d, i, cols, night, tie = []) {
   const S = SECTOR[d.sector], x = i % cols, y = d.sector, m = .055;
   const seed = i * 13 + 5, r = k => ((seed * (k + 3) * 7919) % 97) / 97;
   const tile = [iso(x + m, y + m), iso(x + 1 - m, y + m), iso(x + 1 - m, y + 1 - m), iso(x + m, y + 1 - m)];
   const L = tile[3], B = tile[2], R = tile[1], owner = d.owner === null ? null : color(d.owner);
   let s = `<polygon points="${pts([L, B, [B[0], B[1] + 11], [L[0], L[1] + 11]])}" fill="${shade(owner || S.ground, owner ? -.12 : -.22)}"/><polygon points="${pts([B, R, [R[0], R[1] + 11], [B[0], B[1] + 11]])}" fill="${shade(owner || S.ground, -.34)}"/>
     <polygon class="tile" points="${pts(tile)}" fill="${night ? shade(S.ground, -.3) : S.ground}" ${owner ? `stroke="${owner}" stroke-width="5" stroke-linejoin="round"` : ''}/>`;
+  // Shared first place: the border takes turns between the colours.
+  tie.forEach((c, k) => { s += `<polygon points="${pts(tile)}" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="26 ${26 * (tie.length - 1)}" stroke-dashoffset="${-26 * k}" pointer-events="none"/>`; });
   // Four plots, drawn from back to front
   const plots = [[.15, .15], [.55, .15], [.15, .55], [.55, .55]];
   plots.forEach(([px, py], k) => {

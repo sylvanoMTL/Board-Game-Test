@@ -226,3 +226,16 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
   .act { padding: 6px 10px; gap: 10px; } .act small, .team small { font-size: 12px; } .winner .face { width: 72px; height: 72px; }
   dialog { padding: 18px; max-width: 520px; }
 }
+.bones { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; } .bones button { font-size: 13px; line-height: 1.25; padding: 6px 8px; min-height: 44px; text-align: start; font-weight: 500; } .bones .mine { background: #fdf0c4; font-weight: 700; } .bonesize .ico { width: 16px; height: 16px; vertical-align: -3px; }
+/* The weekly summary: a window of its own, in the middle of the screen on computers. */
+#sheet .band { background: var(--ink); color: #fff; margin: -16px -16px 0; padding: 10px 16px; font-size: 17px; }
+.lines { margin-top: 4px; }
+@media (min-width: 761px) and (min-height: 521px) {
+  #shade.all:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 3; background: #0007; }
+  #sheet.aside { position: fixed; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100% - 24px)); max-height: 72vh; overflow: hidden; grid-template: auto minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 16px; border: 2px solid var(--ink); box-shadow: 0 12px 40px #0008; }
+  #sheet.aside > div { overflow-y: auto; }
+  #sheet .band { margin: -12px -12px 0; padding: 6px 12px; font-size: 14px; text-align: center; }
+  #sheet.aside > .band, #sheet.aside > .go { grid-column: 1 / -1; } #sheet.aside > .go { justify-self: center; min-width: 200px; box-shadow: none; }
+  #sheet.aside .week { margin: 0; font-size: 12px; } #sheet.aside .lines { gap: 3px; } #sheet.aside .lines p { font-size: 12px; padding: 3px 8px; border-radius: 6px; } #sheet.aside h2:not(.band) { font-size: 13px; }
+}
+@media (max-width: 760px), (max-height: 520px) { #sheet > .band:first-child { margin: 0 -12px; padding: 10px 12px; } }

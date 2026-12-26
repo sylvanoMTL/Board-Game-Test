@@ -67,6 +67,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             add(if hopeless { taste } else { -40 }, Act::Pact, i);
             add(if g.polls[i] * 2 < me.votes && g.round * 3 > g.rounds { 6 } else { -40 }, Act::Invite, i);
             let dirt = me.secrets * 3;
+            add(ahead + if level > 0 { 3 } else { -1 }, Act::Dig, i);
             if level > 0 {
                 // With no career left to lose, a deputy goes for the strongest rival.
                 let bold = me.boss.is_some() as i32 * 9;
@@ -103,6 +104,29 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         add(known * 2 - 2, Act::Rally, 0);
         add(if me.press { 3 } else { -me.secrets * 3 }, Act::Twist, rng.below(STRINGS.len()));
         add(20, Act::Comeback, 0);
+        // The undecided are worth more early: activists come back every week.
+        let left = (g.rounds - g.round) as i32;
+        let open = 10 * g.undecided() / g.electors.max(1);
+        add(open + left.min(6) - 7 - me.crew / 3, Act::Recruit, 0);
+        for size in 0..3 {
+            add(open - 3 + (cash > 14) as i32 * size as i32 * 2 - (cash < 10) as i32 * 4, Act::Posters, size);
+        }
+        for s in 0..4 {
+            let led = g.owned(p as u8, Some(s as u8));
+            add(5 + poor + led.min(3), Act::Donor, s);
+            if level > 0 {
+                add(4 + poor - me.secrets * 6, Act::Kickback, s);
+            }
+        }
+        if level > 0 {
+            add(open - 2 - me.secrets * 4, Act::Propaganda, 0);
+        }
+        // Leave a forgotten theme for one that everybody talks about.
+        let new = top as usize;
+        for (k, &old) in me.themes.iter().enumerate() {
+            let better = g.debate[new] + 2 * g.trend[new] - g.debate[old as usize] - 2 * g.trend[old as usize];
+            add(if left > 2 { better / 10 - 1 } else { -9 }, Act::Adopt, k * THEMES + new);
+        }
         // Pick the best after a little noise, so bots stay unpredictable.
         let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(noise) as i32);
         match pick {
