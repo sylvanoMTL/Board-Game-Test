@@ -3,12 +3,16 @@ use crate::game::*;
 use crate::rng::Rng;
 
 /// Level 0 is easy, 1 normal, 2 hard: easier bots choose less well and do less.
+/// Deputies always do their best, whoever they work for.
 pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> Vec<Order> {
     let me = &g.players[p];
     // A deputy thinks for the candidate.
     let lead = g.side(p);
-    let max = if me.press { PRESS_ORDERS } else { g.actions - (level == 0) as usize };
-    let noise = [500, 350, 50][level.min(2)];
+    let level = if me.boss.is_some() { 2 } else { level };
+    let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
+    let max = if me.press { PRESS_ORDERS } else { (g.actions - rest).max(1) };
+    let noise = [900, 450, 50][level.min(2)];
+    let mood = rng.below(2) == 0;
     let mut list = vec![];
     // A story about me: deny what is false, buy silence if rich, or else apologise.
     if let Some(s) = &me.story {
@@ -55,19 +59,22 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mean = g.active().iter().map(|&i| g.polls[i]).sum::<i32>() / g.active().len().max(1) as i32;
         for i in 0..g.players.len() {
             let ahead = (g.polls[i] - mean).clamp(-3, 4);
-            add(g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2, Act::Probe, i);
-            // Far behind with others still in the race: better be deputy than nothing.
-            let hopeless = me.press || me.votes * 2 < g.polls[i] && g.active().len() > 3 && g.round * 2 > g.rounds;
-            // The eliminated go where the ideas are close, not to the strongest.
-            let taste = if me.press { g.transfer(p, i).0 / 5 - 2 * ahead } else { 8 + ahead };
+            add(g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40, Act::Probe, i);
+            // Better be deputy than nothing.
+            let hopeless = me.press || mood && behind(g, p) && (g.polls[i] > me.votes || g.players[i].guest);
+            // They go where the ideas are close, not to the strongest.
+            let taste = g.transfer(p, i).0 / 5 - ahead + g.players[i].guest as i32 * 20;
             add(if hopeless { taste } else { -40 }, Act::Pact, i);
             add(if g.polls[i] * 2 < me.votes && g.round * 3 > g.rounds { 6 } else { -40 }, Act::Invite, i);
             let dirt = me.secrets * 3;
             if level > 0 {
-                add(1 + ahead - dirt, Act::Smear, i);
+                // With no career left to lose, a deputy goes for the strongest rival.
+                let bold = me.boss.is_some() as i32 * 9;
+                add(1 + ahead + bold - dirt, Act::Smear, i);
                 add(ahead - dirt, Act::Frame, i);
-                add(g.rumour + ahead - 2, Act::Raid, i);
-                add(5 + ahead, Act::Fan, i);
+                // A deputy does not gamble with the votes of the candidate.
+                add(if me.boss.is_some() { -40 } else { g.rumour + ahead - 2 }, Act::Raid, i);
+                add(5 + ahead + bold, Act::Fan, i);
             }
             add(4 + g.rumour, Act::Check, i);
             add(4 + ahead + (me.endorsed == Some(i as u8)) as i32 * 2, Act::Endorse, i);
@@ -106,10 +113,23 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     list
 }
 
+/// Is it time to think about standing down? In the second round only two can really win.
+/// Before, somebody who will not qualify had better join a team early.
+fn behind(g: &Game, p: usize) -> bool {
+    let active = g.active();
+    let rank = active.iter().filter(|&&i| i != p && g.polls[i] > g.players[p].votes).count();
+    let runoff = g.first_vote().map_or(false, |v| g.round > v);
+    if runoff { rank >= 2 } else { active.len() > 3 && rank >= g.seats() && g.round * 5 >= g.rounds * 2 }
+}
+
 /// Bots welcome a deputy, and stand down for somebody who is clearly ahead.
 pub fn answer(g: &mut Game, p: usize, rng: &mut Rng) {
     let votes = g.players[p].votes;
-    let yes = g.offers().into_iter().find(|&(f, t, stand_down)| t as usize == p && (!stand_down || votes * 3 < g.polls[f as usize] * 2 && rng.below(3) > 0));
+    let late = behind(g, p);
+    let yes = g.offers().into_iter().find(|&(f, t, stand_down)| {
+        let theirs = g.polls[f as usize];
+        t as usize == p && (!stand_down || late && votes < theirs || votes * 3 < theirs * 2 && rng.below(3) > 0)
+    });
     if let Some((from, ..)) = yes {
         g.accept(from, p as u8);
     }

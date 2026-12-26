@@ -156,15 +156,18 @@ fn any_shape_of_four_neighbours_counts() {
 /// How often does someone win against three bots of each level?
 #[test]
 fn difficulty() {
-    let rate = |me: Option<usize>, level: usize| {
+    let rate = |me: Option<usize>, level: usize, n: usize| {
         let (mut wins, mut lost) = (0, 0);
         for s in 0..300 {
-            let names: Vec<_> = (0..4).map(|i| (format!("B{i}"), 0)).collect();
+            let names: Vec<_> = (0..n).map(|i| (format!("B{i}"), 0)).collect();
             let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, s);
             let mut rng = Rng(s ^ 9);
-            if level == 0 { g.corp_ads = 0 }
+            if level == 0 {
+                g.corp_ads = 0;
+                g.players[0].guest = true;
+            }
             while g.outcome.is_none() {
-                for p in 0..4 {
+                for p in 0..n {
                     let l = if p == 0 { me } else { Some(level) };
                     let mut o = vec![];
                     match l {
@@ -176,12 +179,19 @@ fn difficulty() {
                             if g.allowed(p, &o, x, false) { o.push(x) }
                         },
                     }
+                    // This one never stands down.
+                    if p == 0 { o.retain(|x| x.a != Act::Pact) }
                     g.set_orders(p, &o, false);
+                }
+                (1..n).for_each(|p| bot::answer(&mut g, p, &mut rng));
+                // The person welcomes the first who offers to join.
+                if let Some(o) = g.offers().into_iter().find(|o| o.1 == 0 && !o.2) {
+                    g.accept(o.0, 0);
                 }
                 g.resolve();
             }
             let o = g.outcome.unwrap();
-            wins += o.winners.contains(&0) as i32;
+            wins += (o.winners.first() == Some(&0)) as i32;
             lost += (o.kind == "collapse") as i32;
         }
         println!("  level {level}: {}% of cities go bankrupt", lost / 3);
@@ -189,9 +199,9 @@ fn difficulty() {
         wins / 3
     };
     for level in 0..3 {
-        println!("bots level {level}: beginner wins {}%, good player {}%", rate(None, level), rate(Some(2), level));
+        println!("bots level {level}: beginner wins {}%, good player {}%; 7 bots: {}%, {}%", rate(None, level, 4), rate(Some(2), level, 4), rate(None, level, 8), rate(Some(2), level, 8));
     }
-    assert!(rate(Some(2), 0) > 60 && rate(None, 0) > 20);
+    assert!(rate(Some(2), 0, 4) > 60 && rate(None, 0, 4) > 50);
 }
 
 #[test]
@@ -302,8 +312,8 @@ fn standing_down_moves_voters() {
     (g.players[0].votes, g.players[1].votes) = (40, 30);
     (g.players[0].themes, g.players[1].themes) = (vec![0, 1, 2], vec![2, 3, 4]);
     (g.districts[5].inf[1], g.districts[5].owner) = (6, Some(1));
-    // One theme in common, one district: 40 + 10 + 5 percent.
-    assert_eq!(g.transfer(1, 0), (55, 16));
+    // One theme in common, one district: 55 + 10 + 5 percent.
+    assert_eq!(g.transfer(1, 0), (70, 21));
     g.set_orders(1, &[o(Act::Pact, 0)], false);
     assert_eq!(g.offers(), vec![(1, 0, false)]);
     let mut no = g.clone();
@@ -313,9 +323,23 @@ fn standing_down_moves_voters() {
     let before = g.undecided();
     g.resolve();
     assert_eq!((g.players[1].press, g.players[1].boss, g.players[1].votes), (true, Some(0), 0));
-    assert!(g.players[0].votes >= 56 && g.undecided() < before + 14);
+    assert!(g.players[0].votes >= 56 && g.undecided() < before + 9);
     assert_eq!((g.districts[5].inf[1], g.districts[5].owner), (0, Some(0)), "the deputy leaves the district");
-    assert!(!g.allowed(2, &[], o(Act::Pact, 0), false), "one deputy before the first vote");
+    let week = g.aid.iter().map(|a| (a.what, a.votes)).collect::<Vec<_>>();
+    assert_eq!(week, vec![("join", 21), ("week", 2)]);
+    assert!(g.allowed(2, &[], o(Act::Pact, 0), false), "a second deputy is welcome");
+    // Dirty work leaves no trace on the candidate.
+    let mut dirty = g.clone();
+    dirty.round = 4;
+    dirty.players[1].money = 9;
+    dirty.players[2].hot = true;
+    dirty.set_orders(1, &[o(Act::Fan, 2), o(Act::Smear, 3)], false);
+    assert_eq!(dirty.players[1].orders.len(), 2);
+    assert!(!dirty.allowed(1, &[], o(Act::Smear, 0), false), "never against the boss");
+    dirty.resolve();
+    assert_eq!((dirty.players[0].secrets, dirty.players[1].secrets), (0, 0));
+    assert!(dirty.players[3].story.is_some());
+    assert!(dirty.aid.iter().any(|a| a.what == "fan" && a.votes == 1));
     // The deputy works for the candidate, and cannot get in the way.
     g.players[1].money = 10;
     g.set_orders(1, &[o(Act::Campaign, 3), o(Act::Fund, 0)], false);
@@ -455,4 +479,38 @@ fn no_digging_at_the_start() {
             assert!(g.deck[..=quiet(rounds) as usize].iter().all(|e| !matches!(e, Event::Audit | Event::Leaks)));
         }
     }
+}
+
+/// Trailing bots offer to join early, and deputies do more than campaign.
+#[test]
+fn bots_make_useful_deputies() {
+    let (mut acts, mut weeks, mut asked) = (std::collections::BTreeMap::new(), 0, vec![]);
+    let games = 200;
+    for seed in 0..games {
+        let names: Vec<_> = (0..6).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        g.players[0].guest = true;
+        let mut rng = Rng(seed);
+        let mut first = None;
+        while g.outcome.is_none() {
+            for p in 0..6 {
+                let mut o = bot::orders(&g, p, false, if p == 0 { 1 } else { 0 }, &mut rng);
+                o.retain(|x| p > 0 || !matches!(x.a, Act::Pact | Act::Invite));
+                g.set_orders(p, &o, false);
+            }
+            (1..6).for_each(|p| bot::answer(&mut g, p, &mut rng));
+            if let Some(o) = g.offers().into_iter().find(|o| o.1 == 0 && !o.2) {
+                first = first.or(Some(g.round));
+                g.accept(o.0, 0);
+            }
+            g.resolve();
+            weeks += g.aid.iter().filter(|a| a.what == "week").count();
+            g.aid.iter().for_each(|a| *acts.entry(a.what).or_insert(0) += 1);
+        }
+        asked.extend(first);
+    }
+    asked.sort();
+    println!("deputies, {weeks} weeks: {acts:?}; offers in {} of {games} games, usually week {}", asked.len(), asked[asked.len() / 2]);
+    assert!(asked.len() as u64 > games / 2 && asked[asked.len() / 2] < 10);
+    assert!((acts["smear"] + acts.get("fan").unwrap_or(&0)) * 5 > weeks);
 }

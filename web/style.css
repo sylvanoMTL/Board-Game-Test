@@ -201,3 +201,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .voters { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 0 6px; background: none; min-height: 0; font-weight: 500; }
 .voters .line { flex: 1; display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #cfc9bb; } .voters small { white-space: nowrap; font-size: 13px; }
 .share div { grid-template-columns: 90px 1fr 40px; } .share b { text-align: end; }
+.team { display: grid; gap: 6px; margin-bottom: 10px; } .team > div { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: #d5eedd; } .team .face { width: 36px; height: 36px; flex: none; } .team small { display: block; font-size: 13px; }

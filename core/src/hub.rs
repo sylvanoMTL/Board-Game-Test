@@ -429,6 +429,7 @@ impl Room {
         for m in &self.members {
             if let Some((t, p)) = m.seat {
                 let q = &mut self.tables[t].game.players[p];
+                q.guest = self.set.level == 0;
                 q.votes += 4 * m.stars;
                 q.money += 4 * m.stars;
             }
