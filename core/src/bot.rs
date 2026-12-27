@@ -163,14 +163,31 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
     g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && g.allowed(p, &[], o, linked)).map(|o| (o, None));
 }
 
+/// Like everybody else, bots only see if a theme is weak, medium or strong.
+fn hope(g: &Game, t: u8) -> i32 {
+    [15, 22, if g.age[t as usize] >= TIRED { 18 } else { 38 }][g.level(t as usize)]
+}
+/// A free theme for `p`.
+pub fn theme(g: &Game, p: usize, level: usize, rng: &mut Rng) -> u8 {
+    (0..THEMES as u8).filter(|&t| g.free(p, t)).max_by_key(|&t| hope(g, t) + rng.below([40, 25, 15][level.min(2)]) as i32).unwrap()
+}
+
 /// The rest of the week of a bot: a theme to bet on, a plot two weeks ahead, and answers.
 /// Bots welcome a deputy, and stand down for somebody who is clearly ahead.
 pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
     if !g.players[p].press {
-        // Like everybody else, they only see if a theme is weak, medium or strong.
-        let hope = |t: usize| [15, 22, if g.age[t] >= TIRED { 18 } else { 38 }][g.level(t)];
-        let best = (0..THEMES).max_by_key(|&t| hope(t) + rng.below([40, 25, 15][level.min(2)]) as i32);
-        g.bet(p, best.unwrap() as u8);
+        while g.players[p].themes.len() < HOLD {
+            let t = theme(g, p, level, rng);
+            g.bet(p, t);
+        }
+        let mine = g.players[p].themes.clone();
+        g.bet(p, *mine.iter().max_by_key(|&&t| hope(g, t)).unwrap());
+        // A much better theme is worth its price.
+        let (new, old) = (theme(g, p, level, rng), mine.iter().map(|&t| hope(g, t)).min().unwrap());
+        if level > 0 && hope(g, new) > old + 15 && g.players[p].money > 8 && rng.below(2) == 0 {
+            g.swap(p, new);
+            g.bet(p, new);
+        }
         let week = g.round + 2;
         if g.players[p].plot.map_or(true, |x| x.1 <= g.round) {
             let acts = [Act::Dig, Act::Probe, Act::Smear, Act::Raid, Act::Frame];

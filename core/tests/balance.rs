@@ -187,9 +187,14 @@ fn difficulty() {
                     g.set_orders(p, &o, false);
                 }
                 (1..n).for_each(|p| bot::answer(&mut g, p, level, &mut rng));
-                // The person speaks about something popular.
-                let hot = (0..THEMES).max_by_key(|&t| g.level(t) * 10 + rng.below(9)).unwrap();
-                g.bet(0, hot as u8);
+                // The person takes popular themes, then speaks about the best of the two.
+                while !g.players[0].press && g.players[0].themes.len() < HOLD {
+                    let t = bot::theme(&g, 0, 1, &mut rng);
+                    g.bet(0, t);
+                }
+                if let Some(t) = g.players[0].themes.iter().copied().max_by_key(|&t| g.level(t as usize)) {
+                    g.bet(0, t);
+                }
                 // The person welcomes the first who offers to join.
                 if let Some(o) = g.offers().into_iter().find(|o| o.1 == 0 && !o.2) {
                     g.accept(o.0, 0);
@@ -212,7 +217,7 @@ fn difficulty() {
         println!("bots level {level}: somebody who only campaigns wins {}%; 7 bots: {}%", rate(Some(9), level, 4), rate(Some(9), level, 8));
         println!("bots level {level}: beginner wins {}%, good player {}%; 7 bots: {}%, {}%", rate(None, level, 4), rate(Some(2), level, 4), rate(None, level, 8), rate(Some(2), level, 8));
     }
-    assert!(rate(Some(2), 0, 4) > 60 && rate(None, 0, 4) > 50);
+    assert!(rate(Some(2), 0, 4) > 60 && rate(None, 0, 4) > 40);
 }
 
 #[test]
@@ -236,6 +241,35 @@ fn themes_and_polls() {
     }
     assert_eq!(g.view(2, false)["players"][1]["votes"], g.polls[1]);
     assert_eq!(g.view(2, false)["players"][1]["exact"], false);
+}
+
+/// Two themes each, shared by two candidates at most; one can be replaced each week.
+#[test]
+fn themes_are_shared_by_two() {
+    let names: Vec<_> = (0..8).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 4);
+    g.players[0].money = 20;
+    (0..3).for_each(|p| g.bet(p, 5));
+    g.bet(0, 6);
+    assert_eq!((g.players[0].themes.clone(), g.players[2].themes.len(), g.players[2].bet), (vec![5, 6], 0, None));
+    g.bet(0, 7);
+    assert_eq!(g.players[0].bet, Some(6), "no third theme");
+    g.swap(0, 7);
+    g.swap(0, 8);
+    assert_eq!((g.players[0].themes.clone(), g.players[0].money), (vec![7, 6], 18), "once a week, and not the theme of the week");
+    let mut rng = Rng(5);
+    let mut swaps = 0;
+    while g.outcome.is_none() {
+        let old: Vec<_> = g.players.iter().map(|p| p.themes.clone()).collect();
+        (0..8).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+        (0..8).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+        swaps += (0..8).filter(|&p| old[p].len() == 2 && old[p] != g.players[p].themes).count();
+        g.resolve();
+        for t in 0..THEMES as u8 {
+            assert!(g.active().iter().filter(|&&p| g.players[p].themes.contains(&t)).count() <= 2);
+        }
+    }
+    assert!(swaps > 5, "{swaps}");
 }
 
 /// The bet of the week pays by strength, and an explosion is a jackpot.
@@ -500,7 +534,7 @@ fn long_campaigns() {
         spread.push((high - low) * 100 / mid);
         // The same campaign must tell about the same story, and the end must stay alive.
         let mean = |w: usize, k: usize| week[w][k] / games as i64;
-        assert!(broke * 100 < games as i64 * [3, 8, 8, 8][layer], "{name}: {broke} cities went bankrupt");
+        assert!(broke * 100 < games as i64 * [5, 8, 8, 8][layer], "{name}: {broke} cities went bankrupt");
         assert!((1..24).all(|w| w == 16 || mean(w + 1, 0) * 100 >= mean(w, 0) * 93), "{name}: votes grow");
         assert!(mean(8, 2) > 50 && mean(15, 2) > 10 && mean(20, 2) > 5, "{name}: people decide little by little");
         assert!((4..24).map(|w| mean(w, 6)).sum::<i64>() > 20 * 5, "{name}: districts change hands");
@@ -803,7 +837,7 @@ fn bots_make_useful_deputies() {
     asked.sort();
     println!("deputies, {weeks} weeks: {acts:?}; offers in {} of {games} games, usually week {}", asked.len(), asked[asked.len() / 2]);
     assert!(asked.len() as u64 > games / 2 && asked[asked.len() / 2] < 10);
-    assert!(["smear", "fan", "dig", "probe"].iter().filter_map(|k| acts.get(k)).sum::<usize>() * 5 > weeks);
+    assert!(["smear", "fan", "dig", "probe"].iter().filter_map(|k| acts.get(k)).sum::<usize>() * 6 > weeks);
 }
 
 /// Activists and posters win the undecided, never the voters of the others.

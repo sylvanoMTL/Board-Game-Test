@@ -36,14 +36,17 @@ async function connect() {
     return;
   }
   const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
-  ws.onopen = () => { toast(''); send = m => ws.send(JSON.stringify(m)); if (room) join(room); };
+  ws.onopen = () => { toast(''); send = m => ws.send(JSON.stringify(m)); if (wanted === '' || wanted || room) join(wanted ?? room); };
   ws.onmessage = e => receive(e.data);
   ws.onclose = () => { send = () => {}; if (open !== 'stop') { toast(T('offline'), true); setTimeout(connect, 1500); } };
 }
-function join(code) { send({ m: 'join', code, token, name: name || T('player'), look }); }
+// Asked for before the connection is ready: kept until the server answers.
+let wanted = null;
+function join(code) { wanted = code; send({ m: 'join', code, token, name: name || T('player'), look }); }
 
 function receive(text) {
   const m = JSON.parse(text);
+  wanted = null;
   if (m.error) {
     if (m.error === 'elsewhere') open = 'stop';
     if (m.error === 'unknown') { S = null; keepRoom(''); draw(); }
@@ -66,6 +69,7 @@ function receive(text) {
       open = null;
       if (was) beep(t.phase === 'plan' ? 520 : 390);
     }
+    if (t.phase === 'draft' && t.game.draft[0] === t.game.me && was?.game.draft[0] !== t.game.me) beep(780, .12);
     for (const s of t.says) if (s.id > (was && was.id === t.id ? lastSay : 0)) { lastSay = s.id; if (was) hear(s); }
     if (!was && !load('helped')) { save('helped', '1'); showHelp(); }
   }
@@ -154,7 +158,7 @@ function drawLobby() {
   const link = (lans[lan] || location.origin) + '/#' + S.code;
   const wifi = /\/\/(localhost|127\.|10\.|192\.168\.|172\.)/.test(link);
   put('main', `<div class="lobby"><div class="card panel">
-    ${LOCAL ? '' : `<h2>${T('invite')}</h2><img class="qr" alt="QR" src="/qr?text=${encodeURIComponent(link)}"><p class="codebig">${S.code}</p>
+    ${LOCAL ? '' : `<h2>${T('invite_title')}</h2><img class="qr" alt="QR" src="/qr?text=${encodeURIComponent(link)}"><p class="codebig">${S.code}</p>
     <p class="soft">${T(wifi ? 'invite_wifi' : 'invite_link')}</p><div class="row"><input id="link" readonly value="${esc(link)}">${btn('copy', T('copy'))}</div>${lans.length > 1 ? `<p class="soft">${T('invite_other')}</p><div class="choice">${lans.map((u, i) => btn('lan:' + i, u.split('/')[2].split(':')[0], i === lan ? 'on' : '')).join('')}</div>` : ''}`}
     <h3>${T('players_n', { n: total })}</h3><div class="people">${S.members.map((m, i) => `<div class="${m.on ? '' : 'off'}">${portrait(m.look, i)}${esc(m.name)}${m.stars ? ` <span title="${T('stars')}">${'★'.repeat(m.stars)}</span>` : ''}${i === S.host ? `<span class="soft">${T('host')}</span>` : ''}</div>`).join('')}</div></div>
     <div class="card panel"><h2>${T('mode')}</h2><div class="choice">${['rivals', 'teams', 'coop'].map(m => btn('mode:' + m, T(m), s.mode === m ? 'on' : '', !host)).join('')}</div>
@@ -196,7 +200,7 @@ function drawGame() {
   put('news', voters + (s ? `<button class="mystory" data-do="story">${icon('fan')}<span>${T('story_planned')} : <b>${T(said?.a ?? 'ignore')}</b></span></button>` : '') + news(g.event, T('now')) + `<p>${T(g.event + '_x', { d: g.struck === null ? '' : place(g.struck) })} ${g.need ? `<b>${T('need', { n: g.need, k: Math.ceil(g.need / 2) })}</b>` : ''}</p>` + (g.next ? `<p class="then soft">${T('next')} : <b>${T(g.next)}</b></p>` : '')
     + me.deputies.map(p => ideaBox(g, p)).join('') + countdown(g)
     + (g.mode === 'coop' ? '' : `<button class="baro b${tension(g)}" data-do="plots"><i></i><i></i><i></i><span><b>${T('tension' + tension(g))}</b> ${g.plots.some(d => d.t === g.me) ? T('plot_me') : T('plotting', { n: g.plotting })}</span></button>`)
-    + `<p class="soft talkline"><span>${T('talk')}</span><button data-do="themes">${T('all_themes')}</button></p>${debate(g, me.bet, me.press ? '' : 'bet', g.debate.map((_, i) => i).filter(i => i === me.bet || g.debate[i] === 2 || i === g.boom).slice(0, 6))}`);
+    + `<p class="soft talkline"><span>${T('talk')}</span><button data-do="themes">${T('all_themes')}</button></p>${debate(g, me.bet, me.press ? '' : 'bet', me.press ? g.debate.map((_, i) => i).filter(i => g.debate[i] === 2).slice(0, 4) : me.themes)}`);
 
   const order = g.players.map((p, i) => i).sort((a, b) => g.players[a].press - g.players[b].press || g.players[b].votes - g.players[a].votes);
   put('side', order.map(i => {
@@ -224,9 +228,10 @@ function drawGame() {
   drawSheet(t, g);
 }
 // Themes, the strongest first. People only see weak, medium or strong; an expert adds what comes next.
-const debate = (g, bet, act, list = g.debate.map((_, i) => i)) => `<div class="themes">${[...list].sort((a, b) => g.debate[b] - g.debate[a]).map(i => {
+const holders = (g, i) => g.players.map((p, k) => k).filter(k => !g.players[k].press && g.players[k].themes.includes(i));
+const debate = (g, bet, act, list = g.debate.map((_, i) => i), ok = () => true) => `<div class="themes">${[...list].sort((a, b) => g.debate[b] - g.debate[a]).map(i => {
   const l = g.debate[i], more = g.boom === i ? T('will_boom') : g.trend[i] > 0 ? '▲' : g.trend[i] < 0 ? '▼' : l === 2 && g.age[i] >= g.tired ? T('tired') : '';
-  return `<button ${act ? `data-do="${act}:${i}"` : 'disabled'} class="${l === 2 ? 'top' : ''} ${bet === i ? 'mine' : ''}"><span>${bet === i ? '★ ' : ''}${T('theme' + i)}</span><small>${T('heat' + l)}${more ? ` · ${more}` : ''}</small><b>+${g.bets[l]}</b><i style="width:${[25, 60, 100][l]}%"></i></button>`;
+  return `<button ${act && ok(i) ? `data-do="${act}:${i}"` : `disabled data-off="${act}"`} class="${l === 2 ? 'top' : ''} ${bet === i ? 'mine' : ''}"><span>${bet === i ? '★ ' : ''}${T('theme' + i)}</span><small>${T('heat' + l)}${more ? ` · ${more}` : ''}${holders(g, i).map(k => `<em style="background:${color(k)}" title="${esc(pname(k))}"></em>`).join('')}</small><b>+${g.bets[l]}</b><i style="width:${[25, 60, 100][l]}%"></i></button>`;
 }).join('')}</div>`;
 // How tense it is: what is being prepared, and what was done last week.
 const tension = g => { const n = g.plotting + g.deeds.filter(d => d.week === g.round - 1).length; return n < 2 ? 0 : n < 5 ? 1 : 2; };
@@ -309,7 +314,7 @@ function teamReport(g) {
 }
 // The programme, then the skeletons, are chosen at the very beginning.
 let picked = [];
-const picking = () => S.table.phase === 'plan' && G().round === 1 && !G().players[G().me].press && (G().players[G().me].bet === null || !G().players[G().me].bones.length) && open?.say === undefined;
+const picking = () => S.table.phase === 'plan' && G().round === 1 && !G().players[G().me].press && !G().players[G().me].bones.length && open?.say === undefined;
 // A story about you: the window stays until you have chosen.
 let quietly = '';      // the story you chose to ignore
 const storyId = () => `${S.table.id}:${G().round}`;
@@ -379,15 +384,21 @@ function drawSheet(t, g) {
   } else if (open?.city) {
     html = head(icon('city'), `${T('city')} : ${g.city}/10`, T('city_help')) + `<dl>${T('city_tips').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b}</dd></div>`).join('')}</dl>`;
   } else if (open?.themes) {
-    const bet = g.players[g.me].bet;
-    html = head(icon('divert'), T('talk'), T('talk_x', { k: g.jackpot + g.bets[2] })) + (g.expert ? `<p class="cityline nice">${T('expert_on', { n: g.expert })} ${T(g.boom === null ? 'boom_none' : 'boom_next', { x: g.boom === null ? '' : `<b>${T('theme' + g.boom)}</b>` })}</p>` : '') + debate(g, bet, press ? '' : 'bet') + (press ? '' : action('expert', 0) + (bet === null ? '' : action('divert', bet)));
+    const bet = g.players[g.me].bet, mine = g.players[g.me].themes;
+    html = head(icon('divert'), T('talk'), T('talk_x', { k: g.jackpot + g.bets[2] })) + (g.expert ? `<p class="cityline nice">${T('expert_on', { n: g.expert })} ${T(g.boom === null ? 'boom_none' : 'boom_next', { x: g.boom === null ? '' : `<b>${T('theme' + g.boom)}</b>` })}</p>` : '') + (press ? debate(g, null, '') : debate(g, bet, 'bet', mine)
+      + (mine.length < 2 ? '' : `<div><h3>${T('swap')}</h3><p class="soft">${T('swap_x', { k: g.swap, x: `<b>${T('theme' + mine.find(i => i !== bet))}</b>` })}${g.swapped || g.cash < g.swap ? ` <b class="why">${T(g.swapped ? 'swap_done' : 'too_poor')}</b>` : ''}</p></div>` + debate(g, null, 'swap', g.debate.map((_, i) => i).filter(i => !mine.includes(i)), i => !g.swapped && g.cash >= g.swap && holders(g, i).length < g.share))
+      + action('expert', 0) + (bet === null ? '' : action('divert', bet)));
   } else if (open?.plots) {
     html = head(icon('agent'), T('plots_title'), T('plots_x')) + (g.agent ? `<h3>${T('agent_on', { n: g.agent })}</h3><div class="lines plotlist">${g.plots.map(d => plotLine(g, d)).join('') || `<p>${T('no_plot')}</p>`}</div>` : `<p>${T('plotting', { n: g.plotting })}</p>`)
       + (press ? '' : action('agent', 0)) + `<h3>${T('deeds_title')}</h3><div class="lines plotlist">${g.deeds.map(d => plotLine(g, d)).join('') || `<p>${T('no_deed')}</p>`}</div>`;
-  } else if (picking() && g.players[g.me].bet !== null) {
-    html = `<div class="head"><div><h2>${T('bones_title')}</h2><p class="soft">${T('bones_x')}</p></div></div>${[0, 1, 2].map(z => `<div><p class="bonesize"><b>${T('bone_size' + z)}</b> <span class="up">+${g.bone[z][0]}</span> ${icon('money')} <span class="down">−${g.bone[z][1]}</span> ${icon('votes')}</p><div class="bones">${[0, 1, 2, 3].map(k => z * 4 + k).map(i => `<button data-do="pick:${i}" class="${picked.includes(i) ? 'mine' : ''}">${picked.includes(i) ? '★ ' : ''}${T('bone' + i)}</button>`).join('')}</div></div>`).join('')}${btn('bonesok', T('bones_ok'), 'go', picked.length !== 3)}`;
+  } else if (t.phase === 'draft' && !open?.say) {
+    const turn = g.draft[0], my = turn === g.me, mine = g.players[g.me].themes, free = i => my && !mine.includes(i) && holders(g, i).length < g.share;
+    picked = picked.filter(free);
+    html = `<div class="head"><div><h2>${T('draft_title')}</h2><p class="soft">${T('draft_x')}</p></div></div>
+      <div class="turns">${g.draft.map((p, k) => `<span class="${k ? '' : 'on'}">${portrait(g.players[p].look, p)}</span>`).join('')}</div>
+      <p class="cityline ${my ? 'nice' : ''}"><b>${my ? T('draft_you', { n: mine.length + 1 }) : T('draft_wait', { p: who(turn) })}</b></p>${debate(g, picked.at(-1) ?? null, 'pick', undefined, free)}${my ? btn('pickok', T('pick_ok'), 'go', !picked.length) : ''}`;
   } else if (picking()) {
-    html = `<div class="head"><div><h2>${T('pick_title')}</h2><p class="soft">${T('pick_x')}</p></div></div>${debate(g, picked.at(-1), 'pick')}${btn('pickok', T('pick_ok'), 'go', !picked.length)}`;
+    html = `<div class="head"><div><h2>${T('bones_title')}</h2><p class="soft">${T('bones_x')}</p></div></div>${[0, 1, 2].map(z => `<div><p class="bonesize"><b>${T('bone_size' + z)}</b> <span class="up">+${g.bone[z][0]}</span> ${icon('money')} <span class="down">−${g.bone[z][1]}</span> ${icon('votes')}</p><div class="bones">${[0, 1, 2, 3].map(k => z * 4 + k).map(i => `<button data-do="pick:${i}" class="${picked.includes(i) ? 'mine' : ''}">${picked.includes(i) ? '★ ' : ''}${T('bone' + i)}</button>`).join('')}</div></div>`).join('')}${btn('bonesok', T('bones_ok'), 'go', picked.length !== 3)}`;
   } else if (open?.corp) {
     html = head('<span class="m">M</span>', T('meridian'), T('corp_what'))
       + `<dl>${T(g.mode === 'coop' ? 'corp_coop' : 'corp_role').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b.replace('{n}', g.freed)}</dd></div>`).join('')}</dl>`
@@ -398,7 +409,7 @@ function drawSheet(t, g) {
   } else if (open?.win) {
     const crew = g.players[g.me].crew, why = {}, m = g.players[g.me].meeting;
     g.crew_why.forEach(([k, n]) => { why[k] = (why[k] ?? 0) + n; });
-    html = head(icon('win'), T('win'), T('win_help', { n: Math.round(100 * g.undecided / g.electors) })) + `<p class="cityline nice">${T('crew_now', { n: crew, k: g.reach.crew, p: Math.floor(crew / g.per_pay) })}${Object.keys(why).length ? `<br>${T('last_week')} : ${Object.entries(why).map(([k, n]) => `${T('crew_' + k)} ${n < 0 ? '−' : '+'}${Math.abs(n)}`).join(', ')}` : ''}</p>`
+    html = head(icon('win'), T('win'), T('win_help', { n: Math.round(100 * g.undecided / g.electors) })) + `<p class="cityline nice">${T('crew_now', { n: crew, k: g.reach.crew, p: Math.floor(crew / g.per_pay) })}${Object.keys(why).length ? `<br>${T('crew_last')} : ${Object.entries(why).map(([k, n]) => `${T('crew_' + k)} ${n < 0 ? '−' : '+'}${Math.abs(n)}`).join(', ')}` : ''}</p>`
       + (m ? `<p class="cityline nice">${T('meeting_on', { x: T('hall' + m[0]), n: m[1] })} <b>${T('crowd' + m[2])}</b></p>` : choices('meeting', [0, 1, 2])) + choices('posters', [0, 1, 2]) + action('rally', 0) + action('propaganda', 0);
   } else if (open?.more) {
     html = head(icon('more'), T('more_title'), '')
@@ -410,12 +421,12 @@ function drawSheet(t, g) {
     if (open.k === undefined) html += `<div class="says">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => btn((needs(k) ? 'sayk:' : 'says:') + k, T('say' + k, { t: '…' }))).join('')}</div>`;
     else html += `<p>${T('say_who')}</p><div class="says">${g.players.map((p, i) => i === g.me ? '' : btn(`says:${open.k}:${i}`, who(i))).join('')}</div>`;
   }
-  const closable = html && open && !picking() && !facing();
+  const closable = html && open && (t.phase !== 'draft' || open.say) && !picking() && !facing();
   // What is already planned here can be cancelled here.
   const planned = closable && !open.say ? g.orders.map((o, i) => [o, i]).filter(([o]) => o.t === (open.d ?? open.p) && (open.d !== undefined ? DISTRICT : PERSON).includes(o.a)) : [];
   if (closable) html += planned.map(([o, i]) => `<button class="act mine" data-do="drop:${i}">${icon(o.a)}<span>${T(o.a)}<small>${T('in_plan')}</small></span>✕</button>`).join('') + btn('close', T(planned.length ? 'close' : 'cancel'));
   $('shade').classList.toggle('all', t.phase === 'report');
-  $('shade').hidden = !closable && !picking() && !facing() && !['offers', 'report'].includes(t.phase);
+  $('shade').hidden = !closable && !picking() && !facing() && !['draft', 'offers', 'report'].includes(t.phase);
   if (put('sheet', html)) $('sheet').scrollTop = 0;
 }
 
@@ -497,6 +508,7 @@ const DO = {
   d(i) { open = { d: +i }; draw(); },
   p(i) { open = { p: +i }; draw(); },
   close() { open = null; draw(); },
+  swap(i) { beep(600, .06); send({ m: 'swap', t: +i }); },
   bet(i) { open = null; beep(600, .06); send({ m: 'themes', list: [+i] }); draw(); },
   plots() { open = { plots: true }; draw(); },
   idea(p, yes) { beep(600, .06); send({ m: 'idea', p: +p, yes: yes === '1' }); },

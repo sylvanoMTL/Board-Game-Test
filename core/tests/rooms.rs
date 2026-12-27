@@ -12,6 +12,13 @@ impl Net {
         self.hub.receive(c, &v.to_string(), self.now);
         self.collect();
     }
+    /// Start, and let everybody choose their themes.
+    fn start(&mut self) {
+        self.send(1, json!({"m":"start"}));
+        while self.last[&1]["table"]["phase"] == "draft" {
+            self.wait(1000);
+        }
+    }
     fn collect(&mut self) {
         for (c, s) in std::mem::take(&mut self.hub.out) {
             self.last.insert(c, serde_json::from_str(&s).unwrap());
@@ -42,7 +49,7 @@ fn round_ends_when_all_are_ready_or_time_is_up() {
     let (mut n, _) = net(2, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
     n.send(2, json!({"m":"start"}));
     assert!(n.last[&2]["table"].is_null(), "only the host starts");
-    n.send(1, json!({"m":"start"}));
+    n.start();
     n.send(1, json!({"m":"orders","list":[{"a":"fund"}],"ready":true}));
     assert_eq!(n.last[&1]["table"]["phase"], "plan");
     assert_eq!(n.last[&2]["table"]["game"]["orders"], json!([]), "plans are secret");
@@ -57,7 +64,7 @@ fn round_ends_when_all_are_ready_or_time_is_up() {
 #[test]
 fn reconnecting_gives_the_seat_back_and_latecomers_are_press() {
     let (mut n, code) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
-    n.send(1, json!({"m":"start"}));
+    n.start();
     // Nobody stands down in the first two weeks.
     while n.last[&1]["table"]["game"]["round"] != 3 || n.last[&1]["table"]["phase"] != "plan" {
         n.wait(5_000);
@@ -76,7 +83,7 @@ fn reconnecting_gives_the_seat_back_and_latecomers_are_press() {
 #[test]
 fn twenty_people_play_linked_tables_then_a_final() {
     let (mut n, _) = net(20, json!({"mode":"rivals","rounds":8,"secs":30,"bots":0,"tables":0}));
-    n.send(1, json!({"m":"start"}));
+    n.start();
     // Bots take over most seats, so that things happen.
     for c in 4..=20 {
         n.hub.disconnect(c, n.now);
@@ -101,7 +108,7 @@ fn twenty_people_play_linked_tables_then_a_final() {
 #[test]
 fn a_pact_offer_waits_for_an_answer() {
     let (mut n, _) = net(3, json!({"mode":"rivals","rounds":8,"secs":60,"bots":0,"tables":0}));
-    n.send(1, json!({"m":"start"}));
+    n.start();
     // Nobody stands down in the first two weeks.
     while n.last[&1]["table"]["game"]["round"] != 3 || n.last[&1]["table"]["phase"] != "plan" {
         // Everybody helps, or the city would be bankrupt before the end.
@@ -135,7 +142,7 @@ fn a_pact_offer_waits_for_an_answer() {
 fn deputies_gain_experience() {
     for level in 0..60 {
         let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":3,"tables":0,"level":level % 3}));
-        n.send(1, json!({"m":"start"}));
+        n.start();
         for _ in 0..60 {
             let t = n.last[&1]["table"].clone();
             if n.last[&1]["all_over"] == true {
@@ -160,11 +167,54 @@ fn deputies_gain_experience() {
         if won && !g["players"][g["me"].as_u64().unwrap() as usize]["boss"].is_null() {
             n.send(1, json!({"m":"lobby"}));
             assert_eq!(n.last[&1]["members"][0]["stars"], 1);
-            n.send(1, json!({"m":"start"}));
+            n.start();
             let g = &n.last[&1]["table"]["game"];
             assert_eq!(g["players"][g["me"].as_u64().unwrap() as usize]["votes"], 9);
             return;
         }
     }
     panic!("no deputy ever won");
+}
+
+/// Two themes each, one at a time, and never three candidates on the same one.
+#[test]
+fn themes_are_chosen_in_turn() {
+    for (people, bots, secs) in [(2, 0, 60), (3, 5, 60), (2, 6, 0)] {
+        let (mut n, _) = net(people, json!({"mode":"rivals","rounds":8,"secs":secs,"bots":bots,"tables":1}));
+        n.send(1, json!({"m":"start"}));
+        let all = (people + bots) as usize;
+        let turns: Vec<_> = n.last[&1]["table"]["game"]["draft"].as_array().unwrap().clone();
+        let mut count = 0;
+        while n.last[&1]["table"]["phase"] == "draft" {
+            let g = n.last[&1]["table"]["game"].clone();
+            let now = g["draft"][0].as_u64().unwrap();
+            count += 1;
+            assert!(count < 200, "it ends");
+            let who = (1..=people).find(|c| n.last[c]["table"]["game"]["me"] == now);
+            // Everybody asks for theme 5: only two can get it, and only in their turn.
+            for c in 1..=people {
+                n.send(c, json!({"m":"themes","list":[5]}));
+            }
+            if n.last[&1]["table"]["game"]["draft"].as_array().unwrap().len() == g["draft"].as_array().unwrap().len() {
+                // Refused, or a bot is thinking.
+                if let (Some(c), 0) = (who, secs) {
+                    let taken = |t: u64| g["players"].as_array().unwrap().iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count();
+                    let mine = g["players"][now as usize]["themes"].clone();
+                    let t = (0..12).find(|&t| taken(t) < 2 && !mine.as_array().unwrap().contains(&json!(t))).unwrap();
+                    n.wait(60_000);
+                    assert_eq!(n.last[&c]["table"]["game"]["draft"][0], now, "no timer: we wait for people");
+                    n.send(c, json!({"m":"themes","list":[t]}));
+                } else {
+                    n.wait(if who.is_some() { 20_000 } else { 700 });
+                }
+            }
+        }
+        let back: Vec<_> = turns[all..].iter().rev().cloned().collect();
+        assert_eq!((turns.len(), &turns[..all]), (2 * all, &back[..]), "one each, then the other way round");
+        let players = n.last[&1]["table"]["game"]["players"].as_array().unwrap().clone();
+        for t in 0..12 {
+            assert!(players.iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count() <= 2);
+        }
+        assert!(players.iter().all(|p| p["themes"].as_array().unwrap().len() == 2 && p["themes"][0] != p["themes"][1]));
+    }
 }

@@ -22,6 +22,7 @@ enum Msg {
     Start,
     Orders { list: Vec<Order>, ready: bool },
     Themes { list: Vec<u8> },
+    Swap { t: u8 },
     /// Yes or no to what deputy `p` suggests.
     Idea { p: usize, yes: bool },
     Bones { list: Vec<u8> },
@@ -60,6 +61,7 @@ struct Member {
 
 #[derive(PartialEq, Clone, Copy)]
 enum Phase {
+    Draft, // themes are chosen one by one
     Plan,
     Offers, // pact offers wait for an answer
     Report,
@@ -146,8 +148,18 @@ impl Hub {
             }
             Msg::Themes { list } => {
                 if let Some((t, p)) = room.members[me].seat {
-                    if let (Some(&x), Phase::Plan) = (list.first(), room.tables[t].phase) {
-                        room.tables[t].game.bet(p, x);
+                    let table = &mut room.tables[t];
+                    match (list.first(), table.phase) {
+                        (Some(&x), Phase::Plan) => table.game.bet(p, x),
+                        (Some(&x), Phase::Draft) => table.pick(p, x, now),
+                        _ => {}
+                    }
+                }
+            }
+            Msg::Swap { t: x } => {
+                if let Some((t, p)) = room.members[me].seat {
+                    if room.tables[t].phase == Phase::Plan {
+                        room.tables[t].game.swap(p, x);
                     }
                 }
             }
@@ -298,6 +310,28 @@ impl Hub {
             let humans: Vec<usize> =
                 room.members.iter().filter(|m| m.conn.is_some()).filter_map(|m| m.seat).filter(|s| s.0 == t).map(|s| s.1).collect();
             let table = &mut room.tables[t];
+            // Bots choose after a moment, people have 20 seconds.
+            while let (Phase::Draft, Some(p)) = (table.phase, table.game.draft.first().map(|&p| p as usize)) {
+                let human = humans.contains(&p);
+                if human && table.deadline.is_none() && room.set.secs > 0 {
+                    table.deadline = Some(now + 20_000);
+                    changed = true;
+                }
+                if if human { table.deadline.map_or(true, |d| now < d) } else { now < table.started + 700 } {
+                    break;
+                }
+                let x = bot::theme(&table.game, p, room.set.level, &mut self.rng);
+                table.pick(p, x, now);
+                changed = true;
+            }
+            if table.phase == Phase::Draft {
+                if table.game.draft.is_empty() {
+                    // A bit more time to discover the first week.
+                    table.plan(now, if room.set.secs == 0 { 0 } else { room.set.secs + 30 });
+                    changed = true;
+                }
+                continue;
+            }
             let late = table.deadline.map_or(false, |d| now >= d);
             let all_ready = humans.iter().all(|&p| table.ready[p]);
             // A table of bots only keeps a visible pace for its neighbours.
@@ -391,7 +425,7 @@ impl Hub {
                     .collect();
                 json!({
                     "id": t, "city": x.city, "says": x.says, "ready": x.ready, "human": on,
-                    "phase": match x.phase { Phase::Plan => "plan", Phase::Offers => "offers", Phase::Report => "report", Phase::Over => "over" },
+                    "phase": match x.phase { Phase::Draft => "draft", Phase::Plan => "plan", Phase::Offers => "offers", Phase::Report => "report", Phase::Over => "over" },
                     "left": x.deadline.map(|d| d.saturating_sub(now)),
                     "game": x.game.view(p, room.linked()),
                 })
@@ -490,15 +524,20 @@ impl Room {
 
 impl Table {
     fn new(city: &str, mut game: Game, now: u64, set: &Settings) -> Table {
-        let secs = set.secs;
         if set.level == 0 {
             game.corp_ads = 0;
         }
         let ready = vec![false; game.players.len()];
-        let mut t = Table { city: city.into(), game, phase: Phase::Plan, started: now, deadline: None, ready, says: vec![], said: 0 };
-        // A bit more time to discover the first round.
-        t.plan(now, if secs == 0 { 0 } else { secs + 30 });
-        t
+        game.start_draft();
+        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, ready, says: vec![], said: 0 }
+    }
+    /// A theme for `p`, then the next one has their turn.
+    fn pick(&mut self, p: usize, x: u8, now: u64) {
+        let left = self.game.draft.len();
+        self.game.pick(p, x);
+        if self.game.draft.len() < left {
+            (self.started, self.deadline) = (now, None);
+        }
     }
     fn plan(&mut self, now: u64, secs: u32) {
         self.phase = Phase::Plan;
