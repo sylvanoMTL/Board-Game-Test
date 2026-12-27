@@ -9,4 +9,5 @@ axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time"] }
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
+if-addrs = "0.13"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }

@@ -18,7 +18,8 @@ const TEXT = {
     'Cette page est la version solo. Pour jouer entre amis, l’un de vous ouvre l’application Coalition et partage le lien.'],
   // Lobby
   invite: ['Invite your friends', 'Invitez vos amis'],
-  invite_wifi: ['On the same Wi-Fi, scan this or open the link.', 'Sur le même Wi-Fi, scannez ce code ou ouvrez le lien.'],
+  invite_wifi: ['On the same internet box, by Wi-Fi or cable, scan this or open the whole link, with http:// (not https).', 'Sur la même box, en Wi-Fi ou par câble, scannez ce code ou ouvrez le lien entier, avec http:// (pas https).'],
+  invite_other: ['A friend cannot open it? Try another address of this computer:', 'Un ami n’y arrive pas ? Essayez une autre adresse de cet ordinateur :'],
   invite_link: ['Scan this or open the link.', 'Scannez ce code ou ouvrez le lien.'],
   copy: ['Copy link', 'Copier le lien'],
   copied: ['Copied', 'Copié'],

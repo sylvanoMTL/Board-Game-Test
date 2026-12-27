@@ -40,11 +40,24 @@ impl App {
     }
 }
 
-/// Address of this computer on the local network (nothing is sent).
-fn lan_ip() -> Option<String> {
-    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    s.connect("192.0.2.1:80").ok()?;
-    Some(s.local_addr().ok()?.ip().to_string())
+/// Links to this computer on its local networks, Wi-Fi and cable, the most likely first.
+fn lan(port: u16) -> Vec<String> {
+    // The address used to go out (nothing is sent).
+    let main = std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("192.0.2.1:80").and_then(|_| s.local_addr()))
+        .map(|a| a.ip());
+    let mut list: Vec<std::net::IpAddr> = main.into_iter().filter(|ip| !ip.is_loopback()).collect();
+    for i in if_addrs::get_if_addrs().unwrap_or_default() {
+        // Skip the networks that only exist inside this computer.
+        let name = i.name.to_lowercase();
+        let inside = ["docker", "veth", "br-", "virbr", "vethernet", "vmware", "vmnet", "virtualbox", "vboxnet", "wsl"];
+        if let std::net::IpAddr::V4(ip) = i.ip() {
+            if ip.is_private() && !list.contains(&ip.into()) && !inside.iter().any(|x| name.contains(x)) {
+                list.push(ip.into());
+            }
+        }
+    }
+    list.iter().map(|ip| format!("http://{ip}:{port}")).collect()
 }
 
 fn open_browser(url: &str) {
@@ -82,7 +95,7 @@ async fn main() {
         .route("/text.js", file("text/javascript", include_str!("../../web/text.js")))
         .route("/art.js", file("text/javascript", include_str!("../../web/art.js")))
         .route("/app.js", file("text/javascript", include_str!("../../web/app.js")))
-        .route("/lan", get(move || async move { Json(lan_ip().map(|ip| format!("http://{ip}:{}", port.unwrap_or(8080)))) }))
+        .route("/lan", get(move || async move { Json(lan(port.unwrap_or(8080))) }))
         .route("/qr", get(qr))
         .route("/ws", get(ws))
         .with_state(app);
@@ -98,8 +111,8 @@ async fn main() {
     };
     println!("\n  COALITION\n");
     println!("  You / Vous          : http://localhost:{}", port.unwrap_or(8080));
-    if let Some(ip) = lan_ip() {
-        println!("  Same Wi-Fi / Même Wi-Fi : http://{ip}:{}", port.unwrap_or(8080));
+    for link in lan(port.unwrap_or(8080)) {
+        println!("  Same network / Même box : {link}");
     }
     println!("\n  Keep this window open while you play. / Gardez cette fenêtre ouverte pendant la partie.\n");
     if port.is_none() {

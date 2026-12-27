@@ -13,7 +13,7 @@ if (!token) store(sessionStorage, 'token', token = rand().toString(36) + rand().
 let room = store(sessionStorage, 'room') || ''; // the room to come back to
 let S = null;          // last state received
 let open = null;       // what the sheet shows: {d}, {p}, {say}
-let endsAt = 0, lasts = 1, lan = null, muted = load('muted') === '1', wantSolo = false;
+let endsAt = 0, lasts = 1, lans = [], lan = 0, muted = load('muted') === '1', wantSolo = false;
 
 // ---- Transport: WebSocket, or the hub inside this page ----
 let send = () => {};
@@ -151,11 +151,11 @@ function heroCity() {
 function drawLobby() {
   const s = S.set, host = S.host === S.you, on = S.members.filter(m => m.on).length, total = on + s.bots;
   const pickOne = (k, list) => `<select id="set-${k}" data-set="${k}" ${host ? '' : 'disabled'}>${list.map(([v, l]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  const link = (lan || location.origin) + '/#' + S.code;
+  const link = (lans[lan] || location.origin) + '/#' + S.code;
   const wifi = /\/\/(localhost|127\.|10\.|192\.168\.|172\.)/.test(link);
   put('main', `<div class="lobby"><div class="card panel">
     ${LOCAL ? '' : `<h2>${T('invite')}</h2><img class="qr" alt="QR" src="/qr?text=${encodeURIComponent(link)}"><p class="codebig">${S.code}</p>
-    <p class="soft">${T(wifi ? 'invite_wifi' : 'invite_link')}</p><div class="row"><input id="link" readonly value="${esc(link)}">${btn('copy', T('copy'))}</div>`}
+    <p class="soft">${T(wifi ? 'invite_wifi' : 'invite_link')}</p><div class="row"><input id="link" readonly value="${esc(link)}">${btn('copy', T('copy'))}</div>${lans.length > 1 ? `<p class="soft">${T('invite_other')}</p><div class="choice">${lans.map((u, i) => btn('lan:' + i, u.split('/')[2].split(':')[0], i === lan ? 'on' : '')).join('')}</div>` : ''}`}
     <h3>${T('players_n', { n: total })}</h3><div class="people">${S.members.map((m, i) => `<div class="${m.on ? '' : 'off'}">${portrait(m.look, i)}${esc(m.name)}${m.stars ? ` <span title="${T('stars')}">${'★'.repeat(m.stars)}</span>` : ''}${i === S.host ? `<span class="soft">${T('host')}</span>` : ''}</div>`).join('')}</div></div>
     <div class="card panel"><h2>${T('mode')}</h2><div class="choice">${['rivals', 'teams', 'coop'].map(m => btn('mode:' + m, T(m), s.mode === m ? 'on' : '', !host)).join('')}</div>
     <div class="two"><label>${T('bots')}${pickOne('bots', Array.from({ length: 17 }, (_, i) => [i, i]))}</label>
@@ -484,6 +484,7 @@ const DO = {
   solo() { wantSolo = true; join(''); },
   join() { const c = $('code').value.trim(); if (c) join(c); else $('code').focus(); },
   leave() { send({ m: 'leave' }); S = null; keepRoom(''); document.body.style.removeProperty('--sea'); delete shown.main; draw(); },
+  lan(i) { lan = +i; draw(); },
   copy() {
     const e = $('link'); e.select();
     (navigator.clipboard?.writeText(e.value) ?? Promise.reject()).catch(() => document.execCommand('copy')).then(() => toast(T('copied')));
@@ -562,4 +563,4 @@ setInterval(() => {
 
 draw();
 connect();
-if (!LOCAL) fetch('/lan').then(r => r.json()).then(u => { if (/^(localhost|127\.)/.test(location.hostname)) { lan = u; if (S) draw(); } }).catch(() => {});
+if (!LOCAL) fetch('/lan').then(r => r.json()).then(u => { if (/^(localhost|127\.)/.test(location.hostname)) { lans = u; if (S) draw(); } }).catch(() => {});

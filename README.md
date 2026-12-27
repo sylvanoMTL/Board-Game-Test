@@ -9,10 +9,10 @@ Non-violent, in English and French, in the browser on computers and phones. *(Fr
 2. Double-click it. The game opens in your browser.
 3. Click **Play with friends**, then share the link or the QR code.
 
-Only one person needs the file. Friends just open the link, and it works at once on the same Wi-Fi.
+Only one person needs the file. Friends just open the link, and it works at once on the same internet box, by Wi-Fi or cable. If the computer has several addresses, the game lists them all: try another one if a friend cannot join.
 Windows or macOS may warn about an unknown app, and ask to allow the network: accept, or friends cannot join.
 
-**Friends in other homes?** The game must then run on a small server. This repository is ready for
+**Friends in other homes, or a browser that insists on https?** The game must then run on a small server. This repository is ready for
 [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test) (free plan) or any host that accepts a `Dockerfile`.
 Do it once, and everybody uses the same web address, with nothing to download.
 
@@ -48,7 +48,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 2. Double-cliquez. Le jeu s'ouvre dans votre navigateur.
 3. Cliquez sur **Jouer entre amis**, puis partagez le lien ou le QR code.
 
-Une seule personne a besoin du fichier. Sur le même Wi-Fi, les autres ouvrent simplement le lien.
+Une seule personne a besoin du fichier. Sur la même box, en Wi-Fi ou par câble, les autres ouvrent simplement le lien. Si un ami n'y arrive pas, essayez une autre des adresses affichées.
 Pour jouer à distance, le jeu doit tourner sur un petit serveur (voir Render ci-dessus).
 
 ## For developers
