@@ -262,3 +262,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .choices em { font-style: normal; font-weight: 700; } .f0 { color: var(--go); } .f1 { color: #a8620c; } .f2 { color: #1c7a4f; }
 #sheet .plotlist p { animation: none; opacity: 1; }
 .idea div > span:last-child { display: block; }
+@media (max-width: 380px) { #top { padding: 6px 8px; gap: 2px 7px; } .stat { font-size: 14px; gap: 3px; } .stat .keep { font-size: 11px; } #top .stat svg { width: 16px; height: 16px; } .hearts i { width: 4px; } #top button { padding: 2px 3px; } }

@@ -193,7 +193,7 @@ const FORGET: i32 = 30;
 /// Power wears out: whoever has a big share of a district loses more of it each week.
 const WEAR: i32 = 200;
 /// Activists paid with 1 money a week.
-const PER_PAY: i32 = 4;
+const PER_PAY: i32 = 6;
 const NEAR: i32 = 120;
 const CITY: i32 = 40;
 /// Meridian campaigns too: people sent each time, then like a candidate, but less.
@@ -205,6 +205,8 @@ const ANGER: i32 = 25;
 const ABROAD: i32 = 40;
 /// Share needed to lead a district.
 pub const LEADER: i32 = 80;
+/// Money that each floor of a building brings every week to the leader alone.
+const RENT: i32 = 2;
 /// The votes and money of a district, times these, are divided by influence.
 const POOL: (i32, i32) = (5, 2);
 /// Each week the most influential side attracts 1 activist in 8 from the others,
@@ -568,7 +570,7 @@ impl Game {
             inbox: vec![],
             starters: n,
             aid: vec![],
-            electors: rounds as i32 * (n as i32 + 1) * (9 + rounds as i32 / 2),
+            electors: rounds as i32 * (n as i32 + 1) * (9 + rounds as i32 / 2 + (rounds as i32 - 12).max(0) / 3),
             ledger: vec![vec![]; n],
             snap: vec![],
             city_was: 8,
@@ -667,7 +669,7 @@ impl Game {
             Act::Build => {
                 let level = self.districts.get(o.t as usize).map_or(0, |d| d.level as i32);
                 let grant = if self.event() == Grants { 2 } else { 0 };
-                4 + 2 * level - grant
+                4 + 3 * level - grant
             }
             Act::Probe => if self.free_probe || self.event() == Leaks { 0 } else { 2 },
             Act::Serve | Act::Export | Act::Frame => 3,
@@ -1735,6 +1737,12 @@ impl Game {
             self.players[p].money += (due[p].1 + 500) / 1000;
         }
         self.book("districts");
+        for d in 0..self.districts.len() {
+            if let Some(p) = self.districts[d].owner.filter(|&p| p != CORP) {
+                self.players[p as usize].money += self.rent(d);
+            }
+        }
+        self.book("rent");
         // Special places.
         let active = self.active();
         for &p in &active {
@@ -1970,6 +1978,18 @@ impl Game {
             votes += 2;
         }
         (votes * POOL.0, money * POOL.1)
+    }
+
+    /// Money that the buildings of a district give its leader each week.
+    pub fn rent(&self, d: usize) -> i32 {
+        RENT * self.districts[d].level as i32
+    }
+    /// What `p` gets and pays each week without doing anything, if nothing changes.
+    pub fn budget(&self, p: usize) -> [(&'static str, i32); 4] {
+        let all = 0..self.districts.len();
+        let share: i32 = all.clone().map(|d| self.districts[d].share[p] * self.pays(d).1).sum();
+        let rent = all.filter(|&d| self.districts[d].owner == Some(p as u8)).map(|d| self.rent(d)).sum();
+        [("allowance", self.actions as i32), ("districts", (share + 500) / 1000), ("rent", rent), ("wages", -self.crew(p) / PER_PAY)]
     }
 
     /// Part of the people that a campaign of `p` convinces there, out of 1000.
@@ -2219,6 +2239,7 @@ impl Game {
             "ally_orders": ally_orders, "first_vote": self.first_vote(), "seats": self.seats(),
             "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "quiet": quiet(self.rounds),
+            "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),
             "draft": self.draft, "share": SHARE, "swap": SWAP, "swapped": self.players[me].swapped,
             "strings": STRINGS, "debate": (0..THEMES).map(|t| self.level(t)).collect::<Vec<_>>(), "age": self.age, "tired": TIRED, "bets": BET, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.trend.iter().map(|t| (*t > 3) as i32 - (*t < -3) as i32).collect() } else { vec![] }, "boom": self.boom.filter(|_| foresee),

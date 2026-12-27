@@ -127,7 +127,7 @@ function drawTop() {
   if (g) {
     const need = me.boss !== null ? `<span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span>` : me.press
       ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span>`
-      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="secrets" aria-label="${T('my_secrets')} ${me.secrets}">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></button>`;
+      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="win" aria-label="${T('crew_n', { n: me.crew })}">${icon('recruit')}${me.crew}<small>${T('crew_word')}</small></button><button class="stat city" data-do="secrets" aria-label="${T('my_secrets')} ${me.secrets}">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></button>`;
     mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
       <button class="stat city" data-do="city" aria-label="${T('city')} ${g.city}/10">${icon('city')}<small>${T('city_short')}</small><span class="hearts ${g.city < 4 ? 'low' : ''}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span></button>`;
   }
@@ -252,6 +252,7 @@ const whyNot = (a, t) => a === 'meeting' && G().players[G().me].meeting ? 'booke
 
 // Activists of my team in a district.
 const team = d => G().districts[d].inf[G().players[G().me].boss ?? G().me];
+const plus = n => (n < 0 ? '−' : '+') + Math.abs(n);
 // Everybody who shares the first place in a district; the current leader comes first.
 const leaders = d => {
   const all = d.share, top = Math.max(...all);
@@ -287,7 +288,7 @@ function action(a, t) {
   const g = G(), ok = can(a, t), me = a === 'rig' && t === g.me ? '_me' : '';
   const n = { recruit: g.recruits, campaign: g.gain[t], foreign: g.abroad, propaganda: g.reach.propaganda, dig: g.players[t]?.closet, build: (g.districts[t]?.level ?? 0) + 2 }[a];
   const why = ok ? '' : whyNot(a, t);
-  return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a + me)}<small>${T(a + me + '_x', { n, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { n: why === 'need_team' ? g.team : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
+  return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a + me)}<small>${T(a + me + '_x', { n, k: g.floor, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { n: why === 'need_team' ? g.team : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
 }
 // One action with several choices: explained once, then one small button per choice.
 function choices(a, list, x = '') {
@@ -360,6 +361,7 @@ function drawSheet(t, g) {
       + `<div class="bars">${list.map(x => `<div><span>${esc(pname(x.i))}</span><i><i style="width:${x.v / 10}%;background:${color(x.i)}"></i></i><b>${pc(x.v)} %</b><em class="${x.move > 0 ? 'up' : 'down'}">${x.move ? (x.move > 0 ? '+' : '−') + Math.abs(x.move) : ''}</em><small>${x.people} ${icon('recruit')}</small></div>`).join('')}<div><span>${T('undecided')}</span><i><i style="width:${free / 10}%;background:#b9b2a2"></i></i><b>${pc(free)} %</b><em></em><small></small></div></div>`
       + (near ? `<p class="soft">${T('near', { n: (near > 0 ? '+' : '−') + Math.abs(near) })}</p>` : '')
       + `<p>${T('pays')} ${votes ? `<span class="price">${votes}${icon('votes')}</span>` : ''} ${money ? `<span class="price">${money}${icon('money')}</span>` : ''}</p>`
+      + (g.rent[open.d] ? `<p>${T('rent')} <span class="price">+${g.rent[open.d]}${icon('money')}</span></p>` : '')
       + `<p class="power"><b>${T('special')}</b> ${T(`power${d.sector}${open.d % (g.districts.length / 4)}`)}</p>`
       + (tie ? `<p class="cityline hot">${d.owner === null ? T('tie_none') : T('tie', { p: who(d.owner) })}</p>` : '')
       + (d.owner === 255 && !tie ? `<p class="cityline nice">${T('corp_free', { n: g.freed })}</p>` : '')
@@ -404,12 +406,12 @@ function drawSheet(t, g) {
       + `<dl>${T(g.mode === 'coop' ? 'corp_coop' : 'corp_role').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b.replace('{n}', g.freed)}</dd></div>`).join('')}</dl>`
       + `<p>${T('corp_led', { n: g.corp.led })} / ${g.districts.length}. ${T('corp_next')} <b>${g.corp.targets.map(place).join(', ')}</b></p>`;
   } else if (open?.cash) {
-    html = head(icon('cash'), T('cash'), '') + `<h3>${T('legal')}</h3>` + action('fund', 0) + choices('donor', [0, 1, 2, 3])
+    html = head(icon('cash'), T('cash'), '') + `<p class="cityline nice">${T('budget')} <b>${plus(g.budget.reduce((s, b) => s + b[1], 0))}</b><br>${g.budget.filter(b => b[1]).map(([k, n]) => `${T('w_' + k)} ${plus(n)}`).join(', ')}</p>` + `<h3>${T('legal')}</h3>` + action('fund', 0) + choices('donor', [0, 1, 2, 3])
       + `<div><h3>${T('dirty_money')}</h3><p class="soft">${T('dirty_money_x')}</p></div>` + action('deal', 0) + action('foreign', 0) + choices('kickback', [0, 1, 2, 3]);
   } else if (open?.win) {
     const crew = g.players[g.me].crew, why = {}, m = g.players[g.me].meeting;
     g.crew_why.forEach(([k, n]) => { why[k] = (why[k] ?? 0) + n; });
-    html = head(icon('win'), T('win'), T('win_help', { n: Math.round(100 * g.undecided / g.electors) })) + `<p class="cityline nice">${T('crew_now', { n: crew, k: g.reach.crew, p: Math.floor(crew / g.per_pay) })}${Object.keys(why).length ? `<br>${T('crew_last')} : ${Object.entries(why).map(([k, n]) => `${T('crew_' + k)} ${n < 0 ? '−' : '+'}${Math.abs(n)}`).join(', ')}` : ''}</p>`
+    html = head(icon('win'), T('win'), T('win_help', { n: Math.round(100 * g.undecided / g.electors) })) + `<p class="cityline nice">${T('crew_now', { n: crew, k: g.reach.crew, p: Math.floor(crew / g.per_pay) })}${crew ? `<br>${T('crew_where')} ${g.districts.map((d, i) => [d.inf[g.me], i]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(([n, i]) => `${place(i)} <b>${n}</b>`).join(', ')}` : ''}${Object.keys(why).length ? `<br>${T('crew_last')} : ${Object.entries(why).map(([k, n]) => `${T('crew_' + k)} ${n < 0 ? '−' : '+'}${Math.abs(n)}`).join(', ')}` : ''}</p>`
       + (m ? `<p class="cityline nice">${T('meeting_on', { x: T('hall' + m[0]), n: m[1] })} <b>${T('crowd' + m[2])}</b></p>` : choices('meeting', [0, 1, 2])) + choices('posters', [0, 1, 2]) + action('rally', 0) + action('propaganda', 0);
   } else if (open?.more) {
     html = head(icon('more'), T('more_title'), '')

@@ -173,7 +173,7 @@ fn difficulty() {
                     let l = if p == 0 { me } else { Some(level) };
                     let mut o = vec![];
                     match l {
-                        Some(9) => o = normal(&g, p, false, &mut rng),
+                        Some(9) => o = normal(&g, p, false, true, &mut rng),
                         Some(l) => o = bot::orders(&g, p, false, l, &mut rng),
                         // A beginner: sensible kinds of action, no plan.
                         None => for _ in 0..40 {
@@ -448,7 +448,7 @@ fn influence_is_alive() {
 }
 
 /// A normal candidate: help in a crisis, recruit, campaign, build, find money. No tricks.
-fn normal(g: &Game, p: usize, dirty: bool, rng: &mut Rng) -> Vec<Order> {
+fn normal(g: &Game, p: usize, dirty: bool, build: bool, rng: &mut Rng) -> Vec<Order> {
     let mut list = vec![];
     let mut add = |a: Act, t: usize| {
         let o = Order { a, t: t as u8 };
@@ -473,7 +473,7 @@ fn normal(g: &Game, p: usize, dirty: bool, rng: &mut Rng) -> Vec<Order> {
     }
     let mut done = 0;
     for d in best { if done < 2 && add(Act::Campaign, d) { done += 1 } }
-    for d in 0..size { if g.districts[d].owner == Some(p as u8) && add(Act::Build, d) { break } }
+    for d in 0..size { if build && g.districts[d].owner == Some(p as u8) && add(Act::Build, d) { break } }
     let few = (0..size).filter(|&d| g.districts[d].inf[p] > 0).min_by_key(|&d| g.districts[d].inf[p]).unwrap_or(0);
     add(Act::Recruit, few);
     add(Act::Fund, 0);
@@ -499,7 +499,7 @@ fn long_campaigns() {
             while g.outcome.is_none() {
                 let w = g.round as usize;
                 for p in 0..n {
-                    let o = if layer < 3 && !g.players[p].press { normal(&g, p, layer == 2, &mut rng) } else { bot::orders(&g, p, false, 1, &mut rng) };
+                    let o = if layer < 3 && !g.players[p].press { normal(&g, p, layer == 2, true, &mut rng) } else { bot::orders(&g, p, false, 1, &mut rng) };
                     g.set_orders(p, &o, false);
                     if layer == 3 { bot::answer(&mut g, p, 1, &mut rng) }
                 }
@@ -986,6 +986,92 @@ fn building_brings_votes() {
         g.resolve();
         assert!(g.ledger[0].contains(&("build", votes, 0)));
     }
+}
+
+/// Money: where it comes from, what a building pays back, and whether building is a good plan.
+#[test]
+fn money_and_buildings() {
+    let mut rng = Rng(1);
+    for n in [4, 7] {
+        let mut from: BTreeMap<&str, i32> = BTreeMap::new();
+        let mut hand = vec![0; 13];
+        let (mut weeks, mut stuck, mut eaten) = (0, 0, 0);
+        // For each sector: buildings, their price, money and votes won in the next 4 and 6 weeks.
+        let mut pay = [[0f32; 5]; 4];
+        for seed in 0..150 {
+            let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+            while g.outcome.is_none() {
+                for p in 0..n {
+                    let o = bot::orders(&g, p, false, 1, &mut rng);
+                    g.set_orders(p, &o, false);
+                    bot::answer(&mut g, p, 1, &mut rng);
+                }
+                // The same city with one more building: what changes for its leader?
+                if g.round == 4 {
+                    for d in 0..g.districts.len() {
+                        let Some(p) = g.districts[d].owner.filter(|&p| p != CORP && g.districts[d].level < 3).map(|p| p as usize) else { continue };
+                        let (mut a, mut b) = (g.clone(), g.clone());
+                        b.districts[d].level += 1;
+                        let row = &mut pay[g.districts[d].sector as usize];
+                        row[0] += 1.0;
+                        row[1] += g.price(p, Order { a: Act::Build, t: d as u8 }) as f32;
+                        for w in 0..6 {
+                            for x in [&mut a, &mut b] {
+                                x.set_orders(p, &[], false);
+                                x.resolve();
+                            }
+                            if w == 3 { row[2] += (b.players[p].money - a.players[p].money) as f32 }
+                        }
+                        row[3] += (b.players[p].money - a.players[p].money) as f32;
+                        row[4] += (b.players[p].votes - a.players[p].votes) as f32;
+                    }
+                }
+                for p in g.active() {
+                    weeks += 1;
+                    hand[g.round as usize] += g.players[p].money;
+                    stuck += (g.players[p].money < 4) as i32;
+                }
+                g.resolve();
+                g.ledger.iter().flatten().for_each(|l| *from.entry(l.0).or_insert(0) += l.2);
+                for p in g.active() {
+                    let sum: i32 = g.ledger[p].iter().filter(|l| ["allowance", "districts", "rent", "wages"].contains(&l.0)).map(|l| l.2).sum();
+                    eaten += (sum <= 0) as i32;
+                }
+            }
+        }
+        println!("money, {n} players: the activists eat all the income in {}% of the weeks", 100 * eaten / weeks);
+        assert!(eaten * 100 < weeks * 3);
+        let mut from: Vec<_> = from.into_iter().map(|(k, v)| (10 * v / weeks, k)).filter(|x| x.0 != 0).collect();
+        from.sort();
+        println!("money, {n} players: tenths a week for one person {from:?}");
+        println!("money, {n} players: less than 4 in hand {}% of the time; in hand by week {:?}", 100 * stuck / weeks, &hand.iter().map(|h| h / (150 * n as i32)).collect::<Vec<_>>()[1..]);
+        let of = |k: &str| from.iter().find(|x| x.1 == k).map_or(0, |x| x.0);
+        assert!(of("districts") + of("rent") > -of("wages"), "districts and buildings pay the activists");
+        for (s, r) in pay.iter().enumerate() {
+            assert!(r[3] > r[1] * 0.6, "a building pays back most of its price in 6 weeks, even left alone");
+            println!("money, {n} players: a building in sector {s} costs {:.1}, brings {:.1} in 4 weeks, {:.1} in 6, and {:.1} votes", r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0]);
+        }
+    }
+    // The same normal campaign, with and without buildings.
+    let (mut wins, mut cash, mut built) = ([0; 2], [0; 2], 0);
+    for seed in 0..400 {
+        let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            for p in 0..4 {
+                let o = if g.players[p].press { bot::orders(&g, p, false, 1, &mut rng) } else { normal(&g, p, false, p % 2 == 0, &mut rng) };
+                g.set_orders(p, &o, false);
+            }
+            g.resolve();
+            if g.round == 8 { (0..4).for_each(|p| cash[p % 2] += g.players[p].money) }
+        }
+        built += g.players[0].built + g.players[2].built;
+        wins[g.outcome.unwrap().winners[0] as usize % 2] += 1;
+    }
+    println!("money: builders win {}% (half would be equal), {:.1} buildings each; in hand in week 8: {} with, {} without", wins[0] / 4, built as f32 / 800.0, cash[0] / 800, cash[1] / 800);
+    assert!(cash[0] > cash[1], "buildings bring money");
 }
 
 /// Influence must show in the votes.
