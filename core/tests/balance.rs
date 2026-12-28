@@ -1564,3 +1564,46 @@ fn seats_for_the_eliminated() {
     println!("eliminated: {}% become deputies, {}% of the best placed; {why:?} in 200 games", 100 * seats / outs, third / 2);
     assert!(seats * 100 / outs > 40);
 }
+
+/// Investigations are written in a file, which says when to call the police.
+#[test]
+fn a_file_on_each_rival() {
+    let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a: Act, t: usize| Order { a, t: t as u8 };
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 7);
+    let first = |g: &Game, t: usize| g.advice(0, t).first().copied();
+    assert_eq!(first(&g, 1), Some((None, "quiet")));
+    (g.round, g.deck) = (5, vec![Event::Boom; 24]);
+    for p in 0..4 {
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 5, 10]);
+        g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
+    }
+    g.districts.iter_mut().for_each(|d| d.owner = None);
+    (g.players[1].secrets, g.players[1].dirt) = (4, vec![("deal", 1), ("bribe", 2), ("deal", 3), ("deal", 4)]);
+    assert_eq!(first(&g, 1), Some((Some(Act::Probe), "look")), "first a proof");
+    // Found for sure, with the police in reach.
+    g = (0..99).map(|seed| { let mut t = g.clone(); t.rng = Rng(seed); t.set_orders(0, &[o(Act::Probe, 1), o(Act::Dig, 2), o(Act::Probe, 3)], false); t.resolve(); t }).find(|t| t.players[1].case.is_some()).unwrap();
+    let file = |g: &Game, t: u8| g.players[0].files.iter().find(|f| f.p == t).cloned().unwrap();
+    assert_eq!((file(&g, 1).dirt.len(), file(&g, 1).week), (4, 5), "what, and when");
+    assert_eq!((file(&g, 2).bones, file(&g, 3).dirt.len()), (vec![0], 0));
+    assert_eq!(first(&g, 3), Some((None, "nothing")));
+    assert!(g.players[2].files.is_empty(), "only for whoever looked");
+    let works = 3 * g.cols;
+    let near = |g: &Game| g.advice(0, 1).iter().any(|x| x.1 == "raid" || x.1 == "jail");
+    g.districts[works].owner = None;
+    g.districts[works..works + 4.min(g.cols)].iter_mut().for_each(|d| d.owner = None);
+    assert!(!near(&g) && g.advice(0, 1).iter().any(|x| x.1 == "services"));
+    g.districts[works].owner = Some(0);
+    assert!(near(&g));
+    // The police move the case forward, as the advice says.
+    let step = g.players[1].case.as_ref().unwrap().step;
+    let mut raid = g.clone();
+    raid.set_orders(0, &[o(Act::Raid, 1)], false);
+    raid.set_orders(1, &[o(Act::Bribe, 0)], false);
+    raid.resolve();
+    assert!(raid.players[1].case.as_ref().unwrap().step > step);
+    // Once they confess, the file says so.
+    g.set_orders(1, &[o(Act::Confess, 0)], false);
+    g.resolve();
+    assert!(!g.proof(0, 1) && !near(&g));
+}
