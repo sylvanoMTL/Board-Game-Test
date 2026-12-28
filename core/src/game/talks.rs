@@ -304,7 +304,7 @@ impl Game {
             let own = self.players[p].themes.get(self.rng.below(HOLD)).copied();
             self.players[p].visit = match (kind, own) {
                 (Some(0), _) => Some(Visit { kind: "gift", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 4 + 2 * level + extra, votes: 0, yes: None }),
-                (Some(1), _) => Some(Visit { kind: "shady", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 16 + 3 * level + extra, votes: 0, yes: None }),
+                (Some(1), _) => Some(Visit { kind: "shady", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 12 + 3 * level + extra, votes: 0, yes: None }),
                 (Some(2), Some(t)) => Some(Visit { kind: "petition", d: d as u8, theme: t, against: None, money: -4, votes: 3, yes: None }),
                 _ => None,
             };
@@ -333,7 +333,7 @@ impl Game {
                 "gift" if self.players[p].themes.contains(&t) => self.lose_faith(p, t, DOUBT, "big_gift".into()),
                 "shady" => {
                     self.aim[t as usize] -= 12;
-                    (0..2).for_each(|_| self.hide(p, "visit"));
+                    self.hide(p, "visit");
                 }
                 _ => {}
             }

@@ -1249,7 +1249,7 @@ fn the_first_round_matters() {
 /// Ways to raise money when short of it, played by somebody otherwise like the bots around: is crime worth it?
 #[test]
 fn money_and_risk() {
-    let games = 400;
+    let games = 800;
     let (mut wins, mut ends) = (vec![], vec![]);
     for name in ["honest", "one secret at most", "greedy, pays", "greedy, confesses", "greedy, silent", "dirty, then clean"] {
         let (mut won, mut total, mut ruined, mut cases, mut paid, mut all) = (0, 0, 0, 0, 0, vec![]);
@@ -1299,7 +1299,7 @@ fn money_and_risk() {
         let n = games as i32;
         wins.push(100 * won / n);
         ends.push(100 * ruined / n);
-        println!("raising money, {name}: wins {}%, {} votes ({} to {}), career ended {}%, {:.1} cases, {:.1} paid", 100 * won / n, total / n, all[40], all[360], 100 * ruined / n, cases as f32 / n as f32, paid as f32 / n as f32);
+        println!("raising money, {name}: wins {}%, {} votes ({} to {}), career ended {}%, {:.1} cases, {:.1} paid", 100 * won / n, total / n, all[games as usize / 10], all[games as usize * 9 / 10], 100 * ruined / n, cases as f32 / n as f32, paid as f32 / n as f32);
     }
     // Nobody finds a sure way to win, honest or not. Hoping that nobody notices is the worst idea.
     let honest = wins[0];
@@ -1395,7 +1395,7 @@ fn alliances_need_a_common_theme() {
     }
     // The visitor: an answer cannot be changed; dirty money leaves secrets.
     let visit = |kind| Visit { kind, d: 0, theme: 4, against: Some(1), money: 16, votes: 0, yes: None };
-    for (kind, secrets) in [("gift", 0), ("shady", 2)] {
+    for (kind, secrets) in [("gift", 0), ("shady", 1)] {
         let mut g = g.clone();
         g.players[0].visit = Some(visit(kind));
         let (cash, heat) = (g.players[0].money, g.aim[4]);

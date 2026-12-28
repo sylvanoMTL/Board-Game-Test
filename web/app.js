@@ -462,7 +462,7 @@ function deskSheet(g, what) {
   const v = d.visit, k = v.kind, th = t => `<b>${T('theme' + t)}</b>`, short = v.money < 0 && g.cash + v.money < 0, clash = v.against !== null && g.players[g.me].themes.includes(v.against);
   return top(icon({ gift: 'donor', shady: 'deal', petition: 'recruit' }[k]), k === 'petition' ? T('visit_people', { d: place(v.d) }) : `${k === 'shady' ? donor(v.d, 2) : donor(v.d)} (${place(v.d)})`, T('visit_' + k))
     + `<ul>${v.money > 0 ? `<li>+${v.money} ${icon('money')}</li>` : `<li>−${-v.money} ${icon('money')}, +${v.votes} ${icon('votes')}</li>`}
-      ${k === 'shady' ? `<li class="hot">+2 ${icon('secrets')} ${T('visit_risk')}</li>` : ''}
+      ${k === 'shady' ? `<li class="hot">+1 ${icon('secrets')} ${T('visit_risk')}</li>` : ''}
       <li>${T('visit_up', { x: th(v.theme) })}</li>${k === 'shady' ? `<li>${T('visit_down', { x: th(v.against) })}</li>` : ''}</ul>`
     + (k === 'gift' && clash ? `<p class="cityline hot">${T('gift_doubt', { x: T('theme' + v.against), n: g.doubt })}</p>` : '')
     + `<div class="in2">${btn('visit:1', T(short ? 'too_poor' : 'accept'), 'go', short)}${btn('visit:0', T('refuse'))}</div>`;
