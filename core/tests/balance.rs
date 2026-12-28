@@ -216,6 +216,16 @@ fn difficulty() {
         assert!(lost < 60);
         wins / 3
     };
+    // Independent measures, four at a time.
+    let all: Vec<_> = (0..3).flat_map(|l| [4, 8].into_iter().flat_map(move |n| [Some(9), None, Some(2)].map(|me| (me, l, n)))).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::Mutex::new(std::collections::HashMap::new());
+    std::thread::scope(|s| (0..4).for_each(|_| { s.spawn(|| while let Some(&(me, l, n)) = all.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+        let r = rate(me, l, n);
+        done.lock().unwrap().insert((me, l, n), r);
+    }); }));
+    let done = done.into_inner().unwrap();
+    let rate = |me, l, n| done[&(me, l, n)];
     for level in 0..3 {
         println!("bots level {level}: somebody who only campaigns wins {}%; 7 bots: {}%", rate(Some(9), level, 4), rate(Some(9), level, 8));
         println!("bots level {level}: beginner wins {}%, good player {}%; 7 bots: {}%, {}%", rate(None, level, 4), rate(Some(2), level, 4), rate(None, level, 8), rate(Some(2), level, 8));
@@ -1891,4 +1901,80 @@ fn price_of_penalties() {
     for (k, (n, votes, share)) in list {
         println!("penalty {k:>10}: {:.1} times per campaign, {:.1} votes each, {}% of the votes", n as f32 / 500.0, votes as f32 / n as f32, share / n);
     }
+}
+
+/// Several ways to win, with the settings of the menu: each main idea of a campaign, against opponents who follow the others.
+#[test]
+fn many_ways_to_win() {
+    let names = ["ground", "ideas", "money", "tricks", "alliances", "city", "no idea", "rigid", "ground!", "ideas!", "money!", "tricks!", "alliances!", "city!"];
+    let run = |k: usize, c: u64| {
+        let (mut won, mut votes) = (0, std::collections::BTreeMap::<&'static str, i32>::new());
+        for seed in (0..150).map(|i| 4 * i + c) {
+            let n = 4;
+            let people: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&people, Mode::Rivals, 24, 44, 6, seed); // as in the menu
+            g.no_corp();
+            let mut rng = Rng(seed);
+            let me = seed as usize % n;
+            for p in 0..n { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
+            g.players[me].style = if k < 6 { Some((k as u8, bot::TASTE)) } else if k > 7 { Some((k as u8 - 8, 40)) } else { None };
+            while g.outcome.is_none() {
+                for p in 0..n {
+                    let o = if p == me && k == 7 && !g.players[p].press { normal(&g, p, false, true, &mut rng) } else { bot::orders(&g, p, false, 2, &mut rng) };
+                    g.set_orders(p, &o, false);
+                }
+                (0..n).for_each(|p| bot::answer(&mut g, p, 2, &mut rng));
+                g.resolve();
+                g.ledger[me].iter().for_each(|l| *votes.entry(l.0).or_default() += l.1.max(0));
+            }
+            won += (g.outcome.unwrap().firsts.first() == Some(&(me as u8))) as i32;
+        }
+        (won, votes)
+    };
+    let mut rates = vec![];
+    for (k, name) in names.iter().enumerate() {
+        let parts: Vec<_> = std::thread::scope(|s| (0..4).map(|c| s.spawn(move || run(k, c))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+        let mut votes = std::collections::BTreeMap::new();
+        parts.iter().flat_map(|x| &x.1).for_each(|(k, v)| *votes.entry(*k).or_insert(0) += v);
+        let all = votes.values().sum::<i32>().max(1);
+        let mut from: Vec<_> = votes.into_iter().map(|(k, v)| (100 * v / all, k)).filter(|x| x.0 > 2).collect();
+        from.sort();
+        from.reverse();
+        rates.push(parts.iter().map(|x| x.0).sum::<i32>() / 6);
+        println!("way {name:>9}: wins {}% (equal: 25%), votes from {from:?}", rates[k]);
+    }
+    // No main idea is a trap or a sure win, and whoever never adapts (!) does worse.
+    assert!(rates[..6].iter().all(|r| (15..=36).contains(r)), "{rates:?}");
+    assert!(rates[7] < 32, "visits every week are not enough");
+    let mean = |r: &[i32]| r.iter().sum::<i32>() / 6;
+    println!("agile {}%, stubborn {}%", mean(&rates[..6]), mean(&rates[8..]));
+    assert!(mean(&rates[8..]) + 4 < mean(&rates[..6]));
+}
+
+/// Does the campaign stay open? How often the leader of each week wins in the end.
+#[test]
+fn open_until_the_end() {
+    let mut right = [0; 24];
+    let (mut games, mut leads) = (0, 0);
+    for seed in 0..300 {
+        let people: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&people, Mode::Rivals, 24, 44, 6, seed);
+        g.no_corp();
+        let mut rng = Rng(seed);
+        for p in 0..4 { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
+        let mut first = vec![];
+        while g.outcome.is_none() {
+            for p in 0..4 { let o = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &o, false); }
+            (0..4).for_each(|p| bot::answer(&mut g, p, 2, &mut rng));
+            g.resolve();
+            first.push(g.active().into_iter().max_by_key(|&p| g.players[p].votes).unwrap());
+        }
+        let Some(&w) = g.outcome.unwrap().firsts.first() else { continue };
+        games += 1;
+        leads += first.windows(2).filter(|x| x[0] != x[1]).count();
+        for i in 0..24 { right[i] += (*first.get(i).unwrap_or(&(w as usize)) == w as usize) as i32 }
+    }
+    let rate = |w: usize| 100 * right[w - 1] / games;
+    println!("open: the leader wins, week 4: {}%, 8: {}%, 12: {}%, 16: {}%, 20: {}%, 22: {}%; {:.1} changes of leader", rate(4), rate(8), rate(12), rate(16), rate(20), rate(22), leads as f64 / games as f64);
+    assert!(rate(12) < 65, "nothing is decided at half-time");
 }

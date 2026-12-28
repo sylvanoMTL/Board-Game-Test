@@ -53,8 +53,19 @@ fn round_ends_when_all_are_ready_or_time_is_up() {
     n.send(1, json!({"m":"orders","list":[{"a":"fund"}],"ready":true}));
     assert_eq!(n.last[&1]["table"]["phase"], "plan");
     assert_eq!(n.last[&2]["table"]["game"]["orders"], json!([]), "plans are secret");
+    // Everybody is ready: the clock jumps, but a week lasts 15 seconds.
     n.send(2, json!({"m":"orders","list":[],"ready":true}));
-    assert_eq!(n.last[&1]["table"]["phase"], "report");
+    let t = n.last[&1]["table"].clone();
+    assert!(t["phase"] == "plan" && t["left"].as_u64().unwrap() <= 15_000, "{}", t["left"]);
+    // Somebody changes their mind: the full time is back.
+    n.send(2, json!({"m":"orders","list":[],"ready":false}));
+    assert!(n.last[&1]["table"]["left"].as_u64().unwrap() > 60_000);
+    n.wait(50_000);
+    assert_eq!(n.last[&1]["table"]["phase"], "plan");
+    n.send(2, json!({"m":"orders","list":[],"ready":true}));
+    assert_eq!(n.last[&1]["table"]["phase"], "report", "no more waiting");
+    let bonus = |c| n.last[&c]["table"]["game"]["ledger"].as_array().unwrap().iter().any(|l| l[0] == "quick" && l[2] == 2);
+    assert!(bonus(1) && !bonus(2), "only for whoever finished in the first half");
     n.wait(30_000);
     assert_eq!(n.last[&1]["table"]["phase"], "plan");
     // A minute, and 15 seconds for visitors and proposals.
@@ -128,6 +139,7 @@ fn a_pact_offer_waits_for_an_answer() {
         let list = if i != 2 { json!([{"a":"pact","t":two}, {"a":"serve","t":0}]) } else { json!([{"a":"serve","t":0}, {"a":"serve","t":0}]) };
         n.send(i, json!({"m":"orders","list":list,"ready":true}));
     }
+    n.wait(15_000);
     assert_eq!(n.last[&2]["table"]["phase"], "report");
     (1..=3).for_each(|i| n.send(i, json!({"m":"next"})));
     assert_eq!(n.last[&2]["table"]["phase"], "plan");
@@ -148,6 +160,7 @@ fn a_pact_offer_waits_for_an_answer() {
         }
     }
     (1..=3).for_each(|i| n.send(i, json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true})));
+    n.wait(15_000);
     let log = n.last[&2]["table"]["game"]["log"].to_string();
     assert!(log.contains("\"join\"") && log.contains("\"pact_no\""), "{log}");
 }

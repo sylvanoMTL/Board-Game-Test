@@ -70,6 +70,10 @@ impl Settings {
         let mut g = Game::new(names, mode, self.rounds, self.size, self.actions, seed);
         // Together, Meridian is the opponent.
         g.qualify = self.qualify.clamp(5, 25);
+        // Bots do not all play the same way.
+        for (p, q) in g.players.iter_mut().enumerate() {
+            q.style = Some((((seed >> 8) as usize % 6 + 5 * p) as u8 % 6, bot::TASTE));
+        }
         if self.corp == 0 && mode != Mode::Coop {
             g.no_corp();
         }
@@ -94,13 +98,18 @@ enum Phase {
     Over,
 }
 
+/// The shortest week when several people play against the clock.
+const PACE: u64 = 15_000;
+
 struct Table {
     city: String,
     game: Game,
     phase: Phase,
     started: u64,
     deadline: Option<u64>,
+    end: Option<u64>, // the deadline, unless everybody is ready before
     ready: Vec<bool>,
+    since: Vec<u64>, // ready since when
     says: Vec<Value>,
     said: u32,
 }
@@ -168,6 +177,9 @@ impl Hub {
                     let table = &mut room.tables[t];
                     if table.phase == Phase::Plan {
                         table.game.set_orders(p, &list, linked);
+                        if !table.ready[p] {
+                            table.since[p] = now;
+                        }
                         table.ready[p] = ready;
                     }
                 }
@@ -290,7 +302,7 @@ impl Hub {
             while code.is_empty() || self.rooms.contains_key(&code) {
                 code = (0..4).map(|_| letters[self.rng.below(letters.len())] as char).collect();
             }
-            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0, corp: 1, qualify: QUALIFY };
+            let set = Settings { mode: Mode::Rivals, rounds: 24, secs: 90, bots: 3, tables: 0, size: 44, actions: 6, level: 0, corp: 0, qualify: QUALIFY };
             self.rooms.insert(code.clone(), Room { members: vec![], set, tables: vec![], is_final: false, empty_since: None });
         }
         let Some(room) = self.rooms.get_mut(&code) else { return error("unknown") };
@@ -323,6 +335,7 @@ impl Hub {
                 {
                     let p = room.tables[t].game.add_press(name.clone(), look);
                     room.tables[t].ready.push(false);
+                    room.tables[t].since.push(0);
                     seat = Some((t, p));
                 }
                 room.members.push(Member { token, name, look, conn: Some(conn), seat, stars: 0 });
@@ -364,9 +377,18 @@ impl Hub {
                 }
                 continue;
             }
-            let late = table.deadline.map_or(false, |d| now >= d);
             // Nothing left to say after a false accusation from jail.
             let all_ready = humans.iter().all(|&p| table.ready[p] || table.game.players[p].struck && table.phase == Phase::Plan);
+            // Several people against the clock: a week lasts a little, even if everybody is fast.
+            let race = room.set.secs > 0 && humans.len() > 1 && table.phase == Phase::Plan;
+            let hold = race && all_ready && now < table.started + PACE;
+            if race {
+                let deadline = if hold { table.end.map(|e| e.min(table.started + PACE)) } else { table.end };
+                changed |= table.deadline != deadline;
+                table.deadline = deadline;
+            }
+            let late = table.deadline.map_or(false, |d| now >= d);
+            let all_ready = all_ready && !hold;
             // A table of bots only keeps a visible pace for its neighbours.
             let done = late || if humans.is_empty() { linked && now >= table.started + 8000 } else { all_ready };
             if !done || table.phase == Phase::Over {
@@ -392,6 +414,11 @@ impl Hub {
                 }
                 for &p in &bots {
                     bot::answer(&mut table.game, p, room.set.level, &mut self.rng);
+                }
+                for &p in &humans {
+                    if race && table.ready[p] && table.since[p] <= table.half() {
+                        table.game.quick(p);
+                    }
                 }
             }
             table.game.resolve();
@@ -455,6 +482,7 @@ impl Hub {
                 json!({
                     "id": t, "city": x.city, "says": x.says, "ready": x.ready, "human": on,
                     "phase": match x.phase { Phase::Draft => "draft", Phase::Plan => "plan", Phase::Report => "report", Phase::Over => "over" },
+                    "quick": if x.phase == Phase::Plan && on.iter().filter(|x| **x).count() > 1 { x.half().saturating_sub(now) } else { 0 },
                     "left": x.deadline.map(|d| d.saturating_sub(now)),
                     "game": x.game.view(p, room.linked()),
                 })
@@ -558,7 +586,7 @@ impl Table {
         }
         let ready = vec![false; game.players.len()];
         game.start_draft();
-        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, ready, says: vec![], said: 0 }
+        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, end: None, since: vec![0; ready.len()], ready, says: vec![], said: 0 }
     }
     /// A theme for `p`, then the next one has their turn.
     fn pick(&mut self, p: usize, x: u8, now: u64) {
@@ -568,10 +596,15 @@ impl Table {
             (self.started, self.deadline) = (now, None);
         }
     }
+    /// Finish before this moment to win the bonus.
+    fn half(&self) -> u64 {
+        self.end.map_or(0, |e| (self.started + e) / 2)
+    }
     fn plan(&mut self, now: u64, secs: u32) {
         self.phase = Phase::Plan;
         self.started = now;
         self.deadline = if secs == 0 { None } else { Some(now + secs as u64 * 1000) };
+        self.end = self.deadline;
         self.ready.iter_mut().for_each(|r| *r = false);
     }
 }

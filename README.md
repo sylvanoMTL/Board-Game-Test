@@ -38,6 +38,9 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Out of the race**, you keep half of the actions. Support or money for a finalist earns favours: the best helper of the new mayor becomes deputy, and the mayor freely picks one more, promise or not.
 - **Rumours** leave a mark, true or false, until their author goes to jail.
 - **Cities** go from 3 × 3 to 6 × 6 districts, with 2 to 8 actions a week. Big ones add Nature (votes while it is wild) and Institutions (less suspicion).
+- **Several ways to win**: activists, themes, money, dirty tricks, alliances or helping the city have about the same chances. Visits every week tire people, and whoever brings a scandal out wins a part of the voters lost, so adapt.
+- **Fights**: one place shows who attacked you, what you already did to your target, and the best next blow.
+- **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win 2 money.
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
 - **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. A refusal costs votes to the one who asked.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.

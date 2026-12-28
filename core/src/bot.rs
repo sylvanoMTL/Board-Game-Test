@@ -2,6 +2,18 @@
 use crate::game::*;
 use crate::rng::Rng;
 
+/// Main ideas of a campaign: on the ground, themes and meetings, money, dirty tricks, alliances, the city.
+pub const STYLES: [&[Act]; 6] = [
+    &[Act::Recruit, Act::Campaign, Act::Build, Act::Block],
+    &[Act::Meeting, Act::Divert, Act::Rally, Act::Expert, Act::Posters],
+    &[Act::Donor, Act::Kickback, Act::Posters, Act::Build],
+    &[Act::Dig, Act::Probe, Act::Fan, Act::Raid],
+    &[Act::Invite, Act::Trust, Act::Promise, Act::Campaign],
+    &[Act::Serve, Act::Clean, Act::Campaign],
+];
+/// How much a bot prefers the actions of its style.
+pub const TASTE: i32 = 4;
+
 /// Level 0 is easy, 1 normal, 2 hard: easier bots choose less well and do less.
 /// The deputies of a person always do their best.
 pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> Vec<Order> {
@@ -9,7 +21,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     // A deputy thinks for the candidate.
     let lead = g.side(p);
     let level = if me.boss.is_some() && (me.asks || g.players[lead].guest) { 2 } else { level };
-    let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
+    let rest = [1 + rng.below(2), 1, 0][level.min(2)];
     let max = if me.press && me.boss.is_none() { g.max(p) } else { g.max(p).saturating_sub(rest).max(1) };
     let noise = [900, 560, 50][level.min(2)];
     let mood = rng.below(2) == 0;
@@ -58,7 +70,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let o = Order { a, t: t as u8 };
             // Not what the candidate refused.
             if me.idea != Some((o, Some(false))) && g.allowed(p, &list, o, linked) {
-                options.push((score, o));
+                let taste = me.style.map_or(0, |(s, taste)| STYLES[s as usize].contains(&a) as i32 * taste);
+                options.push((score + taste, o));
             }
         };
         let last = g.round == g.rounds;
@@ -70,10 +83,12 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let rival = d.share.iter().enumerate().filter(|x| x.0 != lead).map(|x| *x.1).max().unwrap_or(0);
             // Worth it when it takes the lead or protects a narrow one.
             let push = if mine <= rival && mine + gain > rival { 4 } else if (rival..rival + 80).contains(&mine) { 2 } else { 0 };
-            add(d.level as i32 + ambition + push + gain / 25, Act::Campaign, i);
+            // Enough visits: time for something else.
+            let bored = me.routine * level as i32;
+            add(d.level as i32 + ambition + push + gain / 25 - bored, Act::Campaign, i);
             // Activists first: where some people already listen, and a few places at a time.
             let team = d.inf[lead];
-            add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 - 3 * team / 2 - last as i32 * 9, Act::Recruit, i);
+            add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 - 3 * team / 2 - last as i32 * 9 - bored, Act::Recruit, i);
             if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner.is_some() || g.corp_targets.contains(&(i as u8)) {
@@ -151,7 +166,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         for hall in 0..3 {
             if let Some(&t) = me.themes.iter().max_by_key(|&&t| g.level(t as usize) as i32 - 3 * g.risk(p, t).0 as i32) {
                 let fine = g.forecast(p, hall, t) == 2;
-                add(if fine { 7 + 2 * hall as i32 - 4 * g.risk(p, t).0 as i32 } else { -9 }, Act::Meeting, hall * THEMES + t as usize);
+                add(if fine { 7 + level as i32 + (2 + (level > 1) as i32) * hall as i32 - 4 * g.risk(p, t).0 as i32 } else { -9 }, Act::Meeting, hall * THEMES + t as usize);
             }
         }
         if level > 0 {
@@ -163,7 +178,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         add(20, Act::Comeback, 0);
         let open = 10 * g.undecided() / g.electors.max(1);
         for size in 0..3 {
-            add(open - 3 + (cash > 14) as i32 * size as i32 * 2 - (cash < 10) as i32 * 4, Act::Posters, size);
+            add(open - [6, 3, 0][level.min(2)] + (cash > 14) as i32 * size as i32 * 2 - (cash < 10) as i32 * 4, Act::Posters, size);
         }
         for (i, d) in g.districts.iter().enumerate() {
             // Not from a company that spoils the theme of the week.

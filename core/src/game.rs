@@ -367,6 +367,8 @@ pub struct Player {
     pub struck: bool,     // false accusation from jail: silent for good
     pub revenge: Option<(u8, u32)>, // who looked into their affairs, and the week to answer
     pub helped: Vec<u8>,
+    pub style: Option<(u8, i32)>, // the main idea of a bot, see `bot::STYLES`, and how much it sticks to it
+    pub routine: i32, // weeks in a row spent mostly at people's doors
     pub fickle: u32, // times they were caught with two offers at once
     pub files: Vec<File>, // what they found about the others
     pub scars: Vec<Scar>,
@@ -438,6 +440,15 @@ pub struct Aid {
 pub const BONES: usize = 15;
 const BONE: [(i32, i32); 3] = [(2, 3), (4, 5), (7, 8)];
 const DIG_GAIN: i32 = 2;
+/// People get tired of the same visits: strength lost each week in a row, in percent, and at most.
+const BORED: (i32, i32) = (10, 50);
+/// Influence won in the whole city by a full meeting of each size, and by posters, out of 1000.
+const FAME: [i32; 3] = [20, 40, 65];
+const SEEN: [i32; 3] = [12, 24, 40];
+/// Part of the votes lost in a scandal that goes to whoever brought it out, in percent.
+const SPOILS: i32 = 100;
+/// Money for those who finish their week in the first half of the time.
+pub const QUICK: i32 = 2;
 /// A storm: each other kind of attack on the same person in the same week doubles the damage,
 /// up to this share of their votes.
 const STORM: i32 = 4;
@@ -465,7 +476,7 @@ const BIG: u8 = 2;
 const DEAL: i32 = 15;
 const COMMISSION: (i32, i32) = (26, 4);
 /// Coming clean means giving back this much for each secret.
-const PAY_BACK: i32 = 4;
+const PAY_BACK: i32 = 8;
 
 /// Real secrets become a case: the press first, then the police, then a judge, then the trial.
 #[derive(Clone, Serialize, Debug)]
@@ -565,6 +576,7 @@ pub struct Game {
     pub letters: Vec<Letter>,    // proposals to people
     pub truces: Vec<Truce>,
     pub people: Vec<bool>,       // who answers before the week; the others are bots
+    spoils: Vec<(usize, i32)>, // votes won by those who brought a scandal out
     early: Vec<(usize, &'static str, i32, i32)>, // votes and money that came before the week
     pub polls: Vec<i32>,       // published votes: approximate, sometimes faked
     pub extra_need: i32,       // trouble sent by another table
@@ -636,7 +648,7 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
-                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], fickle: 0, scars: vec![], donors: [0; SECTORS],
+                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], style: None, routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS],
                 orders: vec![],
             })
             .collect();
@@ -699,6 +711,7 @@ impl Game {
             letters: vec![],
             truces: vec![],
             people: vec![],
+            spoils: vec![],
             early: vec![],
             polls: vec![5; n],
             mode,
@@ -752,7 +765,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], fickle: 0, scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], style: None, routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -1282,6 +1295,7 @@ impl Game {
                 _ => s.votes,
             };
             self.players[p].votes -= loss;
+            self.spoils(s.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             if loss > 0 {
                 self.shame(p, if answer == Some(Act::Sorry) { SHAME / 2 } else { SHAME });
             }
@@ -1493,6 +1507,7 @@ impl Game {
             let trial = !sorry && c.step == 3;
             let loss = if trial { harm } else if sorry { harm * (c.step + 2).min(4) / 4 } else { harm / 5 };
             self.players[p].votes -= loss;
+            self.spoils(c.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             self.discredit(p, &[], true, if sorry { DOUBT / 2 } else { DOUBT });
             if !trial && !sorry {
                 c.step += 1;
@@ -1616,6 +1631,10 @@ impl Game {
             self.cover(p);
         }
         self.book("case");
+        for (p, n) in std::mem::take(&mut self.spoils) {
+            self.players[p].votes += n;
+        }
+        self.book("spoils");
         let recent = self.round;
         self.deeds.retain(|d| d.week + 3 > recent);
         self.deeds.extend(all.iter().filter(|x| x.1.a.attack() && x.1.t as usize != x.0).map(|x| Deed { p: x.0 as u8, a: x.1.a, t: x.1.t, week: recent }));
@@ -1654,6 +1673,12 @@ impl Game {
             self.say("booked", Some(p), Some(t), week as i32);
         }
 
+        for p in self.active() {
+            let list = &self.players[p].orders;
+            let doors = list.iter().filter(|o| matches!(o.a, Act::Recruit | Act::Campaign)).count();
+            let q = &mut self.players[p];
+            q.routine = if doors * 2 > self.actions { (q.routine + 1).min(BORED.1 / BORED.0) } else { (q.routine - 2).max(0) };
+        }
         // 1. Blocks stop everybody else in that district.
         let blocks = with(Act::Block);
         let side: Vec<usize> = (0..self.players.len()).map(|p| self.side(p)).collect();
@@ -2260,10 +2285,12 @@ impl Game {
         for (p, t) in with(Act::Posters) {
             let v = self.reach(POSTERS[t].1) + 2 * self.has(p, STUDIOS) as i32;
             won.push((p, v));
+            self.famous(p, SEEN[t]);
             self.say("posters", Some(p), None, v);
         }
         for &(p, _) in &lies {
             won.push((p, self.reach(PROPAGANDA)));
+            self.famous(p, SEEN[2]);
         }
         let talks: Vec<_> = self.active().into_iter().map(|p| (p, self.reach(self.crew(p) / PER_VOTE))).collect();
         for (p, v) in won {
@@ -2333,6 +2360,9 @@ impl Game {
             let q = &mut self.players[p];
             (q.meeting, q.votes) = (None, q.votes + v);
             q.fame = [0, 0, q.fame, q.fame + 1][k];
+            if k > 1 {
+                self.famous(p, FAME[hall] / (4 - k as i32));
+            }
             for heat in [&mut self.debate, &mut self.aim] {
                 heat[t as usize] = (heat[t as usize] + ECHO[k] * size).clamp(0, 100);
             }
@@ -2450,6 +2480,11 @@ impl Game {
         self.book("wages");
         self.settle();
         self.book("churn");
+        // Everybody is warned when the health of the city falls under half, then to 20%.
+        let fell = |mark: i32| self.city_was > mark && self.city <= mark && self.city > 0;
+        if let Some(k) = if fell(2) { Some("city_low") } else if fell(4) { Some("city_half") } else { None } {
+            self.say(k, None, None, self.city * 100 / MAX_CITY);
+        }
         let vote = self.first_vote() == Some(self.round) && self.city > 0;
         let elected = self.majority().filter(|_| vote);
         if vote && elected.is_none() {
@@ -2505,10 +2540,33 @@ impl Game {
         [("allowance", self.actions as i32), ("districts", (share + 500) / 1000), ("rent", rent), ("wages", -self.crew(p) / PER_PAY)]
     }
 
+    /// Strength lost by the campaigns of `p`, in percent.
+    pub fn bored(&self, p: usize) -> i32 {
+        (self.players[p].routine * BORED.0).min(BORED.1)
+    }
+    /// Known a little better everywhere.
+    fn famous(&mut self, p: usize, force: i32) {
+        let mut parts = vec![0; self.players.len() + 1];
+        parts[p] = force;
+        (0..self.districts.len()).for_each(|d| self.convince(d, &parts));
+    }
+    /// Whoever brought a scandal out wins a part of the voters lost.
+    fn spoils(&mut self, by: Option<u8>, lost: i32) {
+        let Some(p) = by.map(|p| self.side(p as usize)).filter(|&p| !self.players[p].press && lost > 1) else { return };
+        let n = lost * SPOILS / 100;
+        self.spoils.push((p, n));
+        self.say("spoils", Some(p), None, n);
+        self.famous(p, SEEN[1]);
+    }
+    /// A small reward for those who decide fast.
+    pub fn quick(&mut self, p: usize) {
+        self.players[p].money += QUICK;
+        self.early.push((p, "quick", 0, QUICK));
+    }
     /// Part of the people that a campaign of `p` convinces there, out of 1000.
     fn campaign(&self, p: usize, d: usize) -> i32 {
         let bonus = (self.districts[d].sector == HOUSING && self.has(p, LANES)) as i32 * 50;
-        let force = (CAMPAIGN.0 + CAMPAIGN.1 * self.districts[d].inf[p]).min(CAMPAIGN.2) + bonus;
+        let force = ((CAMPAIGN.0 + CAMPAIGN.1 * self.districts[d].inf[p]).min(CAMPAIGN.2) + bonus) * (100 - self.bored(p)) / 100;
         match self.event() {
             Polls => force * 3 / 2,
             Storm => force / 2,
@@ -2764,7 +2822,7 @@ impl Game {
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
             "cols": self.cols, "can": can, "max": self.max(me),
-            "ally_orders": ally_orders, "first_vote": self.first_vote(), "qualify": self.qualify,
+            "ally_orders": ally_orders, "first_vote": self.first_vote(), "qualify": self.qualify, "bored": self.bored(me), "quick": QUICK,
             "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "quiet": quiet(self.rounds),
             "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),

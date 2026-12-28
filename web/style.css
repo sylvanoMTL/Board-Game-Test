@@ -26,7 +26,8 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 .stat small { font-weight: 500; font-size: 13px; color: var(--soft); }
 .hearts { display: flex; gap: 2px; }
 .hearts i { width: 9px; height: 18px; border-radius: 3px; background: #ddd6c6; }
-.hearts i.on { background: var(--good); } .hearts.low i.on { background: var(--go); }
+.hearts i.on { background: var(--good); } .hearts.half i.on { background: #d9780f; } .hearts.low i.on { background: var(--go); }
+.health { font-size: 14px; font-variant-numeric: tabular-nums; } .health.half { color: #b45f06; } .health.low { color: var(--go); }
 #clock { flex: none; position: sticky; top: 0; z-index: 4; height: 5px; background: #0002; }
 #clock.on { height: 20px; background: #2b2d38; }
 #clock i { display: block; height: 100%; width: 0; background: var(--good); transition: background 1s, width .2s linear; }
@@ -169,7 +170,7 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
   #stage { flex: 1; }
 }
 @media (max-width: 760px) {
-  #top { padding: 6px 12px; gap: 2px 10px; } .playing #top .grow { display: none; } .playing #top button { flex: 1; } .stat small:not(.keep) { display: none; } .stat { font-size: 16px; } .playing #top .logo { display: none; } .wide { display: none; } .thin { display: inline; } #top button { padding: 2px 6px; min-width: 0; } .hearts i { width: 6px; }
+  #top { padding: 6px 12px; gap: 2px 10px; } .playing #top .grow { display: none; } .playing #top button { flex: 1; } .stat small:not(.keep) { display: none; } .stat { font-size: 16px; } .playing #top .logo { display: none; } .wide { display: none; } .thin { display: inline; } #top button { padding: 2px 6px; min-width: 0; } .hearts { gap: 1px; } .hearts i { width: 3px; border-radius: 1px; }
   .home, .lobby { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 16px; }
   .home .hero { max-height: 28vh; }
   #map text { font-size: 30px; } #map .zone { display: none; }
@@ -262,7 +263,7 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .choices em { font-style: normal; font-weight: 700; } .f0 { color: var(--go); } .f1 { color: #a8620c; } .f2 { color: #1c7a4f; }
 #sheet .plotlist p { animation: none; opacity: 1; }
 .idea div > span:last-child { display: block; }
-@media (max-width: 380px) { #top { padding: 6px 8px; gap: 2px 7px; } .stat { font-size: 14px; gap: 3px; } .stat .keep { font-size: 11px; } #top .stat svg { width: 16px; height: 16px; } .hearts i { width: 4px; } #top button { padding: 2px 3px; } }
+@media (max-width: 380px) { #top { padding: 6px 8px; gap: 2px 7px; } .stat { font-size: 14px; gap: 3px; } .stat .keep { font-size: 11px; } #top .stat svg { width: 16px; height: 16px; } .hearts i { width: 2px; } #top button { padding: 2px 3px; } }
 .themes .doubt span { text-decoration: line-through; } .themes .doubt small { white-space: normal; color: #b3261e; font-weight: 700; } .themes .doubt i { background: #c9b8b4; }
 .f3 { color: #b3261e; } .choices .topics .on { background: #fdf0c4; outline: 2px solid var(--ink, #23202b); }
 .bones small { display: block; font-size: 11px; font-weight: 500; color: #6d6a62; } .bones em { font-style: normal; font-weight: 700; color: #b3261e; }
@@ -282,6 +283,7 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 @media (max-width: 760px) { #plan.many .slot { flex-basis: 18%; min-height: 42px; font-size: 11px; padding: 2px; } #plan.many .slot.full { padding-right: 12px; } }
 @media (max-width: 760px) { #ground { height: auto; overflow-x: auto; scrollbar-width: none; } }
 .pl .v { text-align: right; } .pl .v em { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; font-style: normal; font-weight: 600; color: var(--soft); } .pl .v .ico { width: 14px; height: 14px; }
+.mystory.duel { background: #ece6f4; color: #43315f; } .blow { display: flex; align-items: center; gap: 10px; } .blow span { flex: 1; display: grid; } .blow small { color: #6b665c; } .hurt { width: 100%; } .choice.preys { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
 .file { background: #f1ecdf; border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; } .file ul { margin: 0; padding-left: 18px; } .file .ico { width: 16px; height: 16px; vertical-align: -3px; }
 .in1 { display: grid; } .in1 button { min-height: 56px; position: static; } .in1 small { display: block; font-weight: 500; font-size: 13px; }
 .result span .pct { width: auto; }
