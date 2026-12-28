@@ -1,0 +1,147 @@
+//! One check for each incoherence found while playing or reading the rules.
+use coalition_core::{game::*, hub::Hub};
+use serde_json::{json, Value};
+
+fn game(n: usize, mode: Mode, round: u32) -> Game {
+    let people: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&people, mode, 24, 44, 6, 5);
+    if mode == Mode::Rivals { g.no_corp() }
+    (g.round, g.deck) = (round, vec![Event::Boom; 24]);
+    for p in 0..n {
+        g.players[p].themes = (0..3).map(|k| (p + k) as u8).collect();
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (200, 50, vec![0, 5, 10]);
+    }
+    g
+}
+fn o(a: Act, t: usize) -> Order { Order { a, t: t as u8 } }
+/// `p` will be judged this week, with enough secrets for jail.
+fn on_trial(g: &mut Game, p: usize) {
+    (g.players[p].secrets, g.players[p].dirt) = (3, vec![("deal", 1); 3]);
+    g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None });
+}
+fn said(g: &Game, k: &str) -> bool { g.log.iter().any(|l| l.k == k) }
+
+#[test]
+fn nobody_pays_for_being_right_too_late() {
+    let mut g = game(5, Mode::Rivals, 6);
+    on_trial(&mut g, 1);
+    g.players[0].files = vec![File { p: 1, week: 5, dirt: vec![("deal", 1)], bones: vec![], quiet: vec![] }];
+    let calm = { let mut g = g.clone(); g.resolve(); (g.players[0].money, g.players[0].votes) };
+    g.players[0].orders = vec![o(Act::Raid, 1), o(Act::Probe, 1)];
+    g.resolve();
+    assert!(g.players[1].jail && said(&g, "late") && !said(&g, "raid_no") && !said(&g, "probe_no"));
+    assert_eq!((g.players[0].money, g.players[0].votes), calm);
+}
+#[test]
+fn nobody_follows_somebody_to_jail() {
+    for (from, to) in [(0, 1), (1, 0)] {
+        let mut g = game(5, Mode::Rivals, 6);
+        on_trial(&mut g, 1);
+        let kind = if from == 0 { Act::Pact } else { Act::Invite };
+        g.letters = vec![Letter { from, to, kind, yes: Some(true), void: "" }];
+        g.resolve();
+        assert!(g.players[1].jail && !g.players[0].press && said(&g, "talk_void"));
+    }
+}
+#[test]
+fn the_last_two_keep_what_they_paid_for() {
+    let mut g = game(3, Mode::Rivals, 6);
+    g.players[2].press = true;
+    on_trial(&mut g, 1);
+    assert!(!g.at_stake(1), "no jail announced");
+    g.players[1].orders = vec![o(Act::Dig, 0)];
+    g.resolve();
+    assert!(!g.players[1].jail && said(&g, "dig"));
+}
+#[test]
+fn partners_who_leave_are_no_partners() {
+    let mut g = game(5, Mode::Rivals, 6);
+    on_trial(&mut g, 1);
+    g.truces = vec![Truce { lead: 0, other: 1, due: 20, keep: None }];
+    g.resolve();
+    assert!(g.truces.is_empty() && said(&g, "truce_end"));
+}
+#[test]
+fn whoever_stands_down_brings_the_actions_of_the_week() {
+    let run = |posters: bool| {
+        let mut g = game(5, Mode::Rivals, 6);
+        g.letters = vec![Letter { from: 0, to: 1, kind: Act::Pact, yes: Some(true), void: "" }];
+        g.players[0].orders = if posters { vec![o(Act::Posters, 2)] } else { vec![] };
+        g.resolve();
+        assert_eq!(g.players[0].boss, Some(1));
+        g.players[1].votes
+    };
+    assert!(run(true) > run(false), "the posters work for the new team");
+}
+#[test]
+fn whoever_resigned_leads_nothing() {
+    let mut g = game(5, Mode::Rivals, 6);
+    (g.players[1].votes, g.districts[3].share[1], g.districts[3].inf[1]) = (-50, 900, 9);
+    g.resolve();
+    assert!(g.players[1].press && g.districts.iter().all(|d| d.owner != Some(1)));
+}
+#[test]
+fn in_a_duel_only_one_wins() {
+    let mut g = game(2, Mode::Rivals, 24);
+    g.players[0].votes = 300;
+    g.resolve();
+    assert_eq!(g.outcome.unwrap().winners, [0]);
+}
+#[test]
+fn a_team_plays_together() {
+    let mut g = game(4, Mode::Teams, 6);
+    // Partners do not stop each other.
+    let d = (0..16).find(|&d| g.districts[d].inf[0] > 0).unwrap();
+    g.players[0].orders = vec![o(Act::Recruit, d)];
+    g.players[2].orders = vec![o(Act::Block, d)];
+    let before = g.districts[d].inf[0];
+    g.resolve();
+    assert!(g.districts[d].inf[0] > before && g.advice(0, 2).is_empty());
+    // Losing the weakest does not help: 0 and 2 would have the better mean without 2.
+    let mut g = game(4, Mode::Teams, 24);
+    for (p, v) in [400, 300, 0, 300].into_iter().enumerate() { g.players[p].votes = v }
+    g.players[2].press = true;
+    g.resolve();
+    assert_eq!(g.outcome.unwrap().winners, [1, 3]);
+}
+#[test]
+fn people_are_asked_while_they_can_answer() {
+    let mut g = game(5, Mode::Rivals, 24);
+    let can = |g: &Game| g.allowed(0, &[], o(Act::Invite, 1), false);
+    assert!(can(&g), "a bot answers at once");
+    g.people = vec![true; 5];
+    assert!(!can(&g));
+}
+#[test]
+fn the_plan_survives_a_lost_connection() {
+    let mut hub = Hub::new(3);
+    let mut now = 1000;
+    let send = |hub: &mut Hub, c: u64, v: Value, now: u64| -> Value {
+        hub.receive(c, &v.to_string(), now);
+        std::mem::take(&mut hub.out).into_iter().filter(|x| x.0 == 1).last().map_or(Value::Null, |x| serde_json::from_str(&x.1).unwrap())
+    };
+    let s = send(&mut hub, 1, json!({"m":"join","code":"","token":"secret-1","name":"A","look":1}), now);
+    let code = s["code"].as_str().unwrap().to_string();
+    send(&mut hub, 2, json!({"m":"join","code":code,"token":"secret-2","name":"B","look":1}), now);
+    let mut s = send(&mut hub, 1, json!({"m":"start"}), now);
+    while s["table"]["phase"] == "draft" {
+        now += 1000;
+        hub.tick(now);
+        s = send(&mut hub, 1, json!({"m":"say","k":0,"t":null}), now);
+    }
+    send(&mut hub, 2, json!({"m":"orders","list":[{"a":"fund","t":0}],"ready":true}), now);
+    hub.disconnect(2, now);
+    now += 16_000;
+    s = send(&mut hub, 1, json!({"m":"orders","list":[],"ready":true}), now);
+    assert_eq!(s["table"]["phase"], "report");
+    let seat = s["members"][1]["table"].as_u64();
+    assert_eq!(seat, Some(0));
+    // The week as it was played is in the log.
+    hub.receive(2, "{}", now);
+    let s = send(&mut hub, 2, json!({"m":"join","code":code,"token":"secret-2","name":"B","look":1}), now);
+    drop(s);
+    hub.receive(2, &json!({"m":"next"}).to_string(), now);
+    let mine = std::mem::take(&mut hub.out).into_iter().filter(|x| x.0 == 2).last().map(|x| serde_json::from_str::<Value>(&x.1).unwrap()).unwrap();
+    let ledger = mine["table"]["game"]["ledger"].to_string();
+    assert!(ledger.contains("funds") && !ledger.contains("spent"), "{ledger}");
+}

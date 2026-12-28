@@ -965,6 +965,10 @@ impl Game {
         if attack && self.round <= quiet(self.rounds) || digs && self.round < quiet(self.rounds) {
             return false;
         }
+        // People answer the week after: not once the vote is over.
+        if o.a.talk() && self.people.get(t) == Some(&true) && (self.round >= self.rounds || matches!(o.a, Act::Promise | Act::Trust) && self.due_from(self.round + 1) <= self.round + 1) {
+            return false;
+        }
         let press_act = matches!(o.a, Act::Check | Act::Endorse | Act::Donate | Act::Spotlight | Act::Comeback);
         // People who cooperate do not campaign against each other.
         if matches!(o.a, Act::Recruit | Act::Campaign) && district && self.friendly(p, t) {
@@ -982,7 +986,7 @@ impl Game {
                     let ok = person && me.boss != Some(o.t) && same == 0;
                     ok && match o.a {
                         Act::Fan => self.players[t].hot,
-                        Act::Raid => !twice && self.owned(self.side(p) as u8, Some(WORKS)) > 0 && self.proof(p, t),
+                        Act::Raid => !twice && (self.owned(self.side(p) as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize) && self.proof(p, t),
                         Act::Probe => true,
                         Act::Dig => !self.players[t].bones.is_empty(),
                         _ => self.round > self.players[t].trust,
@@ -1561,10 +1565,10 @@ impl Game {
         self.believe(p, -BLOW_LIE * lies);
     }
     /// The answers of the week to the cases. Returns who goes to jail.
-    fn cases(&mut self) -> Vec<usize> {
+    fn cases(&mut self, tolls: &[i32]) -> Vec<usize> {
         let mut ruined = vec![];
         for p in 0..self.players.len() {
-            let (toll, harm, stake) = (self.toll(p), self.harm(p), self.at_stake(p));
+            let (toll, harm, stake) = (tolls[p], self.harm(p), self.at_stake(p));
             let Some(mut c) = self.players[p].case.take() else { continue };
             let [paid, sorry] = [Act::Bribe, Act::Confess].map(|a| self.players[p].orders.iter().any(|o| o.a == a));
             if paid {
@@ -1705,13 +1709,32 @@ impl Game {
             self.players[*p].money -= c;
         }
 
+        let tolls: Vec<i32> = (0..self.players.len()).map(|p| self.toll(p)).collect();
         self.book("spent");
         let mut bought = vec![];
         let (mut fallen, over) = self.stories(&mut bought);
         self.book("scandal");
-        let jailed = self.cases();
+        let guilty: Vec<bool> = self.players.iter().map(|q| q.real() > 0).collect();
+        let mut jailed = self.cases(&tolls);
+        // An election needs two candidates: the last ones only pay.
+        let mut left = self.active().len();
+        jailed.retain(|&p| self.players[p].press || left > 2 && { left -= 1; true });
         // The verdict comes first: whoever goes to jail attacks nobody that week.
-        let (all, paid): (Vec<_>, Vec<_>) = all.into_iter().zip(paid).filter(|((p, o), _)| !(o.a.attack() && jailed.contains(p))).unzip();
+        let (mut all, mut paid): (Vec<_>, Vec<_>) = all.into_iter().zip(paid).filter(|((p, o), _)| !((o.a.attack() || o.a == Act::Block) && jailed.contains(p))).unzip();
+        // Whoever has just been judged, or has just confessed, cannot be investigated for the same facts.
+        let judged = |g: &Game, t: usize| t < guilty.len() && guilty[t] && g.players[t].real() == 0;
+        self.book("case");
+        for i in (0..all.len()).rev() {
+            let (p, o) = all[i];
+            if matches!(o.a, Act::Raid | Act::Probe | Act::Check | Act::Accuse) && judged(self, o.t as usize) {
+                self.players[p].money += paid[i];
+                self.say("late", Some(p), Some(o.t as usize), paid[i]);
+                all.remove(i);
+                paid.remove(i);
+            }
+        }
+        let (all, paid) = (all, paid);
+        self.book("refund");
         let with = |a: Act| all.iter().filter(move |x| x.1.a == a).map(|x| (x.0, x.1.t as usize)).collect::<Vec<_>>();
         for (p, _) in with(Act::Cover) {
             self.cover(p);
@@ -1768,7 +1791,7 @@ impl Game {
         // 1. Blocks stop everybody else in that district.
         let blocks = with(Act::Block);
         let side: Vec<usize> = (0..self.players.len()).map(|p| self.side(p)).collect();
-        let friend: Vec<Vec<bool>> = side.iter().map(|&a| side.iter().map(|&b| self.friends(a, b)).collect()).collect();
+        let friend: Vec<Vec<bool>> = side.iter().map(|&a| side.iter().map(|&b| self.friends(a, b) || self.mates(a, b)).collect()).collect();
         let stopped = |p: usize, d: usize| blocks.iter().any(|b| b.1 == d && !friend[b.0][p]);
         let targets = std::mem::take(&mut self.corp_targets);
         for &(p, d) in &blocks {
@@ -1994,10 +2017,11 @@ impl Game {
             if shield_talk[t] {
                 self.say("fan_no", Some(p), Some(t), 0);
             } else {
-                self.players[side[p]].votes += 1;
+                // Half of the disappointed voters follow the one who blows on it.
+                let n = 2 + self.players[t].votes.max(0) * WOUND / 100;
+                self.players[side[p]].votes += if fanned[t] < 2 { n / 2 } else { 1 };
                 if fanned[t] < 2 {
                     fanned[t] += 1;
-                    let n = 2 + self.players[t].votes.max(0) * WOUND / 100;
                     self.players[t].votes -= n;
                     burnt[t] += n;
                 }
@@ -2177,6 +2201,12 @@ impl Game {
                 self.players[p].votes -= v;
                 if v > 0 {
                     self.shame(p, SHAME / 2);
+                    self.believe(p, -BLOW / 2);
+                    // Those who found it win the voters lost, before the vote.
+                    self.spoils(story.by.filter(|&b| self.side(b as usize) != self.side(p)), v);
+                    for (q, n) in std::mem::take(&mut self.spoils) {
+                        self.players[q].votes += n;
+                    }
                 }
                 self.say(if fake { "deny_ok" } else { "eve" }, Some(p), None, v);
             } else {
@@ -2203,7 +2233,7 @@ impl Game {
 
         self.book("scandal");
         // 7. Those who stand down, when both agree.
-        self.talks();
+        self.talks(&jailed);
         for p in self.active() {
             let team = self.deputies(p);
             self.players[p].pacts += !team.is_empty() as i32;
@@ -2222,7 +2252,9 @@ impl Game {
         for (p, _) in with(Act::Serve) {
             self.aid(p, "serve", 0, 0, 0);
         }
-        let gifts = with(Act::Relief);
+        // Whoever stood down this week acts for the new team.
+        let gifts: Vec<_> = with(Act::Relief).into_iter().map(|(p, t)| (self.side(p), t)).collect();
+        let exploits: Vec<_> = exploits.into_iter().map(|(p, t)| (self.side(p), t)).collect();
         let serves: Vec<_> = with(Act::Serve).into_iter().map(|(p, t)| (self.side(p), t)).collect();
         let effort: i32 = serves.iter().map(|(p, _)| 2 + self.owned(*p as u8, Some(WORKS)).min(2) + self.has(*p, FIRE) as i32).sum();
         let effort = effort + gifts.iter().map(|g| RESCUE * (g.1 as i32 + 1)).sum::<i32>();
@@ -2282,7 +2314,8 @@ impl Game {
             self.say("relief", Some(p), None, 100 * part / MAX_CITY);
         }
         for (p, _) in with(Act::Export) {
-            self.players[p].votes += 2;
+            let lead = self.side(p);
+            self.players[lead].votes += 2;
             self.ripples.push(Ripple::Trouble);
             self.say("export", Some(p), None, 2);
         }
@@ -2299,12 +2332,14 @@ impl Game {
             }
         }
         for (p, t) in with(Act::Donate) {
+            let t = self.side(t);
             self.help(p, t);
             self.favour(p, t, DONATE.1);
             self.players[t].money += DONATE.0;
             self.say("donate", Some(p), Some(t), DONATE.0);
         }
         for (p, t) in with(Act::Endorse) {
+            let t = self.side(t);
             self.help(p, t);
             self.favour(p, t, 2);
             self.players[t].votes += 1;
@@ -2389,13 +2424,13 @@ impl Game {
         self.book("lines");
         // Posters, lies and activists only move the undecided. Everybody counts the same ones.
         let mut won = vec![];
-        for (p, t) in with(Act::Posters) {
+        for (p, t) in with(Act::Posters).into_iter().map(|(p, t)| (self.side(p), t)).collect::<Vec<_>>() {
             let v = self.reach(POSTERS[t].1) + 2 * self.has(p, STUDIOS) as i32;
             won.push((p, v));
             self.famous(p, SEEN[t]);
             self.say("posters", Some(p), None, v);
         }
-        for &(p, _) in &lies {
+        for p in lies.iter().map(|x| self.side(x.0)).collect::<Vec<_>>() {
             won.push((p, self.reach(PROPAGANDA)));
             self.famous(p, SEEN[2]);
         }
@@ -2536,10 +2571,7 @@ impl Game {
             }
         }
         for &p in &jailed {
-            // An election needs two candidates: the last ones only pay.
-            if self.players[p].press || self.active().len() > 2 {
-                self.imprison(p);
-            }
+            self.imprison(p);
         }
         for &p in fallen.iter().filter(|p| !jailed.contains(p)) {
             self.dismiss(p);
@@ -2560,6 +2592,15 @@ impl Game {
             }
             self.ripples.push(Ripple::Scandal);
             self.say("resign", Some(p), None, 0);
+        }
+        // Nobody cooperates with somebody who is out.
+        for t in std::mem::take(&mut self.truces) {
+            let (lead, other) = (t.lead as usize, t.other as usize);
+            if self.players[lead].press || self.players[other].press {
+                self.say("truce_end", Some(other), Some(lead), 0);
+            } else {
+                self.truces.push(t);
+            }
         }
         // Influence faded and some people left: the lead may have changed.
         self.update_owners();
@@ -2783,12 +2824,13 @@ impl Game {
     fn update_owners(&mut self) {
         let n = self.players.len();
         for d in &mut self.districts {
-            let top = d.share.iter().copied().max().unwrap_or(0);
+            let runs = |p: usize| p == n || !self.players[p].press;
+            let top = (0..=n).filter(|&p| runs(p)).map(|p| d.share[p]).max().unwrap_or(0);
             if top < LEADER {
                 d.owner = None;
                 continue;
             }
-            let best: Vec<u8> = (0..=n).filter(|&p| d.share[p] == top).map(|p| if p < n { p as u8 } else { CORP }).collect();
+            let best: Vec<u8> = (0..=n).filter(|&p| runs(p) && d.share[p] == top).map(|p| if p < n { p as u8 } else { CORP }).collect();
             if best.len() == 1 {
                 d.owner = Some(best[0]);
             } else if !d.owner.map_or(false, |o| best.contains(&o)) {
@@ -2829,7 +2871,8 @@ impl Game {
             .collect();
         rows.sort_by_key(|r| (-r.total, r.p));
         let best = rows.first().map_or(0, |r| r.total);
-        let mean = |v: Vec<i32>| if v.is_empty() { 0 } else { v.iter().sum::<i32>() / v.len() as i32 };
+        // Whoever left the race still counts: a team does not get stronger by losing somebody.
+        let mean = |list: Vec<i32>, all: usize| list.iter().sum::<i32>() / all.max(1) as i32;
         let corp = self.corp_votes;
         let (kind, winners) = if let Some((p, _)) = elected {
             ("player", vec![p as u8])
@@ -2842,12 +2885,12 @@ impl Game {
                 ("collapse", rows.iter().filter(|r| self.players[r.p as usize].served == top).map(|r| r.p).take(1).collect())
             }
         } else if self.mode == Mode::Coop {
-            let ours = mean(rows.iter().map(|r| r.total).collect());
+            let ours = mean(rows.iter().map(|r| r.total).collect(), self.starters);
             if ours > corp { ("coop", (0..self.players.len() as u8).collect()) } else { ("corp", vec![]) }
         } else if corp > best {
             ("corp", vec![])
         } else if self.mode == Mode::Teams {
-            let of = |t: u8| mean(rows.iter().filter(|r| self.players[r.p as usize].team == t).map(|r| r.total).collect());
+            let of = |t: u8| mean(rows.iter().filter(|r| self.players[r.p as usize].team == t).map(|r| r.total).collect(), (0..self.starters).filter(|&p| self.players[p].team == t).count());
             let t = (of(1) > of(0)) as u8;
             ("team", (0..self.players.len() as u8).filter(|&p| self.players[p as usize].team == t && !self.players[p as usize].jail).collect())
         } else {

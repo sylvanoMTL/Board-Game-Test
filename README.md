@@ -40,7 +40,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Out of the race**, you keep half of the actions. Support or money for a finalist earns favours: the best helper of the new mayor becomes deputy, and the mayor freely picks one more, promise or not.
 - **Rumours** leave a mark, true or false, until their author goes to jail.
 - **Cities** go from 3 × 3 to 6 × 6 districts, with 2 to 8 actions a week. Big ones add Nature (votes while it is wild) and Institutions (less suspicion).
-- **Several ways to win**: activists, themes, money, dirty tricks, alliances or helping the city have about the same chances. Visits every week tire people, and whoever brings a scandal out wins a part of the voters lost, so adapt.
+- **Several ways to win**: activists, themes, money, dirty tricks, alliances or helping the city have about the same chances. Visits every week tire people, and whoever brings a scandal out wins the voters lost, so adapt.
 - **Fights**: one place shows who attacked you, what you already did to your target, and the best next blow.
 - **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win 2 money.
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.

@@ -101,14 +101,15 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
                 add(5 - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
-            } else if d.owner.is_some() || g.corp_targets.contains(&(i as u8)) {
+            } else if d.owner.map_or(false, |o| o == CORP || !g.mates(p, o as usize)) || g.corp_targets.contains(&(i as u8)) {
                 add(d.level as i32 * 2 + g.corp_targets.contains(&(i as u8)) as i32 * 2, Act::Block, i);
             }
             add(3 + (d.owner == me.endorsed) as i32 * 2, Act::Spotlight, i);
         }
         let mean = g.active().iter().map(|&i| g.polls[i]).sum::<i32>() / g.active().len().max(1) as i32;
         for i in 0..g.players.len() {
-            let ahead = (g.polls[i] - mean).clamp(-3, 4);
+            // Nobody betrays whoever they cooperate with.
+            let ahead = (g.polls[i] - mean).clamp(-3, 4) - 60 * (i != p && g.friends(lead, g.side(i))) as i32;
             add(-(me.asks as i32) * 80 + g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40 - g.players[i].press as i32 * 30, Act::Probe, i);
             // Better be deputy than nothing.
             let hopeless = me.press || mood && behind(g, p) && (g.polls[i] > me.votes || g.players[i].guest);
@@ -230,7 +231,7 @@ fn behind(g: &Game, p: usize) -> bool {
 
 /// Whom to attack: rather those who are ahead in the polls.
 fn target(g: &Game, p: usize, rng: &mut Rng) -> Option<usize> {
-    (0..g.players.len()).filter(|&t| g.rival(p, t)).max_by_key(|&t| g.polls[t] + rng.below(40) as i32)
+    (0..g.players.len()).filter(|&t| g.rival(p, t) && !g.friends(g.side(p), g.side(t))).max_by_key(|&t| g.polls[t] + rng.below(40) as i32)
 }
 
 /// A deputy suggests something to the candidate, who decides.

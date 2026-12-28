@@ -298,8 +298,10 @@ const nextBlow = (g, i) => g.players[i].advice.find(([a]) => a && can(a, i))?.[0
 function duelLine(g) {
   const i = quarry(g);
   if (i === null || g.round <= g.quiet || g.players[g.me].jail || g.players[g.me].revenge.length) return '';
-  const a = nextBlow(g, i), back = !myHits(g, i).length && myWounds(g).some(d => d.p === i);
-  return `<button class="mystory duel" data-do="page:people">${icon(a ?? 'fan')}<span>${T(back ? 'duel_back' : myHits(g, i).length ? 'duel_on' : 'duel_new', { p: who(i) })}${a ? ` <b>${T(a)}</b>` : ''}</span></button>`;
+  const a = nextBlow(g, i);
+  if (!a) return '';
+  const back = !myHits(g, i).length && myWounds(g).some(d => d.p === i);
+  return `<button class="mystory duel" data-do="page:people">${icon(a)}<span>${T(back ? 'duel_back' : myHits(g, i).length ? 'duel_on' : 'duel_new', { p: who(i) })} <b>${T(a)}</b></span></button>`;
 }
 // The same blow several times is one line.
 const blows = list => [...new Set(list.map(d => d.a))].map(a => { const w = list.filter(d => d.a === a).map(d => d.week).sort((x, y) => x - y); return `${T(a)}${w.length > 1 ? ` ×${w.length}` : ''} <small>(${T('duel_weeks')} ${[...new Set(w)].join(', ')})</small>`; }).join(', ');
@@ -402,7 +404,7 @@ const PAGE = {
     + halves('city') + `<details ${explain ? 'open' : ''}><summary>${T('how_health')}</summary><p>${T('city_help')}</p><dl>${T('city_tips').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b}</dd></div>`).join('')}</dl></details>`,
   shield: (g, me, cand) => (me.story ? btn('story', `${icon('fan')} ${T('story_planned')} : <b>${T(g.orders.find(o => ANSWERS.includes(o.a))?.a ?? 'ignore')}</b>`, 'mystory') : '') + (me.case ? btn('case', `${icon('fan')} <b>${T('case_title')}</b>`, 'mystory') : '')
     + (cand && g.mode !== 'coop' ? gauge(T('faith'), me.faith, mood(me.faith), T('faith_now', { n: me.pull })) : '') + (me.secrets && !me.case ? danger(g) : '')
-    + `<div class="fact"><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : T('no_secret')}${dirtList(me.dirt)}</div>` + halves('shield')
+    + `<div class="fact"><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : T('no_secret')}${dirtList(me.dirt)}${me.secrets ? `<p class="soft">${T('my_secrets_x')}</p>` : ''}</div>` + halves('shield')
     + (me.record ? `<p class="cityline hot">${T('record', { n: me.record })}</p>` : '') + me.scars.map(([p, w]) => `<p class="cityline hot">${T(p === null ? 'scar_nobody' : 'scar', { p: p === null ? '' : who(p), n: w })}</p>`).join('')
     + (me.bones.length && cand ? `<details ${explain ? 'open' : ''}><summary>${T('my_bones')} : ${me.bones.length}</summary>${me.bones.map(b => `<p>${T('bone' + b)} <span class="soft">(${g.clash[b].map(x => T('theme' + x)).join(', ')})</span> <span class="down">−${g.bone[b / 5 | 0][1]}</span> ${icon('votes')}</p>`).join('')}</details>` : ''),
   info: (g, me) => `<div class="links">${[['voters', 'votes'], ['board', 'win'], ['themes', 'divert']].map(([k, pic]) => btn(k, `${icon(pic)} ${T(k === 'themes' ? 'talk' : k)}`)).join('')}</div>` + halves('info')
@@ -435,7 +437,7 @@ const PLEAS = ['bribe', 'confess'];
 const ANSWERS = ['hush', 'sorry', 'deny', 'sue'], FREE = [...ANSWERS.slice(1), ...PLEAS, 'call_off'], ATTACKS = ['probe', 'smear', 'frame', 'raid', 'fan', 'check', 'rig', 'dig'];
 // A meeting is a hall and a theme in one number.
 const hall = c => `${T('hall' + Math.floor(c / G().debate.length))}, ${T('theme' + c % G().debate.length)}`;
-const target = o => DISTRICT.includes(o.a) ? place(o.t) : PERSON.includes(o.a) ? esc(pname(o.t)) : o.a === 'twist' ? T(G().strings[o.t]) : o.a === 'divert' ? T('theme' + o.t) : o.a === 'meeting' ? hall(o.t) : ['posters', 'relief'].includes(o.a) ? T('budget' + o.t) : ['donor', 'kickback'].includes(o.a) ? T('firm' + o.t) : '';
+const target = o => DISTRICT.includes(o.a) ? place(o.t) : PERSON.includes(o.a) ? esc(pname(o.t)) : o.a === 'twist' ? T(G().strings[o.t]) : o.a === 'divert' ? T('theme' + o.t) : o.a === 'meeting' ? hall(o.t) : ['posters', 'relief'].includes(o.a) ? T('budget' + o.t) : o.a === 'donor' ? place(o.t) : o.a === 'kickback' ? T('firm' + o.t) : '';
 const ONCE = ['relief', 'posters', 'propaganda', 'foreign', 'meeting', 'kickback', 'rally', 'poll', 'divert', 'rig', 'raid', 'exploit'];
 const can = (a, t) => G().can.some(c => c[0] === a && c[1] === t);
 const cost = (a, t) => [G().price[a] ?? 0].flat()[!Array.isArray(G().price[a]) ? 0 : a === 'meeting' ? Math.floor(t / G().debate.length) : t];
@@ -614,7 +616,7 @@ function caseSheet(g) {
 const truceLine = (g, p) => { const t = g.desk.truce, mine = g.players[p].ally === g.me; return `<p class="cityline nice">${icon('pact')} ${mine ? T(t.lead === g.me ? 'truce_to_me' : 'truce_by_me', { p: who(p), w: t.due }) : T('truce_other', { p: who(g.players[p].ally) })}</p>`; };
 const dirtList = list => {
   const kinds = [...new Set(list.map(d => d[0]))];
-  return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${w.filter(x => x).length ? T('round', { n: w.map(x => x || T('before')).join(', ') }) : T('before')})</span></li>`; }).join('')}</ul>` : '';
+  return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${w.filter(x => x).length ? T('round', { n: w.map(x => x || T('before_final')).join(', ') }) : T('before_final')})</span></li>`; }).join('')}</ul>` : '';
 };
 function storySheet(g) {
   const s = g.players[g.me].story, said = g.orders.find(o => ANSWERS.includes(o.a))?.a;

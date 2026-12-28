@@ -419,7 +419,9 @@ impl Hub {
                 continue;
             }
             if table.phase == Phase::Plan {
-                let mut bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p)).collect();
+                // A plan made before the connection was lost stays as it is.
+                let planned = |p: &usize| table.ready[*p] || !table.game.players[*p].orders.is_empty();
+                let mut bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p) && !planned(p)).collect();
                 for &p in &humans {
                     table.game.players[p].plot = None;
                 }

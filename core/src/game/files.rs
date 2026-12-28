@@ -51,7 +51,7 @@ impl Game {
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.
     pub fn advice(&self, p: usize, t: usize) -> Vec<(Option<Act>, &'static str)> {
         let (me, q, lead) = (&self.players[p], &self.players[t], self.side(p));
-        if t == lead || self.side(t) == lead || self.players[t].jail || me.jail || me.press && me.boss.is_none() || self.mode == Mode::Coop {
+        if t == lead || self.side(t) == lead || self.mates(p, t) || self.players[t].jail || me.jail || me.press && me.boss.is_none() || self.mode == Mode::Coop {
             return vec![];
         }
         if self.round <= quiet(self.rounds) {
@@ -63,7 +63,7 @@ impl Game {
             list.push((Some(Act::Fan), "fan"));
         }
         if self.proof(p, t) {
-            let police = self.owned(lead as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize && me.boss.is_none();
+            let police = self.owned(lead as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize;
             list.push(if q.press { (Some(Act::Probe), "again") }
                 else if !police { (None, "services") }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }

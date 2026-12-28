@@ -54,7 +54,7 @@ impl Game {
     }
     /// Would a trial mean jail? Not for a first small case.
     pub fn at_stake(&self, p: usize) -> bool {
-        self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT
+        (self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT) && (self.players[p].press || self.active().len() > 2)
     }
 
     /// Suspicion of the week. Returns those whose secrets come out.

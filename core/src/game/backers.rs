@@ -42,14 +42,15 @@ impl Game {
 
     /// Those the mayor can still choose.
     pub fn eligible(&self) -> Vec<u8> {
-        let Some(o) = self.outcome.as_ref().filter(|o| o.mayor.is_some()) else { return vec![] };
+        // In a duel, the loser does not win too.
+        let Some(o) = self.outcome.as_ref().filter(|o| o.mayor.is_some() && self.starters > 2) else { return vec![] };
         (0..self.players.len() as u8)
             .filter(|p| !self.players[*p as usize].jail && !o.firsts.contains(p) && !o.deputies.iter().any(|d| d.p == *p && d.why != "chosen"))
             .collect()
     }
     /// The team of the new mayor: those who stood down, the best helper, and one free choice.
     pub(super) fn crown(&mut self) {
-        let Some(o) = self.outcome.as_ref().filter(|o| o.kind == "player") else { return };
+        let Some(o) = self.outcome.as_ref().filter(|o| o.kind == "player" && !o.firsts.is_empty()) else { return };
         let (mayor, firsts) = (o.firsts[0] as usize, o.firsts.clone());
         let all: Vec<u8> = (0..self.players.len() as u8).collect();
         let mut team: Vec<Deputy> = all.iter()

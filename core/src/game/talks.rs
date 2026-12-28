@@ -76,12 +76,19 @@ impl Game {
     }
     /// When promises have to be kept: at the next vote.
     pub fn due(&self) -> u32 {
-        self.first_vote().filter(|&v| self.round < v).unwrap_or(self.rounds - 1)
+        self.due_from(self.round)
+    }
+    pub fn due_from(&self, week: u32) -> u32 {
+        self.first_vote().filter(|&v| week < v).unwrap_or(self.rounds - 1)
     }
     pub fn truce(&self, p: usize) -> Option<&Truce> {
         self.truces.iter().find(|t| t.lead as usize == p || t.other as usize == p)
     }
-    /// Do these two cooperate, or play in the same team?
+    /// Do these two play in the same team?
+    pub fn mates(&self, a: usize, b: usize) -> bool {
+        self.mode == Mode::Coop || self.mode == Mode::Teams && self.players[a].team == self.players[b].team
+    }
+    /// Do these two cooperate?
     pub fn friends(&self, a: usize, b: usize) -> bool {
         a == b || self.truce(a).map_or(false, |t| [t.lead, t.other].contains(&(b as u8)))
     }
@@ -250,16 +257,24 @@ impl Game {
     }
 
     /// Everything agreed or refused this week.
-    pub(super) fn talks(&mut self) {
+    /// Nobody stands down for somebody who goes to jail, nor the other way round.
+    pub(super) fn talks(&mut self, jailed: &[usize]) {
         let yes = std::mem::take(&mut self.accepted);
+        let cell = |a: u8, b: u8| jailed.contains(&(a as usize)) || jailed.contains(&(b as usize));
         for l in std::mem::take(&mut self.letters) {
-            if l.yes == Some(true) { self.seal(&l) } else { self.refuse(&l) }
+            if cell(l.from, l.to) {
+                self.say("talk_void", Some(l.from as usize), Some(l.to as usize), 0);
+            } else if l.yes == Some(true) { self.seal(&l) } else { self.refuse(&l) }
         }
         let list = self.asks();
         for (i, l) in list.iter().enumerate() {
             let same = |x: &Letter| (x.from, x.to) == (l.to, l.from) && x.sides() == l.sides() && x.later() == l.later();
             // Both proposed the same thing: once is enough.
             if list[..i].iter().any(same) {
+                continue;
+            }
+            if cell(l.from, l.to) {
+                self.say("talk_void", Some(l.from as usize), Some(l.to as usize), 0);
                 continue;
             }
             let person = |p: usize| self.people.get(p).copied().unwrap_or(false);
@@ -279,7 +294,9 @@ impl Game {
             if self.players[lead].press || self.players[other].press {
                 continue;
             }
-            if self.round < t.due {
+            if cell(t.lead, t.other) {
+                self.truces.push(t); // it ends with the week
+            } else if self.round < t.due {
                 // Each common theme helps both.
                 let n = self.common(lead, other).len() as i32;
                 let pay = SUPPORT.min(self.players[lead].money.max(0));
