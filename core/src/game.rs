@@ -135,6 +135,10 @@ impl Act {
     pub fn attack(self) -> bool {
         matches!(self, Act::Probe | Act::Smear | Act::Frame | Act::Raid | Act::Fan | Act::Check | Act::Dig | Act::Rig)
     }
+    /// Everybody knows who did it: the victim can strike back.
+    pub fn open_attack(self) -> bool {
+        matches!(self, Act::Probe | Act::Raid | Act::Fan | Act::Check | Act::Dig)
+    }
     /// A proposal to another candidate.
     pub fn talk(self) -> bool {
         matches!(self, Act::Pact | Act::Accuse | Act::Invite | Act::Promise | Act::Trust)
@@ -2061,8 +2065,8 @@ impl Game {
         }
         // An eye for an eye.
         let mut pried = vec![0; self.players.len()];
-        for &(p, o) in all.iter().filter(|x| matches!(x.1.a, Act::Probe | Act::Check | Act::Dig | Act::Raid)) {
-            pried[o.t as usize] += 1;
+        for &(p, o) in all.iter().filter(|x| x.1.a.open_attack()) {
+            pried[o.t as usize] += (o.a != Act::Fan) as i32;
             self.provoke(p, o.t as usize);
         }
         if event == Audit {
@@ -2941,7 +2945,7 @@ impl Game {
         let q = &self.players[me];
         let (spy, foresee) = (self.round <= q.agent || over, self.round <= q.expert);
         let deeds: Vec<Value> = self.deeds.iter().rev().filter_map(|d| {
-            let open = matches!(d.a, Act::Probe | Act::Raid | Act::Fan | Act::Check | Act::Dig);
+            let open = d.a.open_attack();
             let known = open || spy || self.side(d.p as usize) == self.side(me);
             let felt = d.a == Act::Smear || d.a == Act::Frame && d.t as usize == me;
             (known || felt).then(|| json!({"p": Some(d.p).filter(|_| known), "a": d.a, "t": d.t, "week": d.week}))

@@ -84,9 +84,9 @@ impl Game {
     pub fn avenge(&self, p: usize) -> Vec<u8> {
         self.players[p].revenge.iter().filter(|r| r.1 == self.round && !self.players[p].jail).map(|r| r.0).collect()
     }
-    /// The one attacked can look into the affairs of the attacker for free.
+    /// The one attacked can look into the affairs of the attacker, and of their team, for free.
     pub(super) fn owed(&self, p: usize, o: Order) -> bool {
-        matches!(o.a, Act::Dig | Act::Probe) && self.avenge(p).contains(&o.t)
+        matches!(o.a, Act::Dig | Act::Probe) && (o.t as usize) < self.players.len() && self.avenge(p).iter().any(|&by| self.side(by as usize) == self.side(o.t as usize))
     }
     pub(super) fn provoke(&mut self, by: usize, t: usize) {
         let next = self.round + 1;

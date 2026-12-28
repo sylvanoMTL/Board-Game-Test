@@ -349,3 +349,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .card3.wide > button:first-child { grid-template-columns: auto 1fr auto; } .card3.wide em { grid-column: auto; }
 @media (max-width: 760px), (max-height: 520px) { .head.page > .tile { display: none; } .dots { max-width: none; flex-wrap: nowrap; } .dots i { width: 8px; height: 8px; } .pagetop { overflow: clip; overflow-clip-margin: 6px; } }
 @media (max-width: 420px) { .head.page p { display: none; } }
+.card3 .best { background: #fdf0c4; color: #6d4d00; }

@@ -2223,3 +2223,23 @@ fn no_attack_from_jail() {
     }
     assert!(seen > 0, "it happened");
 }
+
+/// Every attack in the open gives an extra action, and the team of the attacker can be looked into for free.
+#[test]
+fn an_open_attack_can_be_answered() {
+    let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 24, 44, 6, 3);
+    (g.round, g.deck) = (6, vec![Event::Boom; 24]);
+    for p in 0..5 { (g.players[p].votes, g.players[p].money) = (100, 60) }
+    g.players[1].hot = true;
+    let o = |a, t| Order { a, t };
+    g.set_orders(0, &[o(Act::Fan, 1)], false);
+    g.set_orders(2, &[o(Act::Smear, 1)], false);
+    g.resolve();
+    assert_eq!(g.avenge(1), [0], "the flames, in the open; not the rumour, which is anonymous");
+    g.view(1, false);
+    // The attacker has become a deputy: their candidate can be looked into for free.
+    (g.players[0].press, g.players[0].boss) = (true, Some(3));
+    let free = |t| { let mut g = g.clone(); g.players[1].money = 0; g.allowed(1, &[], o(Act::Probe, t), false) };
+    assert!(free(3) && !free(4));
+}
