@@ -406,6 +406,8 @@ pub struct Story {
     pub why: &'static str, // probe, check, audit, rumour
     pub by: Option<u8>,
     pub votes: i32,
+    pub base: i32, // the same without the storm
+    pub storm: i32, // damage is multiplied by this
     pub secrets: i32,
     pub fake: bool,         // costs nothing
     pub author: Option<u8>, // who made up a false story; never shown
@@ -413,8 +415,9 @@ pub struct Story {
     pub bones: Vec<u8>, // the skeletons found
 }
 impl Story {
-    pub fn hush(&self) -> i32 { 3 + self.votes }
-    pub fn sorry(&self) -> i32 { (self.votes + 1) / 2 }
+    pub fn hush(&self) -> i32 { 2 + self.votes.min(8) }
+    /// An apology calms the storm: never worse than the attacks one by one.
+    pub fn sorry(&self) -> i32 { ((self.votes + 1) / 2).min(self.base) }
     pub fn deny(&self) -> i32 {
         if self.fake { 0 } else { self.votes + 2 }
     }
@@ -435,6 +438,13 @@ pub struct Aid {
 pub const BONES: usize = 15;
 const BONE: [(i32, i32); 3] = [(2, 3), (4, 5), (7, 8)];
 const DIG_GAIN: i32 = 2;
+/// A storm: each other kind of attack on the same person in the same week doubles the damage,
+/// up to this share of their votes.
+const STORM: i32 = 4;
+/// Flames and rumours also cost this percentage of the votes; skeletons 1 to 3.
+const WOUND: i32 = 2;
+/// Percentage of the votes cast needed to stay for the second round, as in French cities.
+pub const QUALIFY: i32 = 10;
 
 /// Votes that any district brings to its leader each week.
 pub const LEAD: i32 = 2;
@@ -539,6 +549,7 @@ pub struct Game {
     pub players: Vec<Player>,
     pub districts: Vec<District>,
     pub corp: bool, // does Meridian play?
+    pub qualify: i32, // % of the votes cast to stay for the second round
     pub corp_votes: i32,
     pub corp_ads: i32, // votes Meridian buys each round, 0 in easy games
     pub corp_targets: Vec<u8>, // announced one round ahead
@@ -699,6 +710,7 @@ impl Game {
             players,
             districts,
             corp: true,
+            qualify: QUALIFY,
             corp_votes: 5,
             corp_ads: 3,
             corp_targets: vec![],
@@ -713,7 +725,7 @@ impl Game {
             inbox: vec![],
             starters: n,
             aid: vec![],
-            electors: rounds as i32 * (n as i32 + 1) * (9 + rounds as i32 / 2 + (rounds as i32 - 12).max(0) / 3)
+            electors: rounds as i32 * (n as i32 + 1) * (9 + rounds as i32 / 2 + (rounds as i32 - 12).max(0) / 2)
                 * (100 + 4 * (tiles as i32 - 16).max(0)) / 100, // more people in a big city
             ledger: vec![vec![]; n],
             snap: vec![],
@@ -1156,34 +1168,34 @@ impl Game {
         l
     }
 
-    /// Week of the first vote, at two thirds of the campaign. Only when it makes sense.
+    /// Week of the first vote: 85% of the campaign, the liveliest part, and two weeks at least for the second round. Only when it makes sense.
     pub fn first_vote(&self) -> Option<u32> {
-        if self.mode == Mode::Rivals && self.starters >= 3 { Some((self.rounds * 2 + 1) / 3) } else { None }
+        if self.mode == Mode::Rivals && self.starters >= 3 { Some(((self.rounds * 85 + 50) / 100).min(self.rounds - 2)) } else { None }
     }
-    /// How many candidates qualify for the second round.
-    pub fn seats(&self) -> usize {
-        match self.active().len() {
-            0..=3 => 2,
-            4 | 5 => 3,
-            _ => 4,
-        }
+    /// Votes cast, those of Meridian included. The undecided do not count.
+    fn cast(&self) -> i32 {
+        (self.corp_votes + self.active().iter().map(|&p| self.players[p].votes.max(0)).sum::<i32>()).max(1)
     }
-
-    /// More than half of the votes cast, those of Meridian included: elected at once. Who, and their percentage.
+    /// More than half of the votes cast: elected at once. Who, and their percentage.
     pub fn majority(&self) -> Option<(usize, i32)> {
-        let cast = self.corp_votes + self.active().iter().map(|&p| self.players[p].votes.max(0)).sum::<i32>();
+        let cast = self.cast();
         self.active().into_iter().find(|&p| self.players[p].votes * 2 > cast).map(|p| (p, self.players[p].votes * 100 / cast))
+    }
+    /// Is this enough for the second round? The best two always stay.
+    pub fn enough(&self, votes: i32) -> bool {
+        votes * 100 >= self.qualify * self.cast()
     }
     /// First round: the best qualify, but a quarter of their voters hesitate again. The others
     /// join the press. Half of their voters pick a finalist with close ideas, the rest wait for advice.
     fn election(&mut self) {
         let mut rank = self.active();
         rank.sort_by_key(|&p| (-self.players[p].votes, -self.players[p].served, p));
-        let seats = self.seats().min(rank.len());
+        let seats = rank.iter().filter(|&&p| self.enough(self.players[p].votes)).count().max(2).min(rank.len());
+        let cast = self.cast();
         let (ins, outs) = rank.split_at(seats);
         for &p in &rank {
             let v = self.players[p].votes;
-            self.say(if ins.contains(&p) { "first_in" } else { "first_out" }, Some(p), None, v);
+            self.say(if ins.contains(&p) { "first_in" } else { "first_out" }, Some(p), Some((v.max(0) * 100 / cast) as usize), v);
         }
         for &p in ins {
             self.players[p].votes = (self.players[p].votes * 3 / 4).max(1);
@@ -1858,6 +1870,8 @@ impl Game {
 
         // Riding last round's scandal, unless the person comes clean.
         let mut fanned = vec![0; self.players.len()];
+        let mut burnt = vec![0; self.players.len()]; // votes lost to the flames
+        let mut kinds = vec![0; self.players.len()]; // of attacks on each person
         for (p, t) in with(Act::Fan) {
             if shield_talk[t] {
                 self.say("fan_no", Some(p), Some(t), 0);
@@ -1865,9 +1879,11 @@ impl Game {
                 self.players[side[p]].votes += 1;
                 if fanned[t] < 2 {
                     fanned[t] += 1;
-                    self.players[t].votes -= 2;
+                    let n = 2 + self.players[t].votes.max(0) * WOUND / 100;
+                    self.players[t].votes -= n;
+                    burnt[t] += n;
                 }
-                self.say("fan", Some(p), Some(t), 2);
+                self.say("fan", Some(p), Some(t), 2 + self.players[t].votes.max(0) * WOUND / 100);
                 self.aid(p, "fan", t, 1, 0);
             }
         }
@@ -1982,6 +1998,16 @@ impl Game {
             if exposed[p] > 0 && self.players[p].press && real[p] == 0 {
                 exposed[p] = 0;
             }
+            let kinds_now = [fanned[p] > 0, hurt[p] > 0, !dug[p].is_empty(), exposed[p] > 0 && matches!(source[p].0, "probe" | "check"), raided[p]];
+            kinds[p] = kinds_now.iter().filter(|x| **x).count() as i32;
+            if fanned[p] > 0 && kinds[p] > 1 {
+                // What people already talk about gets louder at once.
+                let more = (burnt[p] * ((1 << (kinds[p] - 1).min(3)) - 1)).min(self.players[p].votes.max(0) / STORM);
+                self.players[p].votes -= more;
+            }
+            if kinds[p] > 1 {
+                self.say("storm", None, Some(p), 1 << (kinds[p] - 1).min(3));
+            }
             if exposed[p] > 0 && real[p] > 0 && !self.players[p].jail {
                 self.accuse(p, source[p].0, source[p].1);
                 exposed[p] = 0;
@@ -2002,10 +2028,16 @@ impl Game {
             // Whoever has nothing to hide has nothing to lose.
             let clean = real[p] == 0;
             let fake = clean && dug[p].is_empty();
+            // The more people like somebody, the more they have to lose.
+            let part = dug[p].iter().map(|&b| 1 + b as i32 / 5).sum::<i32>() + (hurt[p] > 0 && !clean) as i32 * WOUND;
+            let base = old + q.votes.max(0) * part / 100 + if clean { 0 } else { (exposed[p] - 2 * (secrets[p] - real[p])).max(0) + hurt[p] };
+            let storm = 1 << (kinds[p] - 1).clamp(0, 3);
             let story = Story {
                 why: source[p].0,
                 by: source[p].1,
-                votes: old + if clean { 0 } else { (exposed[p] - 2 * (secrets[p] - real[p])).max(0) + hurt[p] },
+                votes: (base * storm).min((q.votes / STORM).max(base)),
+                base,
+                storm,
                 secrets: if found { real[p] } else { 0 },
                 fake,
                 author: if found { q.planter.take() } else { author },
@@ -2675,7 +2707,7 @@ impl Game {
                     v["dirt"] = json!(p.dirt);
                     v["bones"] = json!(p.bones);
                     v["story"] = p.story.as_ref().map_or(Value::Null, |s| json!({
-                        "why": s.why, "by": s.by, "votes": s.votes, "fake": s.fake, "dirt": s.dirt, "bones": s.bones,
+                        "why": s.why, "by": s.by, "votes": s.votes, "storm": s.storm, "base": s.base, "fake": s.fake, "dirt": s.dirt, "bones": s.bones,
                         "ruin": s.secrets >= RESIGN_AT, "price": s.hush(), "hush": 0, "sorry": s.sorry(), "deny": s.deny(),
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
@@ -2732,7 +2764,7 @@ impl Game {
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
             "cols": self.cols, "can": can, "max": self.max(me),
-            "ally_orders": ally_orders, "first_vote": self.first_vote(), "seats": self.seats(),
+            "ally_orders": ally_orders, "first_vote": self.first_vote(), "qualify": self.qualify,
             "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "quiet": quiet(self.rounds),
             "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),

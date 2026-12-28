@@ -108,6 +108,11 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             } else if me.boss.is_none() && level > 0 {
                 add(5 + ahead, Act::Fan, i);
             }
+            // Strike while others do, or with a friend: it doubles the damage.
+            if level > 0 && me.boss.is_none() && !me.press && g.players[i].hot {
+                add(3 + ahead + level as i32, Act::Dig, i);
+                add(ahead + level as i32 - me.secrets * 4, Act::Smear, i);
+            }
             // In jail, only accuse somebody who smells bad.
             add(if g.smell(i) > 1 { 9 } else { -90 }, Act::Accuse, i);
             add(4 + g.rumour, Act::Check, i);
@@ -198,7 +203,7 @@ fn behind(g: &Game, p: usize) -> bool {
     let active = g.active();
     let rank = active.iter().filter(|&&i| i != p && g.polls[i] > g.players[p].votes).count();
     let runoff = g.first_vote().map_or(false, |v| g.round > v);
-    if runoff { rank >= 2 } else { active.len() > 3 && rank >= g.seats() && g.round * 5 >= g.rounds * 2 }
+    if runoff { rank >= 2 } else { active.len() > 3 && rank >= 2 && (!g.enough(g.players[p].votes) || active.iter().any(|&i| g.polls[i] * 2 > g.players[p].votes * 3)) && g.round * 5 >= g.rounds * 2 }
 }
 
 /// Whom to attack: rather those who are ahead in the polls.

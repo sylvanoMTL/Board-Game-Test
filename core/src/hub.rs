@@ -56,14 +56,20 @@ struct Settings {
     level: usize, // of the bots: 0 easy, 1 normal, 2 hard
     #[serde(default = "one")]
     corp: usize, // 1 with Meridian, 0 without
+    #[serde(default = "ten")]
+    qualify: i32, // % of the votes cast to stay for the second round
 }
 fn one() -> usize {
     1
+}
+fn ten() -> i32 {
+    QUALIFY
 }
 impl Settings {
     fn game(&self, names: &[(String, u32)], mode: Mode, seed: u64) -> Game {
         let mut g = Game::new(names, mode, self.rounds, self.size, self.actions, seed);
         // Together, Meridian is the opponent.
+        g.qualify = self.qualify.clamp(5, 25);
         if self.corp == 0 && mode != Mode::Coop {
             g.no_corp();
         }
@@ -284,7 +290,7 @@ impl Hub {
             while code.is_empty() || self.rooms.contains_key(&code) {
                 code = (0..4).map(|_| letters[self.rng.below(letters.len())] as char).collect();
             }
-            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0, corp: 1 };
+            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0, corp: 1, qualify: QUALIFY };
             self.rooms.insert(code.clone(), Room { members: vec![], set, tables: vec![], is_final: false, empty_since: None });
         }
         let Some(room) = self.rooms.get_mut(&code) else { return error("unknown") };

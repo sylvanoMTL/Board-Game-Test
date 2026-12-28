@@ -284,3 +284,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .pl .v { text-align: right; } .pl .v em { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; font-style: normal; font-weight: 600; color: var(--soft); } .pl .v .ico { width: 14px; height: 14px; }
 .file { background: #f1ecdf; border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; } .file ul { margin: 0; padding-left: 18px; } .file .ico { width: 16px; height: 16px; vertical-align: -3px; }
 .in1 { display: grid; } .in1 button { min-height: 56px; position: static; } .in1 small { display: block; font-weight: 500; font-size: 13px; }
+.result span .pct { width: auto; }
