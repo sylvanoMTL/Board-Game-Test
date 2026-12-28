@@ -35,7 +35,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Donors** are legal: only the districts you lead, and bigger ones when you build there.
 - **Dirty money** pays more but leaves secrets. When somebody finds them, a **case** starts: press, police, judge, trial. Pay everybody for several weeks, confess early, or risk your career.
 - **Suspicion** grows every week with your secrets, and always ends in a case. You can slow it down, not stop it. Each conviction makes the next one worse; then a trial means **jail**.
-- **Vendetta**: whoever looks into your affairs gives you one extra action to look into theirs, for each attacker, three at most.
+- **Vendetta**: whoever looks into your affairs gives you one extra action, for anything, for each attacker, three at most. Looking into theirs is free.
 - **Jail**: no votes, no money, no influence, and those you helped lose votes. You can still accuse others before the judge; one false accusation and you are silent for good.
 - **Out of the race**, you keep half of the actions. Support or money for a finalist earns favours: the best helper of the new mayor becomes deputy, and the mayor freely picks one more, promise or not.
 - **Rumours** leave a mark, true or false, until their author goes to jail.
@@ -56,6 +56,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Storms**: each other kind of attack on the same person in the same week doubles the damage, up to a quarter of their votes. An apology calms it.
 - **Step by step**: an action that needs another one first is greyed out and says so, for example the police need a proof. Planning is live, first come first served: two skeletons in a closet, two players can dig.
 - Events are announced one week ahead, so you can plan for them.
+- **A gift to the city**: 10, 20 or 30 money repair up to everything, and bring votes and credibility.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.

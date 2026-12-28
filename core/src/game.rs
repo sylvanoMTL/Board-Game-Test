@@ -40,14 +40,14 @@ pub const RIVERSIDE: Place = (HOUSING, 1); // cheaper public events
 pub const OLD_TOWN: Place = (HOUSING, 2); // influence fades less
 pub const LANES: Place = (HOUSING, 3); // better campaigns in Housing
 pub const PARKSIDE: Place = (HOUSING, 4); // votes every round
-pub const BROADCAST: Place = (MEDIA, 0); // flattering polls
+pub const BROADCAST: Place = (MEDIA, 0); // flattering polls, and people believe you more
 pub const UNIVERSITY: Place = (MEDIA, 1); // a real poll every round
 pub const MUSEUM: Place = (MEDIA, 2); // votes every round
 pub const THEATRE: Place = (MEDIA, 3); // public events give more votes
 pub const PRINT: Place = (MEDIA, 4); // rumours hurt more
 pub const POWER: Place = (WORKS, 0); // the others pay their bills
 pub const HOSPITAL: Place = (WORKS, 1); // helping gives more votes
-pub const POLICE: Place = (WORKS, 2); // free raids, and none against you
+pub const POLICE: Place = (WORKS, 2); // free raids, and they take half as much from you
 pub const FIRE: Place = (WORKS, 3); // helping counts more, no crisis damage
 pub const STATION: Place = (WORKS, 4); // cheaper campaigns
 pub const AIRPORT: Place = (BUSINESS, 5); // visitors give more
@@ -91,6 +91,7 @@ pub enum Act {
     Deal,
     Clean,
     Serve,
+    Relief, // a big gift to the city
     Export,
     Rally,
     Poll,    // know the real votes next round
@@ -144,7 +145,8 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 47] = [
+const ALL_ACTS: [Act; 48] = [
+    Act::Relief,
     Act::Donate,
     Act::Cover, Act::Accuse,
     Act::Promise, Act::Trust,
@@ -488,6 +490,11 @@ const FREED: i32 = 4;
 /// Posters, for each budget: price, and votes if everybody was undecided.
 const POSTERS: [(i32, i32); 3] = [(3, 5), (6, 9), (10, 13)];
 const PROPAGANDA: i32 = 10;
+/// A gift to the city: money, then points of health. In a crisis, it also counts as this many points of help for each 10 money.
+const RELIEF: [(i32, i32); 3] = [(10, 2), (20, 5), (30, 10)];
+const RESCUE: i32 = 6;
+/// Votes for each point of health repaired by a gift.
+const THANKS: i32 = 2;
 /// Weeks before the same company gives again.
 const DONOR_REST: u32 = 5;
 /// Legal gift of the people of a district to whoever leads it, for each size of its buildings.
@@ -874,6 +881,7 @@ impl Game {
             Act::Rig | Act::Expert => 3,
             Act::Meeting => HALLS[(o.t as usize / THEMES).min(2)].0,
             Act::Posters => POSTERS[(o.t as usize).min(2)].0,
+            Act::Relief => RELIEF[(o.t as usize).min(2)].0,
             Act::Propaganda | Act::Dig | Act::Agent => 4,
             Act::Donate => DONATE.0,
             Act::Raid => 4,
@@ -915,7 +923,7 @@ impl Game {
         let district = t < self.districts.len();
         let same = list.iter().filter(|x| **x == o).count();
         let twice = list.iter().any(|x| x.a == o.a);
-        if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else { self.max(p) + self.vendetta(p, list, o) } {
+        if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else { self.max(p) + self.avenge(p).len() } {
             return false;
         }
         if list.iter().map(|x| self.price(p, *x)).sum::<i32>() + self.price(p, o) > me.money {
@@ -967,7 +975,7 @@ impl Game {
                     let ok = person && me.boss != Some(o.t) && same == 0;
                     ok && match o.a {
                         Act::Fan => self.players[t].hot,
-                        Act::Raid => !twice && self.owned(self.side(p) as u8, Some(WORKS)) > 0 && !self.has(t, POLICE) && self.proof(p, t),
+                        Act::Raid => !twice && self.owned(self.side(p) as u8, Some(WORKS)) > 0 && self.proof(p, t),
                         Act::Probe => true,
                         Act::Dig => !self.players[t].bones.is_empty(),
                         _ => self.round > self.players[t].trust,
@@ -999,7 +1007,7 @@ impl Game {
             Act::Fan => rival && same == 0 && self.players[t].hot,
             Act::Exploit => !twice && self.event().crisis().is_some() && self.mode != Mode::Coop,
             // The police only listen to those who lead a Services district, and bring a proof.
-            Act::Raid => rival && !twice && (self.owned(p as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize) && !self.has(t, POLICE) && self.proof(p, t),
+            Act::Raid => rival && !twice && (self.owned(p as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize) && self.proof(p, t),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
             // One proposal of each kind per week, and one per person.
             Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
@@ -1017,6 +1025,7 @@ impl Game {
             Act::Expert => !twice && self.round >= me.expert,
             Act::Agent => !twice && self.round >= me.agent && self.mode != Mode::Coop,
             Act::Posters => !twice && t < POSTERS.len(),
+            Act::Relief => !twice && t < RELIEF.len() && (self.city < MAX_CITY || self.need() > 0),
             Act::Propaganda | Act::Foreign => !twice,
             Act::Donor => district && same == 0 && self.districts[t].owner == Some(p as u8) && self.round >= self.districts[t].rest,
             // Only somebody with power there can give them a contract.
@@ -2068,7 +2077,7 @@ impl Game {
         let mut raided = vec![false; self.players.len()];
         for (p, t) in with(Act::Raid) {
             if real[t] > 0 && !shield[t] {
-                let loot = if raided[t] { 0 } else { (self.players[t].money / 2).min(10) };
+                let loot = if raided[t] { 0 } else { (self.players[t].money / 2).min(10) / (1 + self.has(t, POLICE) as i32) };
                 raided[t] = true;
                 self.players[t].money -= loot;
                 self.players[side[p]].votes += 2;
@@ -2205,8 +2214,10 @@ impl Game {
         for (p, _) in with(Act::Serve) {
             self.aid(p, "serve", 0, 0, 0);
         }
+        let gifts = with(Act::Relief);
         let serves: Vec<_> = with(Act::Serve).into_iter().map(|(p, t)| (self.side(p), t)).collect();
         let effort: i32 = serves.iter().map(|(p, _)| 2 + self.owned(*p as u8, Some(WORKS)).min(2) + self.has(*p, FIRE) as i32).sum();
+        let effort = effort + gifts.iter().map(|g| RESCUE * (g.1 as i32 + 1)).sum::<i32>();
         for (p, _) in &serves {
             self.players[*p].served += 1;
             self.believe(*p, 1);
@@ -2221,7 +2232,7 @@ impl Game {
             if !exploits.is_empty() {
                 self.say("exploit", None, None, need);
             }
-            for (p, _) in &serves {
+            for (p, _) in serves.iter().chain(&gifts) {
                 self.players[*p].votes += if solved { 3 } else { 1 };
             }
             if solved {
@@ -2250,6 +2261,17 @@ impl Game {
             // The whole city together does better than one person.
             self.heal("serve", if serves.len() * 2 >= self.active().len() { 2 } else { 1 });
             self.say("serve", None, None, serves.len() as i32);
+        }
+        // People remember who saved the city: what counts is what the gift really repaired.
+        let asked: i32 = gifts.iter().map(|g| RELIEF[g.1].1).sum();
+        let done = asked.min(MAX_CITY - self.city);
+        self.heal("relief", done);
+        for (p, t) in gifts {
+            let part = (RELIEF[t].1 * done + asked / 2) / asked;
+            self.players[p].votes += self.reach(THANKS * part);
+            self.players[p].served += 1;
+            self.believe(p, 2 + 2 * part);
+            self.say("relief", Some(p), None, 100 * part / MAX_CITY);
         }
         for (p, _) in with(Act::Export) {
             self.players[p].votes += 2;
@@ -2471,8 +2493,11 @@ impl Game {
             let step = 5 + self.players[t].votes / 5;
             self.polls[t] = (self.polls[t] + if p == t { step } else { -step }).max(0);
         }
-        // Time heals, after a week without a new blow.
+        // Time heals, after a week without a new blow. Being on television helps.
         for p in 0..self.players.len() {
+            if self.has(p, BROADCAST) {
+                self.believe(p, HEAL);
+            }
             let (poll, q) = (self.polls[p], &mut self.players[p]);
             if q.faith < FAITH && q.faith >= q.path.last().map_or(FAITH, |x| x.1) {
                 q.faith = (q.faith + HEAL).min(FAITH);
@@ -2862,7 +2887,7 @@ impl Game {
                 let taken: Vec<_> = [Act::Dig, Act::Raid, Act::Probe, Act::Fan, Act::Smear, Act::Frame].iter().filter_map(|&a| self.taken(me, Order { a, t: i as u8 }).map(|w| (a, w))).collect();
                 let mut v = json!({
                     "name": p.name, "look": p.look, "faith": p.faith, "pull": self.pull(i), "path": p.path.iter().rev().take(6).rev().collect::<Vec<_>>(), "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
-                    "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
+                    "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot,
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
                     "jail": p.jail, "struck": p.struck, "record": p.record, "fickle": p.fickle, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
@@ -2945,7 +2970,7 @@ impl Game {
             "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
-            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "leader": LEADER / 10, "crew_why": self.crew_why[me],
+            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
             "desk": self.desk(me),
             "rates": (0..self.players.len()).map(|t| self.transfer(me, t)).collect::<Vec<_>>(),
@@ -2954,7 +2979,7 @@ impl Game {
             "bonus": self.agenda_bonus(), "block": self.block(me as u8),
             "cash": self.players[me].money - orders.iter().map(|o| self.price(me, *o)).sum::<i32>(),
             "price": {"dig": price(Act::Dig), "expert": price(Act::Expert), "agent": price(Act::Agent), "meeting": HALLS.map(|h| h.0), "propaganda": price(Act::Propaganda), "foreign": price(Act::Foreign), "posters": POSTERS.map(|x| x.0), "campaign": price(Act::Campaign), "recruit": price(Act::Recruit), "block": price(Act::Block), "probe": price(Act::Probe),
-                "serve": price(Act::Serve), "export": price(Act::Export), "build": build,
+                "serve": price(Act::Serve), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": build,
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.crew(me) / PER_VOTE)},
             "bone": BONE, "gifts": gifts, "next_gifts": GIFTS, "big": BIG, "firms": firms, "deal": DEAL, "pay_back": PAY_BACK, "donors": self.players[me].donors,

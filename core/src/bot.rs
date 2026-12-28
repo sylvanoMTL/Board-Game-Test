@@ -64,6 +64,14 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             list.push(o);
         }
     }
+    // An eye for an eye: the extra actions go first to whoever looked into our affairs.
+    for by in g.avenge(p).into_iter().filter(|_| !me.asks) {
+        let hunt = [Act::Dig, Act::Probe].map(|a| Order { a, t: by });
+        if let Some(&o) = hunt.iter().find(|&&o| (level > 0 || rng.below(2) == 0) && g.allowed(p, &list, o, linked)) {
+            list.push(o);
+        }
+    }
+    let max = max + g.avenge(p).len();
     while list.len() < max {
         let mut options: Vec<(i32, Order)> = vec![];
         let mut add = |score: i32, a: Act, t: usize| {
@@ -157,6 +165,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let serve = if g.need() > 0 { 9 + danger + (noise as i32 / 40).min(6) - lazy as i32 * 40 } else if g.city < 6 { danger * 3 } else { danger * 2 - 2 };
         let already = list.iter().filter(|o| o.a == Act::Serve).count() as i32;
         add(serve - already * 5, Act::Serve, 0);
+        for size in 0..3 {
+            let price = g.price(p, Order { a: Act::Relief, t: size });
+            add(if g.city <= 5 && cash >= price + 10 && level > 0 { 2 * danger + size as i32 } else { -90 }, Act::Relief, size as usize);
+        }
         add(3, Act::Export, 0);
         if level > 0 {
             add(1 + danger - me.secrets * 3, Act::Exploit, 0);
@@ -202,13 +214,6 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         match pick {
             Some((s, o)) if s > -60 => list.push(o),
             _ => break,
-        }
-    }
-    // An eye for an eye: the extra action goes to whoever looked into our affairs.
-    for by in g.avenge(p).into_iter().filter(|_| !me.asks) {
-        let hunt = [Act::Dig, Act::Probe].map(|a| Order { a, t: by });
-        if let Some(&o) = hunt.iter().find(|&&o| (level > 0 || rng.below(2) == 0) && g.allowed(p, &list, o, linked)) {
-            list.push(o);
         }
     }
     list

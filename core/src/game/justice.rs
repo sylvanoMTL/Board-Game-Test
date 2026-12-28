@@ -80,14 +80,9 @@ impl Game {
         q.covered += 1;
     }
 
-    /// Those who attacked `p` last week: each gives one extra action, three at most.
+    /// Those who attacked `p` last week: each gives one extra action, for anything, three at most.
     pub fn avenge(&self, p: usize) -> Vec<u8> {
-        self.players[p].revenge.iter().filter(|r| r.1 == self.round).map(|r| r.0).collect()
-    }
-    /// How many extra actions of a vendetta can this list use?
-    pub(super) fn vendetta(&self, p: usize, list: &[Order], o: Order) -> usize {
-        let hunt = |a: Act| matches!(a, Act::Dig | Act::Probe);
-        self.avenge(p).len().min(list.iter().chain([&o]).filter(|x| hunt(x.a)).count())
+        self.players[p].revenge.iter().filter(|r| r.1 == self.round && !self.players[p].jail).map(|r| r.0).collect()
     }
     /// The one attacked can look into the affairs of the attacker for free.
     pub(super) fn owed(&self, p: usize, o: Order) -> bool {

@@ -26,7 +26,7 @@ impl Game {
         to.dedup();
         for q in to {
             let f = self.file(q, t);
-            f.bones.extend(bone);
+            f.bones.extend(bone.filter(|b| !f.bones.contains(b)));
             if let Some(d) = &dirt {
                 (f.week, f.dirt) = (week, d.clone());
             }
@@ -56,7 +56,6 @@ impl Game {
         if self.proof(p, t) {
             let police = self.owned(lead as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize && me.boss.is_none();
             list.push(if q.press { (Some(Act::Probe), "again") }
-                else if self.has(t, POLICE) { (None, "guarded") }
                 else if !police { (None, "services") }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
                 else { (Some(Act::Raid), "raid") });

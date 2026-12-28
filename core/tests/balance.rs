@@ -678,8 +678,16 @@ fn places_have_powers() {
     (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
     g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1)], bones: vec![] });
     assert!(g.allowed(0, &[], raid(1), false) && price(&g, "raid") == 4);
+    let seized = |g: &Game| {
+        let mut g = g.clone();
+        g.players[1].money = 40;
+        g.set_orders(0, &[raid(1)], false);
+        g.resolve();
+        g.log.iter().find(|l| l.k == "raid_ok").unwrap().n
+    };
+    assert_eq!(seized(&g), 10);
     give(&mut g, POLICE, 1);
-    assert!(!g.allowed(0, &[], raid(1), false));
+    assert_eq!(seized(&g), 5, "friends in the police");
     give(&mut g, POLICE, 0);
     g.districts[at(POLICE)].share[1] = 0;
     assert_eq!(price(&g, "raid"), 0);
@@ -1474,7 +1482,7 @@ fn an_eye_for_an_eye() {
     g.resolve();
     assert_eq!(g.avenge(1), [0]);
     let full = vec![o(Act::Fund, 0); g.actions];
-    assert!(g.allowed(1, &full, o(Act::Dig, 0), false) && !g.allowed(1, &full, o(Act::Recruit, 0), false) && !g.allowed(2, &full, o(Act::Dig, 0), false));
+    assert!(g.allowed(1, &full, o(Act::Dig, 0), false) && g.allowed(1, &full, o(Act::Recruit, 0), false) && !g.allowed(2, &full, o(Act::Dig, 0), false), "one more action, for anything");
     assert_eq!((g.price(1, o(Act::Dig, 0)), g.price(1, o(Act::Dig, 2)) > 0), (0, true));
     // Two attackers in the same week: two extra actions, but not three.
     let mut two = g.clone();
@@ -2134,4 +2142,36 @@ fn money_matters_until_the_end() {
             println!("city {size}, {seats} seats, week {week}: richest has (money, crew, votes, income) median {:?}, top {:?}", l[l.len() / 2], l[l.len() - 1]);
         }
     }
+}
+
+/// A big gift saves the city, and people remember it, for what it really repaired.
+#[test]
+fn a_gift_to_the_city() {
+    let people: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    let mut start = Game::new(&people, Mode::Rivals, 24, 44, 6, 4);
+    start.deck = vec![Event::Boom; 24];
+    start.players.iter_mut().for_each(|p| p.money = 60);
+    let gift = |t| Order { a: Act::Relief, t };
+    let after = |city: i32, orders: &[(usize, u8)]| {
+        let mut g = start.clone();
+        g.city = city;
+        orders.iter().for_each(|&(p, t)| g.set_orders(p, &[gift(t)], false));
+        g.resolve();
+        let help = |p: usize| g.ledger[p].iter().find(|l| l.0 == "help").map_or(0, |l| l.1);
+        (g.city, help(0), help(1), g.players[0].faith - start.players[0].faith)
+    };
+    let (city, votes, other, faith) = after(1, &[(0, 2)]);
+    assert!(city == 10 && votes >= 15 && other == 0 && faith >= 18, "{votes} {faith}");
+    let (city, less, ..) = after(1, &[(0, 1)]);
+    assert!(city == 6 && less < votes && less > 5);
+    let (city, half, same, _) = after(1, &[(0, 2), (1, 2)]);
+    assert!(city == 10 && half == same && half < votes, "shared glory");
+    start.city = 10;
+    assert!(!start.allowed(0, &[], gift(0), false), "nothing to repair");
+    // In a crisis, 20 money and nobody else is enough for four players.
+    let mut g = start.clone();
+    g.deck = vec![Event::Blackout; 24];
+    g.set_orders(0, &[gift(1)], false);
+    g.resolve();
+    assert!(g.log.iter().any(|l| l.k == "crisis_ok"), "{:?}", g.need());
 }
