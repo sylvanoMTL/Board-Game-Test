@@ -40,6 +40,10 @@ function portrait(look, i, press) {
 
 // ---- Icons ----
 const ICONS = {
+  relief: '<path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 6.5 3 9 3s3 4 3 4 .5-4 3-4 1 4-3 4"/>',
+  kickback: '<path d="M3 6h18v13H3zM3 7l9 7 9-7"/>',
+  people: '<circle cx="12" cy="6" r="3.2"/><path d="M4 13h16l-2.4 8H6.4zM12 13v4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2 2M16.7 16.7l2 2M18.7 5.3l-2 2M7.3 16.7l-2 2"/>',
   votes: '<path d="M4 11h16v9H4zM8 11l3-8 6 2-2 6"/><path d="M8 15h8"/>',
   money: '<circle cx="12" cy="12" r="8.5"/><path d="M15 9q-3-3-5 0t1 3 4 3-6 1M12 6v12"/>',
   secrets: '<path d="M2 12q10-13 20 0-10 13-20 0zM4 20L20 4"/>',
@@ -54,7 +58,7 @@ const ICONS = {
   trust: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
   fund: '<circle cx="12" cy="12" r="8.500"/><path d="M12 8v8M8 12h8"/>',
   deal: '<path d="M3 8h18v12H3zM9 8V5h6v3M3 13h18"/>',
-  clean: '<path d="M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>',
+  clean: '<path d="M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM8.500 12l2.5 2.5 4.500-5"/>',
   serve: '<path d="M12 11S7 8 7 5a2.600 2.600 0 015-1 2.600 2.600 0 015 1c0 3-5 6-5 6zM2 15l5-1 5 2h4l-1 2h-4M2 21l5-1 5 1 9-5-2-2-4 2"/>',
   poll: '<path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/>',
   divert: '<path d="M4 18V9a5 5 0 0110 0v6a3 3 0 006 0V6M17 9l3-3 3 3"/>',
@@ -68,14 +72,14 @@ const ICONS = {
   export: '<path d="M3 12h15M13 6l6 6-6 6M3 5v14"/>',
   twist: '<path d="M4 5h13v15H4zM17 9h3v9q0 2-2 2M7 9h7M7 13h7M7 16h4"/>',
   say: '<path d="M3 4h18v12H11l-5 4v-4H3z"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.500-3 3.500v1.500M12 17v.5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9 9.500q0-3 3-3t3 2.5-3 3.500v1.500M12 17v.5"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M19 7q3 5 0 10"/>',
 };
 Object.assign(ICONS, {
   recruit: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20v-2q0-4 6-4t6 4v2M18 8v8M14.500 12h7"/>',
   posters: '<path d="M5 3h14v13H5zM12 16v5M8 7h8M8 11h5"/>',
   donor: '<path d="M4 21V5h9v16M13 10h7v11M2 21h20M7 9h3M7 13h3M7 17h3"/>',
-  dig: '<path d="M7 7a2.500 2.500 0 10-3 3l10 10a2.500 2.500 0 103-3zM17 3v6M14 6h6"/>',
+  dig: '<path d="M7 7a2.5 2.5 0 10-3 3l10 10a2.5 2.5 0 103-3zM17 3v6M14 6h6"/>',
 });
 Object.assign(ICONS, {
   bribe: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.500 10h4a1.500 1.500 0 010 3h-3a1.500 1.500 0 000 3h4"/>',
@@ -90,7 +94,6 @@ Object.assign(ICONS, {
 // People: the number of activists.
 ICONS.crew = '<circle cx="8.500" cy="8" r="3.500"/><path d="M2 20v-2q0-4 6.500-4t6.500 4v2M15 4.800a3.500 3.500 0 010 6.400M18 14.500q4 1 4 4V20"/>';
 Object.assign(ICONS, { cash: ICONS.money, win: ICONS.recruit, propaganda: ICONS.campaign, foreign: ICONS.export ?? ICONS.deal, kickback: ICONS.deal, hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, invite: ICONS.pact, sue: ICONS.check ?? ICONS.probe, rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, donate: ICONS.money, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
-ICONS.relief = ICONS.serve;
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----
@@ -127,7 +130,7 @@ function box(x, y, w, d, h, wall, night, roof) {
 }
 function tree(x, y) {
   const [a, b] = iso(x, y);
-  return `<ellipse cx="${a + 3}" cy="${b + 1}" rx="9" ry="4" fill="#0002"/><path d="M${a - 1.5} ${b}h3v-9h-3z" fill="#7a5a3e"/><circle cx="${a}" cy="${b - 15}" r="8.500" fill="#4d9159"/><circle cx="${a - 2.500}" cy="${b - 17.500}" r="5" fill="#6bae6d"/>`;
+  return `<ellipse cx="${a + 3}" cy="${b + 1}" rx="9" ry="4" fill="#0002"/><path d="M${a - 1.5} ${b}h3v-9h-3z" fill="#7a5a3e"/><circle cx="${a}" cy="${b - 15}" r="8.500" fill="#4d9159"/><circle cx="${a - 2.5}" cy="${b - 17.500}" r="5" fill="#6bae6d"/>`;
 }
 
 // One district: the more it is built, the taller it gets.

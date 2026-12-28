@@ -1697,13 +1697,15 @@ impl Game {
         for ((p, _), c) in all.iter().zip(&paid).filter(|x| !x.0 .1.a.answer() && x.0 .1.a != Act::Bribe) {
             self.players[*p].money -= c;
         }
-        let with = |a: Act| all.iter().filter(move |x| x.1.a == a).map(|x| (x.0, x.1.t as usize)).collect::<Vec<_>>();
 
         self.book("spent");
         let mut bought = vec![];
         let (mut fallen, over) = self.stories(&mut bought);
         self.book("scandal");
         let jailed = self.cases();
+        // The verdict comes first: whoever goes to jail attacks nobody that week.
+        let (all, paid): (Vec<_>, Vec<_>) = all.into_iter().zip(paid).filter(|((p, o), _)| !(o.a.attack() && jailed.contains(p))).unzip();
+        let with = |a: Act| all.iter().filter(move |x| x.1.a == a).map(|x| (x.0, x.1.t as usize)).collect::<Vec<_>>();
         for (p, _) in with(Act::Cover) {
             self.cover(p);
         }

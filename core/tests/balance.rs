@@ -2200,3 +2200,26 @@ fn a_gift_to_the_city() {
     g.resolve();
     assert!(g.log.iter().any(|l| l.k == "crisis_ok"), "{:?}", g.need());
 }
+
+/// The verdict comes before the attacks: whoever goes to jail attacks nobody that week.
+#[test]
+fn no_attack_from_jail() {
+    let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    let mut seen = 0;
+    for seed in 0..80 {
+        let (mut g, mut rng) = (Game::new(&names, Mode::Rivals, 24, 44, 6, seed), Rng(seed));
+        while g.outcome.is_none() {
+            let before: Vec<bool> = g.players.iter().map(|p| p.jail).collect();
+            for p in 0..4 { let list = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &list, false); }
+            // Everybody attacks a neighbour, even with a trial coming.
+            let tried: Vec<bool> = g.players.iter().map(|p| p.orders.iter().any(|o| o.a.attack())).collect();
+            g.resolve();
+            for p in (0..4).filter(|&p| g.players[p].jail) {
+                assert!(!g.log.iter().any(|l| l.p == Some(p as u8) && matches!(l.k, "dig" | "probe_ok" | "probe_no" | "raid_ok" | "raid_no" | "fan")), "seed {seed}");
+                assert!(g.outcome.is_some() || (0..4).all(|q| !g.avenge(q).contains(&(p as u8))));
+                seen += (!before[p] && tried[p]) as i32;
+            }
+        }
+    }
+    assert!(seen > 0, "it happened");
+}
