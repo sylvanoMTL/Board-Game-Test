@@ -81,6 +81,9 @@ impl Game {
         if list.iter().filter(|x| x.0.is_some()).count() > 1 {
             list.push((None, "combo"));
         }
+        if self.corrupt(t) && me.case.is_none() {
+            list.push((Some(Act::Lean), "lean"));
+        }
         // They will answer.
         if self.players[lead].real() > 0 && list.iter().any(|x| matches!(x.0, Some(Act::Raid | Act::Probe | Act::Dig))) {
             list.push((None, "careful"));

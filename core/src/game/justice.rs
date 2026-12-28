@@ -2,7 +2,7 @@
 use super::*;
 
 /// Suspicion, from 0 to 100, when a case opens: each week at least this, and more for each secret.
-const PACE: (i32, i32) = (8, 6);
+const PACE: (i32, i32) = (8, 7);
 /// Somebody looked into your affairs: more suspicion.
 const PRYING: i32 = 15;
 /// Pulling strings lowers it, for a price that grows each time.

@@ -137,13 +137,15 @@ function draw() {
   if (!S) drawHome(); else if (!t) drawLobby(); else drawGame();
 }
 
+// One closet: the old stories and the new secrets.
+const closet = me => me.bones.length + me.secrets;
 function drawTop() {
   const t = S?.table, g = t?.game, me = g?.players[g.me];
   let mid = '';
   if (g) {
     const need = me.boss !== null ? `<span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span>` : me.press
-      ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:shield" aria-label="${T('my_secrets')} ${me.secrets}">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></button>`
-      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:win" aria-label="${T('crew_n', { n: me.crew })}">${icon('crew')}${me.crew}<small>${T('crew_word')}</small></button><button class="stat city" data-do="page:shield" aria-label="${T('my_secrets')} ${me.secrets}">${icon('secrets')}${me.secrets}<small>${T('secrets')}</small></button>`;
+      ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:shield" aria-label="${T('closet')} ${closet(me)}">${icon('secrets')}${closet(me)}<small>${T('secrets')}</small></button>`
+      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:win" aria-label="${T('crew_n', { n: me.crew })}">${icon('crew')}${me.crew}<small>${T('crew_word')}</small></button><button class="stat city" data-do="page:shield" aria-label="${T('closet')} ${closet(me)}">${icon('secrets')}${closet(me)}<small>${T('secrets')}</small></button>`;
     mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
       <button class="stat city" data-do="page:city" aria-label="${T('city')} ${g.city}/10">${icon('city')}<small>${T('city_short')}</small><span class="hearts ${cityMood(g)}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span><b class="health ${cityMood(g)}">${10 * Math.max(0, g.city)}%</b></button>`;
   }
@@ -310,7 +312,7 @@ const blows = list => [...new Set(list.map(d => d.a))].map(a => { const w = list
 const PAGES = {
   cash: { pic: 'money', open: ['fund', 'donor'], dark: ['deal', 'kickback'] },
   win: { pic: 'win', open: ['meeting', 'posters', 'rally', 'divert', 'comeback'], dark: ['propaganda', 'foreign', 'rig_me'] },
-  people: { pic: 'people', open: ['probe', 'dig', 'raid', 'fan', 'check', 'endorse', 'donate', 'accuse', 'ally'], dark: ['smear', 'frame', 'rig'] },
+  people: { pic: 'people', open: ['probe', 'dig', 'raid', 'fan', 'check', 'endorse', 'donate', 'accuse', 'ally'], dark: ['smear', 'frame', 'rig', 'lean'] },
   city: { pic: 'city', open: ['serve', 'relief'], dark: ['exploit', 'twist', 'export'] },
   shield: { pic: 'clean', open: ['clean'], dark: ['cover'] },
   info: { pic: 'agent', open: ['poll', 'expert'], dark: ['agent'] },
@@ -319,14 +321,14 @@ const FAMILY = Object.fromEntries(Object.entries(PAGES).flatMap(([k, p]) => [...
 Object.assign(FAMILY, { recruit: 'land', campaign: 'land', build: 'land', block: 'land', spotlight: 'land', call_off: 'win', hush: 'shield', sorry: 'shield', deny: 'shield', sue: 'shield', bribe: 'shield', confess: 'shield', pact: 'people', invite: 'people', promise: 'people', trust: 'people' });
 const DARK = [...Object.values(PAGES).flatMap(p => p.dark), 'hush', 'bribe'];
 // Secrets left by an action. An embassy hides one of the two for help from abroad.
-const HIDES = { deal: 1, kickback: 2, propaganda: 1, foreign: 2, rig: 1, smear: 1, frame: 1, twist: 1, exploit: 1, hush: 1 };
+const HIDES = { deal: 1, kickback: 2, propaganda: 1, foreign: 2, rig: 1, smear: 1, frame: 1, lean: 1, twist: 1, exploit: 1, hush: 1 };
 const hides = a => inPress() || G().players[G().me].boss !== null ? 0 : (HIDES[a] ?? 0) - (a === 'foreign' && G().districts.some((d, i) => d.sector === 5 && i % G().cols === 3 && d.owner === G().me));
 const inPress = () => G().players[G().me].press;
 // What I may ever do in my position: a candidate, a deputy, the press, or in jail.
 function mayDo(a) {
   const g = G(), me = g.players[g.me];
   if (me.jail) return a === 'accuse' && !me.struck;
-  if (me.boss !== null) return ['fund', 'serve', 'probe', 'dig', 'raid', 'fan', 'smear', 'frame'].includes(a);
+  if (me.boss !== null) return ['fund', 'serve', 'probe', 'dig', 'raid', 'fan', 'smear', 'frame', 'lean'].includes(a);
   if (me.press) return ['twist', 'cover', 'endorse', 'donate', 'check'].includes(a) || a === 'comeback' && !(g.first_vote && g.round > g.first_vote);
   if (['comeback', 'accuse', 'check', 'endorse', 'donate'].includes(a)) return false;
   if (a === 'export') return g.linked;
@@ -404,9 +406,8 @@ const PAGE = {
     + halves('city') + `<details ${explain ? 'open' : ''}><summary>${T('how_health')}</summary><p>${T('city_help')}</p><dl>${T('city_tips').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b}</dd></div>`).join('')}</dl></details>`,
   shield: (g, me, cand) => (me.story ? btn('story', `${icon('fan')} ${T('story_planned')} : <b>${T(g.orders.find(o => ANSWERS.includes(o.a))?.a ?? 'ignore')}</b>`, 'mystory') : '') + (me.case ? btn('case', `${icon('fan')} <b>${T('case_title')}</b>`, 'mystory') : '')
     + (cand && g.mode !== 'coop' ? gauge(T('faith'), me.faith, mood(me.faith), T('faith_now', { n: me.pull })) : '') + (me.secrets && !me.case ? danger(g) : '')
-    + `<div class="fact"><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : T('no_secret')}${dirtList(me.dirt)}${me.secrets ? `<p class="soft">${T('my_secrets_x')}</p>` : ''}</div>` + halves('shield')
-    + (me.record ? `<p class="cityline hot">${T('record', { n: me.record })}</p>` : '') + me.scars.map(([p, w]) => `<p class="cityline hot">${T(p === null ? 'scar_nobody' : 'scar', { p: p === null ? '' : who(p), n: w })}</p>`).join('')
-    + (me.bones.length && cand ? `<details ${explain ? 'open' : ''}><summary>${T('my_bones')} : ${me.bones.length}</summary>${me.bones.map(b => `<p>${T('bone' + b)} <span class="soft">(${g.clash[b].map(x => T('theme' + x)).join(', ')})</span> <span class="down">−${g.bone[b / 5 | 0][1]}</span> ${icon('votes')}</p>`).join('')}</details>` : ''),
+    + `<div class="fact closet"><b>${icon('secrets')} ${T('closet')} : ${closet(me)}</b><p class="soft">${T('closet_x')}</p><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : T('no_secret')}${dirtList(me.dirt)}${me.secrets ? `<p class="soft">${T('my_secrets_x')}</p>` : ''}${me.bones.length && cand ? `<b>${T('my_bones')} : ${me.bones.length}</b><ul>${me.bones.map(b => `<li>${T('bone' + b)} <span class="soft">(${g.clash[b].map(x => T('theme' + x)).join(', ')})</span> <span class="down">−${g.bone[b / 5 | 0][1]}</span> ${icon('votes')}</li>`).join('')}</ul>` : ''}</div>` + halves('shield')
+    + (me.record ? `<p class="cityline hot">${T('record', { n: me.record })}</p>` : '') + me.scars.map(([p, w]) => `<p class="cityline hot">${T(p === null ? 'scar_nobody' : 'scar', { p: p === null ? '' : who(p), n: w })}</p>`).join(''),
   info: (g, me) => `<div class="links">${[['voters', 'votes'], ['board', 'win'], ['themes', 'divert']].map(([k, pic]) => btn(k, `${icon(pic)} ${T(k === 'themes' ? 'talk' : k)}`)).join('')}</div>` + halves('info')
     + (g.expert ? `<p class="cityline nice">${T('expert_on', { n: g.expert })} ${T(g.boom === null ? 'boom_none' : 'boom_next', { x: g.boom === null ? '' : `<b>${T('theme' + g.boom)}</b>` })}</p>` : '')
     + (g.mode === 'coop' ? '' : `<h3>${T('plots_title')}</h3>` + (g.agent ? `<p class="soft">${T('agent_on', { n: g.agent })}</p><div class="lines plotlist">${g.plots.map(d => plotLine(g, d)).join('') || `<p>${T('no_plot')}</p>`}</div>` : `<p>${T('plotting', { n: g.plotting })}</p>`) + (explain ? `<p class="soft">${T('plots_x')}</p>` : '')
@@ -431,10 +432,10 @@ function personCard(g, i, on) {
 }
 // A deputy suggests an attack: the candidate decides.
 const ideaBox = (g, p) => { const x = g.players[p].idea; return x && !S.table.human[p] ? `<div class="idea">${portrait(g.players[p].look, p)}<div><b>${esc(pname(p))}</b> : ${T(DISTRICT.includes(x.a) ? 'idea_' + x.a : 'idea', { a: T(x.a), t: DISTRICT.includes(x.a) ? place(x.t) : who(x.t) })}<span>${btn(`idea:${p}:1`, T('yes'), x.yes === true ? 'go' : '')}${btn(`idea:${p}:0`, T('no'), x.yes === false ? 'on' : '')}</span></div></div>` : ''; };
-const DISTRICT = ['recruit', 'campaign', 'build', 'block', 'spotlight'], PERSON = ['probe', 'pact', 'invite', 'promise', 'trust', 'check', 'endorse', 'smear', 'frame', 'raid', 'fan', 'rig', 'dig', 'accuse', 'donate'];
+const DISTRICT = ['recruit', 'campaign', 'build', 'block', 'spotlight'], PERSON = ['probe', 'pact', 'invite', 'promise', 'trust', 'check', 'endorse', 'smear', 'frame', 'raid', 'fan', 'rig', 'dig', 'accuse', 'donate', 'lean'];
 // Answers to a scandal; only silence takes an action.
 const PLEAS = ['bribe', 'confess'];
-const ANSWERS = ['hush', 'sorry', 'deny', 'sue'], FREE = [...ANSWERS.slice(1), ...PLEAS, 'call_off'], ATTACKS = ['probe', 'smear', 'frame', 'raid', 'fan', 'check', 'rig', 'dig'];
+const ANSWERS = ['hush', 'sorry', 'deny', 'sue'], FREE = [...ANSWERS.slice(1), ...PLEAS, 'call_off'], ATTACKS = ['probe', 'smear', 'frame', 'raid', 'fan', 'check', 'rig', 'dig', 'lean'];
 // A meeting is a hall and a theme in one number.
 const hall = c => `${T('hall' + Math.floor(c / G().debate.length))}, ${T('theme' + c % G().debate.length)}`;
 const target = o => DISTRICT.includes(o.a) ? place(o.t) : PERSON.includes(o.a) ? esc(pname(o.t)) : o.a === 'twist' ? T(G().strings[o.t]) : o.a === 'divert' ? T('theme' + o.t) : o.a === 'meeting' ? hall(o.t) : ['posters', 'relief'].includes(o.a) ? T('budget' + o.t) : o.a === 'donor' ? place(o.t) : o.a === 'kickback' ? T('firm' + o.t) : '';
@@ -446,7 +447,7 @@ const price = (a, t) => cost(a, t) ? `<span class="price">${cost(a, t)}${icon('m
 const friendly = d => { const g = G(), my = g.players[g.me].boss ?? g.me; return g.districts[d].owner !== null && g.districts[d].owner === g.players[my].ally; };
 const first = (a, t) => {
   const g = G(), p = PERSON.includes(a) && g.players[t];
-  return p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.closet ? 'no_bone' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && !p.proof ? 'need_proof'
+  return p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.closet ? 'no_bone' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && !p.proof ? 'need_proof' : a === 'lean' && G().players[G().me].case ? 'own_case' : a === 'lean' && !p.bench ? 'need_case' : a === 'lean' && p.bench[1] >= p.bench[0] - 1 ? 'bought'
     : ['recruit', 'campaign'].includes(a) && friendly(t) ? 'ally_land' : a === 'campaign' && team(t) < g.team ? 'need_team' : '';
 };
 const planFull = () => G().orders.filter(o => !FREE.includes(o.a)).length >= G().max + G().players[G().me].revenge.length;
@@ -538,7 +539,7 @@ const teamCard = i => {
 // What each deputy brought this week, in plain sight.
 function teamReport(g) {
   const lead = g.players[g.me].boss ?? g.me, who_ = [...new Set(g.aid.map(a => a.p))], plus = (n, k) => n ? ` <b class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b> ${icon(k)}` : '';
-  const on = a => a.what === 'campaign' ? ` ${place(a.t)}` : ['fan', 'probe', 'smear', 'frame', 'raid', 'dig'].includes(a.what) ? ` (${esc(pname(a.t))})` : '';
+  const on = a => a.what === 'campaign' ? ` ${place(a.t)}` : ['fan', 'probe', 'smear', 'frame', 'raid', 'dig', 'lean'].includes(a.what) ? ` (${esc(pname(a.t))})` : '';
   return who_.length ? `<div class="team"><h2>${lead === g.me ? T('team_title') : T('team_boss', { p: esc(pname(lead)) })}</h2>${who_.map(p => {
     const list = g.aid.filter(a => a.p === p), all = k => list.reduce((s, a) => s + a[k], 0);
     return `<div>${portrait(g.players[p].look, p)}<span><b>${esc(pname(p))}</b>${plus(all('votes'), 'votes')}${plus(all('money'), 'money')}<small>${list.map(a => T('aid_' + a.what) + on(a)).join(', ')}</small></span></div>`;
@@ -608,7 +609,7 @@ function caseSheet(g) {
   const choice = (k, note, price, off) => `<button class="act ${said === k ? 'mine' : ''}" data-do="plea:${k}" ${off ? 'disabled' : ''}>${icon(k)}<span>${T('plea_' + k)}<small>${note}</small>${off ? `<small class="why">${T('too_poor')}</small>` : ''}</span><span class="price">${price}</span></button>`;
   const who_ = [1, 2, 3].filter(k => k <= c.step).map(k => T('court' + k)).join(' + ');
   return `<div class="head">${icon('fan')}<div><h2>${T('case_title')}</h2><p class="soft">${T('case_' + (c.why === 'rumour' ? 'tip' : c.why), { p: c.by === null ? '' : who(c.by) })}</p></div></div>
-    <div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < c.step ? 'past' : k === c.step ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>${dirtList(me.dirt.filter(d => d[0] !== 'planted'))}`
+    <div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < c.step ? 'past' : k === c.step ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>${dirtList(me.dirt.filter(d => d[0] !== 'planted'))}${c.bought ? `<p class="cityline hot">${T('case_bought', { n: 50 * c.bought })}</p>` : ''}`
     + choice('bribe', T('bribe_x', { w: `<b>${who_}</b>`, n: c.left, k: c.talk }), `−${c.toll}${icon('money')}`, c.toll > cash)
     + choice('confess', T('confess_x') + (c.last ? ` <b class="why">${T('to_jail')}</b>` : ''), `−${c.sorry}${icon('votes')}`)
     + choice('ignore', T(c.step === 3 ? 'ignore_trial' : 'ignore_case', { w: `<b>${T('court' + (c.step + 1))}</b>`, n: c.harm }) + (c.step === 3 && c.ruin ? ` <b class="why">${T('to_jail')}</b>` : ''), `−${c.step === 3 ? c.harm : c.next}${icon('votes')}`);
@@ -716,9 +717,9 @@ function drawSheet(t, g) {
 // The family behind each line of the weekly table.
 const WHY = Object.fromEntries(Object.entries({
   cash: ['spent', 'bones', 'donors', 'refund', 'funds', 'habits', 'rent', 'wages', 'allowance', 'quick', 'visit'], win: ['swap', 'posters', 'crew', 'rally', 'themes', 'poll', 'meeting', 'churn'],
-  people: ['spoils', 'dig', 'team', 'join', 'smear', 'fan', 'probe', 'raid', 'talks', 'truce', 'press'], city: ['help'], shield: ['clean', 'scandal', 'case', 'scar'], land: ['block', 'freed', 'build', 'districts', 'places', 'lines'],
+  people: ['spoils', 'dig', 'team', 'join', 'smear', 'lean', 'fan', 'probe', 'raid', 'talks', 'truce', 'press'], city: ['help'], shield: ['clean', 'scandal', 'case', 'scar'], land: ['block', 'freed', 'build', 'districts', 'places', 'lines'],
 }).flatMap(([k, l]) => l.map(w => [w, k])));
-const HOT = ['city_low', 'city_half', 'storm', 'exposed', 'accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dig', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no'], NICE = ['relief', 'star', 'spoils', 'truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
+const HOT = ['city_low', 'city_half', 'storm', 'exposed', 'accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dig', 'dig_new', 'lean', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no'], NICE = ['relief', 'star', 'spoils', 'truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
 const QUIET = ['bet', 'bet_no', 'theme_up', 'theme_down', 'booked', 'call_off', 'recruit', 'campaign', 'corp', 'corp_build', 'block_no', 'build_no'];
 const HALL = ['booked', 'call_off', 'meeting_ok', 'meeting_half', 'meeting_no', 'meeting_joke'];
 // Colour of what people believe.

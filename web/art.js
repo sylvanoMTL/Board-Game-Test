@@ -63,6 +63,7 @@ const ICONS = {
   poll: '<path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7"/>',
   divert: '<path d="M4 18V9a5 5 0 0110 0v6a3 3 0 006 0V6M17 9l3-3 3 3"/>',
   smear: '<path d="M3 4h18v12H11l-5 4v-4H3zM8 8l8 5M16 8l-8 5"/>',
+  lean: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
   frame: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M15 3v4h4"/>',
   raid: '<path d="M4 20v-3h16v3zM6 17v-5a6 6 0 0112 0v5M12 3v1M4 6l1 1M20 6l-1 1"/>',
   fan: '<path d="M12 21c-5 0-7-3-7-7 0-4 4-5 4-10 4 2 5 5 5 7 1-1 1.5-2 1.500-3 2 2 3.500 4 3.500 6 0 4-2 7-7 7z"/>',

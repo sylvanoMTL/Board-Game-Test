@@ -7,7 +7,7 @@ pub const STYLES: [&[Act]; 6] = [
     &[Act::Recruit, Act::Campaign, Act::Build, Act::Block],
     &[Act::Meeting, Act::Divert, Act::Rally, Act::Expert, Act::Posters],
     &[Act::Donor, Act::Kickback, Act::Posters, Act::Build],
-    &[Act::Dig, Act::Probe, Act::Fan, Act::Raid],
+    &[Act::Dig, Act::Probe, Act::Fan, Act::Raid, Act::Lean],
     &[Act::Invite, Act::Trust, Act::Promise, Act::Campaign],
     &[Act::Serve, Act::Clean, Act::Campaign],
 ];
@@ -139,6 +139,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
                 add(3 + ahead + level as i32, Act::Dig, i);
                 add(ahead + level as i32 - me.secrets * 4, Act::Smear, i);
             }
+            // Bribe the judge of the strongest, but not with a full closet.
+            if level > 0 {
+                add(4 + ahead - me.secrets * 4, Act::Lean, i);
+            }
             // In jail, only accuse somebody who smells bad.
             add(if g.smell(i) > 1 { 9 } else { -90 }, Act::Accuse, i);
             add(4 + g.rumour, Act::Check, i);
@@ -247,7 +251,7 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
         }
     }
     let t = target(g, p, rng);
-    let mut acts = [Act::Raid, Act::Fan, Act::Dig, Act::Probe, Act::Smear, Act::Frame];
+    let mut acts = [Act::Raid, Act::Fan, Act::Dig, Act::Probe, Act::Smear, Act::Frame, Act::Lean];
     rng.shuffle(&mut acts);
     let mut ideas = acts.iter().filter_map(|&a| t.map(|t| Order { a, t: t as u8 }));
     g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && g.allowed(p, &[], o, linked)).map(|o| (o, None));

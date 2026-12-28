@@ -17,7 +17,7 @@ fn o(a: Act, t: usize) -> Order { Order { a, t: t as u8 } }
 /// `p` will be judged this week, with enough secrets for jail.
 fn on_trial(g: &mut Game, p: usize) {
     (g.players[p].secrets, g.players[p].dirt) = (3, vec![("deal", 1); 3]);
-    g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None });
+    g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, bought: 0 });
 }
 fn said(g: &Game, k: &str) -> bool { g.log.iter().any(|l| l.k == k) }
 
@@ -144,4 +144,66 @@ fn the_plan_survives_a_lost_connection() {
     let mine = std::mem::take(&mut hub.out).into_iter().filter(|x| x.0 == 2).last().map(|x| serde_json::from_str::<Value>(&x.1).unwrap()).unwrap();
     let ledger = mine["table"]["game"]["ledger"].to_string();
     assert!(ledger.contains("funds") && !ledger.contains("spent"), "{ledger}");
+}
+#[test]
+fn an_accusation_is_no_proposal() {
+    let mut g = game(5, Mode::Rivals, 6);
+    g.people = vec![true; 5];
+    (g.players[1].jail, g.players[0].secrets, g.players[0].dirt) = (true, 1, vec![("deal", 1)]);
+    g.set_orders(1, &[o(Act::Accuse, 0)], true);
+    assert_eq!(g.players[1].orders.len(), 1);
+    assert!(g.asks().is_empty());
+    g.resolve();
+    assert!(g.letters.is_empty() && said(&g, "accuse_ok"));
+}
+#[test]
+fn judges_can_be_bribed() {
+    let mut g = game(5, Mode::Rivals, 6);
+    (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1); 2]);
+    let ask = |g: &Game| g.allowed(0, &[], o(Act::Lean, 1), false);
+    assert!(!ask(&g), "no case");
+    g.players[1].case = Some(Case { step: 1, left: 2, why: "tip", by: None, bought: 0 });
+    assert!(!ask(&g), "nobody knows yet");
+    g.players[1].case.as_mut().unwrap().step = 2;
+    let (toll, harm) = (g.toll(1), g.harm(1));
+    g.players[0].orders = vec![o(Act::Lean, 1)];
+    assert_eq!(g.taken(2, o(Act::Lean, 1)), Some("gone"));
+    let mut calm = g.clone();
+    calm.players[0].orders.clear();
+    (g.resolve(), calm.resolve());
+    // This week already, and until the end. The one who paid has a secret more.
+    assert!(g.players[1].votes < calm.players[1].votes);
+    assert_eq!((g.players[1].case.as_ref().unwrap().bought, g.players[0].secrets), (1, 1));
+    assert!(said(&g, "lean") && g.avenge(1).is_empty(), "nobody knows who did it");
+    assert!(g.toll(1) > toll && g.harm(1) > harm);
+    // Then the judge, by somebody who has no case.
+    assert!(g.players[1].case.as_ref().unwrap().step == 3 && ask(&g));
+    g.players[0].case = g.players[1].case.clone();
+    assert!(!ask(&g));
+    // Too late if silence was bought for good: the money comes back.
+    let mut g = game(5, Mode::Rivals, 6);
+    (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
+    g.players[1].case = Some(Case { step: 2, left: 1, why: "tip", by: None, bought: 0 });
+    (g.players[0].orders, g.players[1].orders) = (vec![o(Act::Lean, 1)], vec![o(Act::Bribe, 0)]);
+    g.resolve();
+    assert!(said(&g, "late") && g.players[0].secrets == 0);
+}
+#[test]
+fn one_closet_for_old_and_new_skeletons() {
+    let (mut old, mut new) = (0, 0);
+    for seed in 0..200 {
+        let mut g = game(5, Mode::Rivals, 6);
+        g.rng.0 = seed;
+        (g.players[1].secrets, g.players[1].dirt) = (3, vec![("deal", 1); 3]);
+        g.players[0].orders = vec![o(Act::Dig, 1)];
+        g.resolve();
+        if said(&g, "dig_new") {
+            new += 1;
+            assert!(g.players[1].bones.len() == 3 && g.players[1].case.is_some() && g.proof(0, 1));
+        } else {
+            old += 1;
+            assert!(g.players[1].bones.len() == 2);
+        }
+    }
+    assert!((25..80).contains(&new) && old > new, "{new} {old}");
 }

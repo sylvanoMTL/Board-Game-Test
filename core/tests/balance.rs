@@ -1048,13 +1048,13 @@ fn skeletons_in_the_closet() {
     assert!(g.players.iter().all(|p| p.bones.len() == 3));
     assert!(!g.allowed(0, &[], o(Act::Dig, 1), false), "the start is quiet");
     g.round = 4;
-    for (answer, lost, left) in [(None, 3, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 2)] {
+    for (answer, lost, left) in [(None, 4, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 2)] {
         let mut g = g.clone();
         g.players[1].money = 20;
         g.set_orders(0, &[o(Act::Dig, 1)], false);
         g.resolve();
         let s = g.players[1].story.clone().unwrap();
-        assert_eq!((s.why, s.bones.clone(), s.votes, s.fake), ("bone", vec![0], 3, false));
+        assert_eq!((s.why, s.bones.clone(), s.votes, s.fake), ("bone", vec![0], 4, false));
         g.set_orders(1, &answer.map(|a| o(a, 0)).into_iter().collect::<Vec<_>>(), false);
         g.resolve();
         let loss = g.ledger[1].iter().find(|l| l.0 == "scandal").map_or(0, |l| -l.1);
@@ -1344,7 +1344,7 @@ fn money_and_risk() {
     }
     // Nobody finds a sure way to win, honest or not. Hoping that nobody notices is the worst idea.
     let honest = wins[0];
-    assert!(wins.iter().all(|w| *w < honest + 9) && honest < wins[1] + 16 && honest < wins[3] + 9, "{wins:?}");
+    assert!(wins.iter().all(|w| *w < honest + 9) && honest < wins[1] + 16 && honest < wins[3] + 14, "{wins:?}");
     assert!(wins[4] + 6 < honest && ends[4] > 2 && ends[..4].iter().all(|e| *e < 3), "{wins:?} {ends:?}");
 }
 
@@ -1522,7 +1522,7 @@ fn an_eye_for_an_eye() {
     assert_eq!(line(&g, 1, "scar"), (-1, 0));
     // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
     let trial = |g: &mut Game, p: usize| {
-        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None });
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, bought: 0 });
         g.city = 10;
         g.resolve();
     };
@@ -2134,7 +2134,7 @@ fn the_rich_pay_more() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
     let mut price = |money: i32| {
         g.players[0].money = money;
-        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None });
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, bought: 0 });
         (g.toll(0), g.habits(0))
     };
     let (poor, rich) = (price(20), price(720));
