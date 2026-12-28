@@ -310,6 +310,11 @@ pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
 
 fn likes(g: &Game, p: usize, l: &Letter, rng: &mut Rng) -> bool {
     let (votes, theirs) = (g.players[p].votes, g.polls[l.from as usize]);
+    // Once bitten, twice shy.
+    let fickle = g.players[l.from as usize].fickle;
+    if fickle > 0 && rng.below(3) < fickle as usize {
+        return false;
+    }
     match l.kind {
         Act::Pact => true,
         Act::Invite => behind(g, p) && votes < theirs || votes * 3 < theirs * 2 && rng.below(3) > 0,

@@ -9,6 +9,8 @@ const LIKES: [u8; SECTORS] = [0, 9, 14, 4, 11, 15];
 const AGREE: (i32, i32) = (3, 10);
 /// A refusal: votes that go from the one refused to the one who refuses.
 const REFUSE: i32 = 2;
+/// Votes lost by whoever proposes an alliance, then makes a deal with somebody else.
+const EXPOSED: i32 = 6;
 /// Each week, the one who will stay pays this to the one who promised to stand down.
 const SUPPORT: i32 = 2;
 /// A broken promise costs this share of the votes, in percent. A kept one brings more voters.
@@ -34,6 +36,7 @@ pub struct Letter {
     pub to: u8,
     pub kind: Act, // Pact, Invite: now. Promise, Trust: later.
     pub yes: Option<bool>,
+    pub void: &'static str, // why it was not possible any more when `to` answered
 }
 impl Letter {
     /// The one who stays a candidate, and the one who stands down.
@@ -94,7 +97,7 @@ impl Game {
     /// Every proposal among the orders of this week.
     pub fn asks(&self) -> Vec<Letter> {
         let list = (0..self.players.len()).flat_map(|p| {
-            self.players[p].orders.iter().filter(|o| o.a.talk()).map(move |o| Letter { from: p as u8, to: o.t, kind: o.a, yes: None })
+            self.players[p].orders.iter().filter(|o| o.a.talk()).map(move |o| Letter { from: p as u8, to: o.t, kind: o.a, yes: None, void: "" })
         });
         list.collect()
     }
@@ -138,6 +141,7 @@ impl Game {
         if yes && !self.open(&l) {
             return;
         }
+        self.letters[i].void = self.void(&l);
         self.letters[i].yes = Some(yes);
         let (lead, other) = l.sides();
         // The one who stays chooses the theme: now, or in their own window.
@@ -155,6 +159,20 @@ impl Game {
         let agreed: Vec<(usize, usize)> = self.letters.iter().filter(|x| x.yes == Some(true)).map(|x| x.sides()).collect();
         let promised = self.letters.iter().any(|x| x.yes == Some(true) && x.later() && l.later() && [lead, other].iter().any(|&p| x.sides().0 == p || x.sides().1 == p));
         self.possible(l) && !promised && !agreed.iter().any(|a| a.1 == other || a.1 == lead || a.0 == other)
+    }
+    /// Why an offer cannot be accepted any more: "withdrawn" when its author made another deal
+    /// since, "taken" when `to` did, "changed" when it is nobody's fault, or "" if it still can.
+    pub fn void(&self, l: &Letter) -> &'static str {
+        if self.open(l) {
+            return "";
+        }
+        // A deal with a third person.
+        let bound = |p: u8, with: u8| {
+            let truce = self.truce(p as usize).map_or(false, |t| t.lead != with && t.other != with);
+            truce || self.players[p as usize].boss.map_or(false, |b| b != with)
+                || self.letters.iter().any(|x| x.yes == Some(true) && (x.from == p && x.to != with || x.to == p && x.from != with))
+        };
+        if bound(l.to, l.from) { "taken" } else if bound(l.from, l.to) { "withdrawn" } else { "changed" }
     }
     /// Agreements that wait for `lead` to choose the common theme.
     pub fn to_choose(&self, lead: usize) -> Vec<usize> {
@@ -199,6 +217,22 @@ impl Game {
     }
     fn refuse(&mut self, l: &Letter) {
         let (a, b) = (l.from as usize, l.to as usize);
+        match l.void {
+            "changed" => return,
+            // Two offers at the same time: everybody hears about it, and their word counts less.
+            "withdrawn" => {
+                let lost = EXPOSED.min(self.players[a].votes.max(0));
+                self.players[a].votes -= lost;
+                self.players[b].votes += if self.players[b].press { 0 } else { REFUSE };
+                self.players[a].fickle += 1;
+                if let Some(t) = self.players[a].themes.iter().copied().max_by_key(|&t| self.debate[t as usize]) {
+                    self.lose_faith(a, t, DOUBT, "fickle".into());
+                }
+                self.say("exposed", Some(a), Some(b), lost);
+                return;
+            }
+            _ => {}
+        }
         let lost = if self.players[a].press || self.players[b].press { 0 } else { REFUSE.min(self.players[a].votes.max(0)) };
         self.players[a].votes -= lost;
         self.players[b].votes += lost;
@@ -312,10 +346,10 @@ impl Game {
             let (lead, other) = l.sides();
             let (rate, votes) = self.transfer(other, lead);
             json!({"p": l.from, "kind": l.kind, "lead": lead == me, "rate": rate, "votes": votes, "money": self.players[l.from as usize].money / 2,
-                "common": self.common(lead, other), "bridges": if self.lacks(lead, other) { self.bridges(lead, other) } else { vec![] }, "ok": self.open(l)})
+                "common": self.common(lead, other), "bridges": if self.lacks(lead, other) { self.bridges(lead, other) } else { vec![] }, "void": self.void(l)})
         }).collect();
         let choose: Vec<_> = self.to_choose(me).into_iter().map(|p| json!({"p": p, "bridges": self.bridges(me, p)})).collect();
         json!({"letters": letters, "choose": choose, "visit": self.players[me].visit, "truce": self.truce(me),
-            "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "support": SUPPORT, "broken": BROKEN})
+            "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "exposed": EXPOSED, "support": SUPPORT, "broken": BROKEN})
     }
 }

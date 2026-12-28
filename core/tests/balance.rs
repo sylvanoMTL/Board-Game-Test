@@ -1718,3 +1718,34 @@ fn a_sick_city() {
         println!("health {rounds} weeks {n} players level {level}: mean {:.1}, lowest {:.1}, end {:.1}, bankrupt {}%, crises lost {}% of {crises}, {why:?}", mean as f32 / weeks as f32, low as f32 / games as f32, end as f32 / games as f32, fall * 100 / games as i32, lost * 100 / crises.max(1));
     }
 }
+
+/// An offer that falls through says why, and a double game can be exposed.
+#[test]
+fn two_faced_offers() {
+    let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 7);
+    (g.round, g.deck, g.people) = (6, vec![Event::Boom; 24], vec![true, false, false, false, false]);
+    for p in 0..5 {
+        (g.players[p].votes, g.players[p].themes) = (100, (0..3).map(|k| (p * 3 + k) as u8).collect());
+    }
+    let l = Letter { from: 1, to: 0, kind: Act::Trust, yes: None, void: "" };
+    let deal = |lead, other| Truce { lead, other, due: 16, keep: None };
+    g.letters = vec![l];
+    assert_eq!(g.void(&l), "");
+    let why = |t: Option<Truce>, round: u32| { let mut x = g.clone(); x.truces.extend(t); x.round = round; x.void(&l) };
+    assert_eq!([why(Some(deal(1, 2)), 6), why(Some(deal(0, 2)), 6), why(None, 24)], ["withdrawn", "taken", "changed"]);
+    // Refusing: the double game costs much more than a normal refusal, and stays in memory.
+    let mut votes = vec![];
+    for t in [Some(deal(1, 2)), None] {
+        let mut x = g.clone();
+        x.truces.extend(t);
+        x.reply(0, 1, true, None);
+        assert_eq!(x.letters[0].yes, if x.truces.is_empty() { Some(true) } else { None }, "too late to accept");
+        x.letters[0].yes = None;
+        x.reply(0, 1, false, None);
+        x.resolve();
+        assert_eq!(x.log.iter().any(|l| l.k == "exposed"), !x.truces.is_empty());
+        votes.push((x.players[1].fickle, x.players[1].doubts.len()));
+    }
+    assert_eq!(votes, [(1, 1), (0, 0)]);
+}

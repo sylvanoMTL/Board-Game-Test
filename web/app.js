@@ -415,11 +415,12 @@ function deskSheet(g, what) {
   }
   if (what === 'letter') {
     const l = d.letters[0], p = who(l.p), far = l.bridges.length > 0, sel = l.bridges.includes(bridge) ? bridge : null, x = g.players[l.p];
-    return top(face(l.p), T('letter_' + l.kind, { p }), T(`letter_${l.kind}_x`, { p, r: l.rate, n: l.votes, m: l.money, w: d.due, k: d.support }))
+    return top(face(l.p), T('letter_' + l.kind, { p }), l.void ? '' : T(`letter_${l.kind}_x`, { p, r: l.rate, n: l.votes, m: l.money, w: d.due, k: d.support }))
       + `<p class="soft">${x.exact ? '' : '≈'}${x.votes} ${T('votes')}, ${T('against_you', { n: g.players[g.me].votes })}</p>`
-      + (l.common.length ? `<div><b>${T('common')}</b>${chips(l.common)}</div>` : far ? `<div><p class="cityline"><b>${T('no_common')}</b> ${T(l.lead ? 'you_choose' : 'they_choose', { p })} ${T('one_action')}</p>${l.lead ? chips(l.bridges, sel, 'bridge') : ''}</div>` : '')
-      + (l.ok ? '' : `<p class="cityline hot">${T('letter_no')}</p>`)
-      + `<div class="in2">${btn(`answer:${l.p}:1`, `${T('accept')}<small>${T('accept_x', { n: d.agree })}</small>`, 'go', !l.ok || far && l.lead && sel === null)}${btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`;
+      + (l.void ? '' : l.common.length ? `<div><b>${T('common')}</b>${chips(l.common)}</div>` : far ? `<div><p class="cityline"><b>${T('no_common')}</b> ${T(l.lead ? 'you_choose' : 'they_choose', { p })} ${T('one_action')}</p>${l.lead ? chips(l.bridges, sel, 'bridge') : ''}</div>` : '')
+      + (l.void ? `<p class="cityline hot"><b>${T('void_' + l.void, { p })}</b> ${T(`void_${l.void}_x`, { p })}</p>` : '')
+      + (l.void ? `<div class="in1">${l.void === 'withdrawn' ? btn(`answer:${l.p}:0`, `${T('expose')}<small>${T('expose_x', { p, n: d.exposed, k: d.refuse })}</small>`, 'go') : l.void === 'changed' ? btn(`answer:${l.p}:0`, T('void_ok'), 'go') : btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`
+      : `<div class="in2">${btn(`answer:${l.p}:1`, `${T('accept')}<small>${T('accept_x', { n: d.agree })}</small>`, 'go', far && l.lead && sel === null)}${btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`);
   }
   const v = d.visit, k = v.kind, th = t => `<b>${T('theme' + t)}</b>`, short = v.money < 0 && g.cash + v.money < 0, clash = v.against !== null && g.players[g.me].themes.includes(v.against);
   return top(icon({ gift: 'donor', shady: 'deal', petition: 'recruit' }[k]), k === 'petition' ? T('visit_people', { d: place(v.d) }) : `${k === 'shady' ? donor(v.d, 2) : donor(v.d)} (${place(v.d)})`, T('visit_' + k))
@@ -489,6 +490,7 @@ function drawSheet(t, g) {
   } else if (open?.p !== undefined && open.p !== g.me) {
     const p = g.players[open.p], attack = g.mode !== 'coop' && !(g.mode === 'teams' && p.team === g.players[g.me].team);
     html = head(portrait(p.look, open.p, p.press), esc(p.name), p.boss !== null ? T('deputy', { p: esc(pname(p.boss)) }) : p.struck ? T('struck') : p.jail ? T('jail') : p.press ? T('press') : `${p.votes} ${T('votes')}${p.exact ? '' : ` (${T('about')})`}${p.crew ? `. ${T('crew_n', { n: p.crew })}` : ''}`)
+      + (p.fickle ? `<p class="cityline hot">${T('fickle_x', { n: p.fickle })}</p>` : '')
       + (p.doubts.length ? `<p class="cityline hot">${T('doubts_of')} ${p.doubts.map(d => `<b>${T('theme' + d[0])}</b> (${T(d[2])}, ${T('doubt_until', { n: d[1] })})`).join(', ')}</p>` : '')
       + (p.smell === null || p.jail || open.p === g.me ? '' : `<p class="cityline ${p.smell > 1 ? 'hot' : ''}">${T('smell' + p.smell)}</p>`) + dossier(g, open.p) + (p.themes.length ? chips(p.themes) : '') + (p.boss === g.me ? teamCard(open.p) : '') + (p.ally === null || p.press ? '' : truceLine(g, open.p)) + backers(g, open.p);
     const boss = g.players[g.me].boss, list = g.players[g.me].jail ? [] : boss !== null ? ['fan', 'dig', 'probe', 'raid'] : press ? [...(g.players[g.me].waiting ? ['pact'] : []), 'endorse', 'donate', 'check'] : ['fan', 'dig', 'probe', 'raid'];
@@ -568,7 +570,7 @@ function drawSheet(t, g) {
   if (put('sheet', html)) $('sheet').scrollTop = 0;
 }
 
-const HOT = ['accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dig', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no'], NICE = ['truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
+const HOT = ['exposed', 'accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dig', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no'], NICE = ['truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
 const QUIET = ['bet', 'bet_no', 'theme_up', 'theme_down', 'booked', 'call_off', 'recruit', 'campaign', 'corp', 'corp_build', 'block_no', 'build_no'];
 const HALL = ['booked', 'call_off', 'meeting_ok', 'meeting_half', 'meeting_no', 'meeting_joke'];
 function reportSheet(t, g) {

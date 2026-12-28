@@ -367,6 +367,7 @@ pub struct Player {
     pub struck: bool,     // false accusation from jail: silent for good
     pub revenge: Option<(u8, u32)>, // who looked into their affairs, and the week to answer
     pub helped: Vec<u8>,
+    pub fickle: u32, // times they were caught with two offers at once
     pub files: Vec<File>, // what they found about the others
     pub scars: Vec<Scar>,
     pub donors: [u32; SECTORS], // week when each company can give again
@@ -624,7 +625,7 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
-                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], scars: vec![], donors: [0; SECTORS],
+                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], fickle: 0, scars: vec![], donors: [0; SECTORS],
                 orders: vec![],
             })
             .collect();
@@ -739,7 +740,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], files: vec![], fickle: 0, scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -948,7 +949,7 @@ impl Game {
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
             // One proposal of each kind per week, and one per person.
             Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
-                && self.possible(&Letter { from: p as u8, to: o.t, kind: o.a, yes: None }),
+                && self.possible(&Letter { from: p as u8, to: o.t, kind: o.a, yes: None, void: "" }),
             // Too late once there is a case.
             Act::Clean => !twice && me.case.is_none(),
             Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
@@ -2659,7 +2660,7 @@ impl Game {
                     "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
-                    "jail": p.jail, "struck": p.struck, "record": p.record, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
+                    "jail": p.jail, "struck": p.struck, "record": p.record, "fickle": p.fickle, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
                     "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "advice": self.advice(me, i),
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
                     "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(),
