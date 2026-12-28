@@ -373,10 +373,12 @@ impl Hub {
                 continue;
             }
             if table.phase == Phase::Plan {
-                let bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p)).collect();
+                let mut bots: Vec<usize> = (0..table.game.players.len()).filter(|p| !humans.contains(p)).collect();
                 for &p in &humans {
                     table.game.players[p].plot = None;
                 }
+                // Not always the same one first.
+                self.rng.shuffle(&mut bots);
                 for &p in &bots {
                     table.game.players[p].asks = table.game.players[p].boss.map_or(false, |b| humans.contains(&(b as usize)));
                     let o = bot::orders(&table.game, p, linked, room.set.level, &mut self.rng);

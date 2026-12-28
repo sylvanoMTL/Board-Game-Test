@@ -474,7 +474,7 @@ fn deputies_ask_first() {
         bot::suggest(&mut g, 1, false, &mut rng);
         let Some((o, None)) = g.players[1].idea else { continue };
         asked += 1;
-        assert!(o.a.attack() && o.t > 1);
+        assert!(o.a.attack() && o.t > 1 || matches!(o.a, Act::Campaign | Act::Recruit));
         assert_eq!(g.view(0, false)["players"][1]["idea"]["t"], o.t);
         assert!(g.view(2, false)["players"][1]["idea"].is_null());
         assert!(bot::orders(&g, 1, false, 2, &mut rng).iter().all(|x| !x.a.attack()));
@@ -549,7 +549,9 @@ fn normal(g: &Game, p: usize, dirty: bool, build: bool, rng: &mut Rng) -> Vec<Or
         ok
     };
     let size = g.districts.len();
-    if g.need() > 0 { add(Act::Serve, 0); }
+    if g.need() > 0 || g.city < 6 { add(Act::Serve, 0); }
+    // An open case hurts the whole city every week: tell the truth.
+    add(Act::Confess, 0);
     if dirty && g.round > 2 {
         (0..size).any(|d| add(Act::Donor, d));
         if g.players[p].secrets == 0 && rng.below(3) == 0 { add([Act::Deal, Act::Foreign, Act::Propaganda][rng.below(3)], 0); }
@@ -653,6 +655,9 @@ fn places_have_powers() {
     // Police: free raids for the leader, and nobody can raid them.
     let raid = |t| Order { a: Act::Raid, t };
     give(&mut g, HOSPITAL, 0);
+    assert!(!g.allowed(0, &[], raid(1), false), "no proof, no police");
+    (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
+    g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1)], bones: vec![] });
     assert!(g.allowed(0, &[], raid(1), false) && price(&g, "raid") == 4);
     give(&mut g, POLICE, 1);
     assert!(!g.allowed(0, &[], raid(1), false));
@@ -1022,7 +1027,7 @@ fn skeletons_in_the_closet() {
         g.set_orders(0, &[o(Act::Dig, 1)], false);
         g.resolve();
         let s = g.players[1].story.clone().unwrap();
-        assert_eq!((s.why, s.bone, s.votes, s.fake), ("bone", Some(0), 3, false));
+        assert_eq!((s.why, s.bones.clone(), s.votes, s.fake), ("bone", vec![0], 3, false));
         g.set_orders(1, &answer.map(|a| o(a, 0)).into_iter().collect::<Vec<_>>(), false);
         g.resolve();
         let loss = g.ledger[1].iter().find(|l| l.0 == "scandal").map_or(0, |l| -l.1);
@@ -1606,4 +1611,110 @@ fn a_file_on_each_rival() {
     g.set_orders(1, &[o(Act::Confess, 0)], false);
     g.resolve();
     assert!(!g.proof(0, 1) && !near(&g));
+}
+
+/// More than half of the votes cast at the first round: elected, no second round.
+#[test]
+fn majority_at_the_first_round() {
+    let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    for (votes, over) in [(900, true), (290, false)] {
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 7);
+        (g.round, g.deck) = (g.first_vote().unwrap(), vec![Event::Boom; 12]);
+        for p in 0..4 { (g.players[p].votes, g.players[p].themes) = (if p == 1 { votes } else { 100 }, vec![p as u8]) }
+        g.electors = 2000;
+        g.resolve();
+        assert_eq!(g.outcome.is_some(), over);
+        if let Some(o) = &g.outcome {
+            assert!(o.firsts == vec![1] && o.early > Some(50) && o.mayor == Some(1) && o.deputies.len() == 1);
+            assert!(g.log.iter().all(|l| l.k != "first_out") && g.players.iter().all(|q| !q.press));
+        }
+    }
+    for (n, strong) in [(3, false), (4, false), (5, false), (8, false), (3, true), (4, true), (5, true), (8, true)] {
+        let mut early = 0;
+        for seed in 0..100 {
+            let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+            let mut rng = Rng(seed);
+            while g.outcome.is_none() {
+                (0..n).for_each(|p| { let o = bot::orders(&g, p, false, if p == 0 || !strong { 2 } else { 0 }, &mut rng); g.set_orders(p, &o, false); });
+                (0..n).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+                g.resolve();
+            }
+            early += g.outcome.unwrap().early.is_some() as i32;
+        }
+        println!("elected at the first round, {n} players, {}: {early}%", if strong { "one much stronger" } else { "equals" });
+    }
+}
+
+/// Scandals hurt the city, a skeleton has one finder, and crises matter.
+#[test]
+fn a_sick_city() {
+    let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 7);
+    (g.round, g.deck, g.city) = (5, vec![Event::Boom; 24], 8);
+    for p in 0..4 {
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![]);
+        g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
+    }
+    g.players[1].bones = vec![0];
+    let dig = Order { a: Act::Dig, t: 1 };
+    // First come, first served: two skeletons, two places.
+    let mut two = g.clone();
+    two.players[1].bones = vec![0, 5];
+    for p in [3, 0, 2] { two.set_orders(p, &[dig], false) }
+    assert_eq!([0, 2, 3].map(|p| two.players[p].orders.len()), [1, 0, 1]);
+    assert_eq!(two.taken(2, dig), Some("gone"));
+    // Whoever changes their mind gives the place back.
+    two.set_orders(3, &[], false);
+    assert!(two.allowed(2, &[], dig, false));
+    two.set_orders(2, &[dig], false);
+    two.resolve();
+    assert_eq!((two.players[1].bones.len(), two.players[1].story.as_ref().unwrap().bones.len()), (0, 2));
+    assert_eq!(two.players[0].files[0].bones.len(), 1, "one each");
+    // An ally who does it already.
+    let mut team = g.clone();
+    let probe = Order { a: Act::Probe, t: 1 };
+    (team.players[2].press, team.players[2].boss) = (true, Some(0));
+    // Most of the time, allies offer to work for the candidate.
+    let mut work = 0;
+    for seed in 0..100 {
+        let mut t = team.clone();
+        bot::suggest(&mut t, 2, false, &mut Rng(seed));
+        work += matches!(t.players[2].idea, Some((o, None)) if matches!(o.a, Act::Campaign | Act::Recruit)) as i32;
+    }
+    assert!((40..80).contains(&work), "{work}% of the ideas are work");
+    team.players[2].idea = Some((probe, None));
+    assert!(team.allowed(0, &[], probe, false));
+    team.players[2].idea = Some((probe, Some(true)));
+    assert!(!team.allowed(0, &[], probe, false) && team.taken(0, probe) == Some("ally"));
+    assert!(team.allowed(3, &[], probe, false), "rivals can investigate too");
+    g.set_orders(0, &[dig], false);
+    g.resolve();
+    assert!(!g.allowed(0, &[], dig, false), "the closet is empty");
+    g.city = 8;
+    g.resolve();
+    assert_eq!(g.city_why, vec![("skeleton", -1)]);
+    // Real campaigns: how healthy is the city?
+    for (rounds, n, level) in [(12, 4, 0), (12, 4, 2), (20, 5, 1), (24, 7, 1), (24, 3, 2)] {
+        let games = 60;
+        let (mut mean, mut low, mut end, mut fall, mut weeks, mut lost, mut crises) = (0, 0, 0, 0, 0, 0, 0);
+        let mut why = std::collections::BTreeMap::new();
+        for seed in 0..games {
+            let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, rounds, 0, 0, seed);
+            let mut rng = Rng(seed);
+            let mut min = 10;
+            while g.outcome.is_none() {
+                (0..n).for_each(|p| { let o = bot::orders(&g, p, false, level, &mut rng); g.set_orders(p, &o, false); });
+                (0..n).for_each(|p| bot::answer(&mut g, p, level, &mut rng));
+                crises += g.event().crisis().is_some() as i32;
+                g.resolve();
+                lost += g.log.iter().any(|l| l.k == "crisis_no") as i32;
+                for w in &g.city_why { *why.entry(w.0).or_insert(0) += w.1 }
+                (mean, weeks, min) = (mean + g.city, weeks + 1, min.min(g.city));
+            }
+            (low, end, fall) = (low + min, end + g.city, fall + (g.city <= 0) as i32);
+        }
+        println!("health {rounds} weeks {n} players level {level}: mean {:.1}, lowest {:.1}, end {:.1}, bankrupt {}%, crises lost {}% of {crises}, {why:?}", mean as f32 / weeks as f32, low as f32 / games as f32, end as f32 / games as f32, fall * 100 / games as i32, lost * 100 / crises.max(1));
+    }
 }

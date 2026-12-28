@@ -32,13 +32,11 @@ impl Game {
             }
         }
     }
-    /// The real secrets of `t`; false evidence only fools for a while, so it is not written down.
-    pub(super) fn evidence(&self, t: usize) -> Vec<(&'static str, u32)> {
-        self.players[t].dirt.iter().copied().filter(|d| d.0 != "planted").collect()
-    }
     /// Do the secrets found still count? They end in public: a confession, a trial, money given back.
+    /// The police want such a proof. A deputy can use the file of the candidate.
     pub fn proof(&self, p: usize, t: usize) -> bool {
-        self.players[p].files.iter().any(|f| f.p as usize == t && !f.dirt.is_empty()) && self.players[t].real() > 0
+        let real = |d: &(&'static str, u32)| d.0 != "planted" && self.players[t].dirt.contains(d);
+        [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.dirt.iter().any(real)))
     }
 
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.

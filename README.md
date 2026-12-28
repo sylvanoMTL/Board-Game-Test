@@ -43,9 +43,10 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
-- **Two election rounds** (3 players or more): at two thirds of the campaign, the best 2 to 4 qualify, and a quarter of their voters hesitate again. Half of the voters of the others choose a finalist with close ideas. The eliminated can join a finalist.
+- **Two election rounds** (3 players or more): at two thirds of the campaign, more than half of the votes cast wins at once. Otherwise the best 2 to 4 qualify, and a quarter of their voters hesitate again. Half of the voters of the others choose a finalist with close ideas. The eliminated can join a finalist.
 - **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
-- Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
+- Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them. The city’s health drops with failed crises, skeletons made public and corruption cases; it only heals when people help in a quiet week.
+- **Step by step**: an action that needs another one first is greyed out and says so, for example the police need a proof. Planning is live, first come first served: two skeletons in a closet, two players can dig.
 - Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.

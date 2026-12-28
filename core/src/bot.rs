@@ -43,6 +43,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     // Everybody does their share in a crisis: people make the difference.
     let n = g.active().len().max(1) as i32;
     let share = (g.need() + n) / (2 * n);
+    // But some count on the others, unless the city is in danger.
+    let lazy = g.city > 5 && g.need() > 0 && rng.below(100) < [8, 20, 20][level.min(2)];
+    let share = if lazy { 0 } else { share };
     for _ in 0..share {
         let o = Order { a: Act::Serve, t: 0 };
         if !me.press && (level < 2 || g.city < 8) && g.allowed(p, &list, o, linked) {
@@ -53,7 +56,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mut options: Vec<(i32, Order)> = vec![];
         let mut add = |score: i32, a: Act, t: usize| {
             let o = Order { a, t: t as u8 };
-            if g.allowed(p, &list, o, linked) {
+            // Not what the candidate refused.
+            if me.idea != Some((o, Some(false))) && g.allowed(p, &list, o, linked) {
                 options.push((score, o));
             }
         };
@@ -123,8 +127,12 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
         add(me.secrets * 3 + (g.event() == Event::Audit && me.secrets > 0) as i32 * 6, Act::Clean, 0);
         let danger = 10 - g.city;
+        // With a proof, the police find something.
+        for t in 0..g.players.len() {
+            add([4, 9, 12][level.min(2)], Act::Raid, t);
+        }
         // Even easy bots care about the city.
-        let serve = if g.need() > 0 { 9 + danger + (noise as i32 / 40).min(6) } else { danger - 2 };
+        let serve = if g.need() > 0 { 9 + danger + (noise as i32 / 40).min(6) - lazy as i32 * 40 } else if g.city < 6 { danger * 3 } else { danger * 2 - 2 };
         let already = list.iter().filter(|o| o.a == Act::Serve).count() as i32;
         add(serve - already * 5, Act::Serve, 0);
         add(3, Act::Export, 0);
@@ -200,6 +208,16 @@ fn target(g: &Game, p: usize, rng: &mut Rng) -> Option<usize> {
 
 /// A deputy suggests something to the candidate, who decides.
 pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
+    // Work for the candidate comes before fights: where the race is close, or where nobody knocks on doors yet.
+    if let Some(b) = g.players[p].boss.filter(|_| rng.below(100) < 60) {
+        let close = |d: usize| (0..g.players.len()).filter(|&q| q != b as usize).map(|q| g.districts[d].share[q]).max().unwrap_or(0) - g.districts[d].share[b as usize];
+        let best = (0..g.districts.len()).min_by_key(|&d| (close(d).abs() + rng.below(60) as i32, d)).unwrap_or(0);
+        let work = [Act::Campaign, Act::Recruit].map(|a| Order { a, t: best as u8 });
+        if let Some(o) = work.into_iter().find(|&o| g.allowed(p, &[], o, linked)) {
+            g.players[p].idea = Some((o, None));
+            return;
+        }
+    }
     let t = target(g, p, rng);
     let mut acts = [Act::Raid, Act::Fan, Act::Dig, Act::Probe, Act::Smear, Act::Frame];
     rng.shuffle(&mut acts);
@@ -245,12 +263,11 @@ pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
         }
         let week = g.round + 2;
         if g.players[p].plot.map_or(true, |x| x.1 <= g.round) {
-            let acts = [Act::Dig, Act::Probe, Act::Smear, Act::Raid, Act::Frame];
-            let a = acts[rng.below(if level == 0 { 2 } else { 5 })];
-            let able = a != Act::Raid || g.owned(p as u8, Some(WORKS)) > 0;
+            let acts = [Act::Dig, Act::Probe, Act::Smear, Act::Frame];
+            let a = acts[rng.below(if level == 0 { 2 } else { 4 })];
             // Too many secrets already: no more dirty work.
             let safe = g.players[p].secrets < 2 || matches!(a, Act::Dig | Act::Probe);
-            let keen = able && safe && week > quiet(g.rounds) && week <= g.rounds && rng.below(100) < [30, 60, 85][level.min(2)];
+            let keen = safe && week > quiet(g.rounds) && week <= g.rounds && rng.below(100) < [30, 60, 85][level.min(2)];
             let t = target(g, p, rng);
             // What is due this week stays known until it happens.
             let next = t.filter(|_| keen).map(|t| (Order { a, t: t as u8 }, week));
