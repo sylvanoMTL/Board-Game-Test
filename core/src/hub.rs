@@ -22,12 +22,16 @@ enum Msg {
     Start,
     Orders { list: Vec<Order>, ready: bool },
     Themes { list: Vec<u8> },
-    Swap { t: u8 },
+    Swap { old: Option<u8>, t: u8 },
     /// Yes or no to what deputy `p` suggests.
     Idea { p: usize, yes: bool },
     Bones { list: Vec<u8> },
-    /// Yes to the pact offered by `from`, or no to all.
-    Answer { from: Option<u8> },
+    /// Before the week: the answer to a proposal (the one who leads chooses a common theme if there is none),
+    /// that choice alone, a promise to keep or not, and the visitor.
+    Answer { from: u8, yes: bool, theme: Option<u8> },
+    Choose { p: usize, theme: u8 },
+    Keep { yes: bool },
+    Visit { yes: bool },
     Next,
     Say { k: u8, t: Option<u8> },
     Final,
@@ -78,7 +82,6 @@ struct Member {
 enum Phase {
     Draft, // themes are chosen one by one
     Plan,
-    Offers, // pact offers wait for an answer
     Report,
     Over,
 }
@@ -171,10 +174,10 @@ impl Hub {
                     }
                 }
             }
-            Msg::Swap { t: x } => {
+            Msg::Swap { old, t: x } => {
                 if let Some((t, p)) = room.members[me].seat {
                     if room.tables[t].phase == Phase::Plan {
-                        room.tables[t].game.swap(p, x);
+                        room.tables[t].game.swap(p, old, x);
                     }
                 }
             }
@@ -191,15 +194,15 @@ impl Hub {
                     room.tables[t].game.set_bones(p, &list);
                 }
             }
-            Msg::Answer { from } => {
-                if let Some((t, p)) = room.members[me].seat {
-                    let table = &mut room.tables[t];
-                    if table.phase == Phase::Offers && !table.ready[p] {
-                        if let Some(f) = from {
-                            table.game.accept(f, p as u8);
-                        }
-                        table.ready[p] = true;
-                    }
+            Msg::Answer { .. } | Msg::Choose { .. } | Msg::Keep { .. } | Msg::Visit { .. } => {
+                let Some((t, p)) = room.members[me].seat.filter(|s| room.tables[s.0].phase == Phase::Plan) else { return };
+                let game = &mut room.tables[t].game;
+                match msg {
+                    Msg::Answer { from, yes, theme } => game.reply(p, from, yes, theme),
+                    Msg::Choose { p: other, theme } => game.choose(p, other, theme),
+                    Msg::Keep { yes } => game.keep(p, yes),
+                    Msg::Visit { yes } => game.receive_visit(p, yes),
+                    _ => {}
                 }
             }
             Msg::Next => {
@@ -325,6 +328,7 @@ impl Hub {
             let humans: Vec<usize> =
                 room.members.iter().filter(|m| m.conn.is_some()).filter_map(|m| m.seat).filter(|s| s.0 == t).map(|s| s.1).collect();
             let table = &mut room.tables[t];
+            table.game.people = (0..table.game.players.len()).map(|p| humans.contains(&p)).collect();
             // Bots choose after a moment, people have 20 seconds.
             while let (Phase::Draft, Some(p)) = (table.phase, table.game.draft.first().map(|&p| p as usize)) {
                 let human = humans.contains(&p);
@@ -356,7 +360,8 @@ impl Hub {
             }
             changed = true;
             if table.phase == Phase::Report {
-                table.plan(now, room.set.secs);
+                // A little more time for the visitors and the proposals.
+                table.plan(now, if room.set.secs == 0 { 0 } else { room.set.secs + 15 });
                 continue;
             }
             if table.phase == Phase::Plan {
@@ -371,13 +376,6 @@ impl Hub {
                 }
                 for &p in &bots {
                     bot::answer(&mut table.game, p, room.set.level, &mut self.rng);
-                }
-                let asked: Vec<usize> = table.game.offers().iter().map(|o| o.1 as usize).filter(|p| humans.contains(p)).collect();
-                if !asked.is_empty() {
-                    table.phase = Phase::Offers;
-                    table.ready = (0..table.game.players.len()).map(|p| !asked.contains(&p)).collect();
-                    table.deadline = if room.set.secs == 0 { None } else { Some(now + 15_000) };
-                    continue;
                 }
             }
             table.game.resolve();
@@ -440,7 +438,7 @@ impl Hub {
                     .collect();
                 json!({
                     "id": t, "city": x.city, "says": x.says, "ready": x.ready, "human": on,
-                    "phase": match x.phase { Phase::Draft => "draft", Phase::Plan => "plan", Phase::Offers => "offers", Phase::Report => "report", Phase::Over => "over" },
+                    "phase": match x.phase { Phase::Draft => "draft", Phase::Plan => "plan", Phase::Report => "report", Phase::Over => "over" },
                     "left": x.deadline.map(|d| d.saturating_sub(now)),
                     "game": x.game.view(p, room.linked()),
                 })

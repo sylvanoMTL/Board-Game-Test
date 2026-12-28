@@ -57,7 +57,10 @@ fn round_ends_when_all_are_ready_or_time_is_up() {
     assert_eq!(n.last[&1]["table"]["phase"], "report");
     n.wait(30_000);
     assert_eq!(n.last[&1]["table"]["phase"], "plan");
+    // A minute, and 15 seconds for visitors and proposals.
     n.wait(61_000);
+    assert_eq!(n.last[&1]["table"]["phase"], "plan");
+    n.wait(15_000);
     assert_eq!(n.last[&1]["table"]["phase"], "report");
 }
 
@@ -119,22 +122,34 @@ fn a_pact_offer_waits_for_an_answer() {
     }
     let seat = |n: &Net, c: u64| n.last[&c]["table"]["game"]["me"].as_u64().unwrap();
     let (one, two) = (seat(&n, 1), seat(&n, 2));
-    for yes in [false, true] {
-        // Player 3 is refused, then player 1 is accepted.
-        let (from, c) = if yes { (one, 1) } else { (seat(&n, 3), 3) };
-        for i in 1..=3 {
-            let list = if i == c { json!([{"a":"pact","t":two}, {"a":"serve","t":0}]) } else { json!([{"a":"serve","t":0}, {"a":"serve","t":0}]) };
-            n.send(i, json!({"m":"orders","list":list,"ready":true}));
-        }
-        assert_eq!(n.last[&2]["table"]["phase"], "offers");
-        assert_eq!(n.last[&2]["table"]["game"]["offers"][0]["p"], json!(from));
-        assert_eq!(n.last[&1]["table"]["game"]["offers"], json!([]), "only the person asked can see it");
-        n.send(2, json!({"m":"answer","from": if yes { json!(from) } else { Value::Null }}));
-        assert_eq!(n.last[&2]["table"]["phase"], "report");
-        let log = n.last[&2]["table"]["game"]["log"].to_string();
-        assert!(log.contains(if yes { "\"join\"" } else { "\"pact_no\"" }));
-        n.wait(30_000);
+    // Two proposals in the same week: each has its own answer, before the next one.
+    let three = seat(&n, 3);
+    for i in 1..=3 {
+        let list = if i != 2 { json!([{"a":"pact","t":two}, {"a":"serve","t":0}]) } else { json!([{"a":"serve","t":0}, {"a":"serve","t":0}]) };
+        n.send(i, json!({"m":"orders","list":list,"ready":true}));
     }
+    assert_eq!(n.last[&2]["table"]["phase"], "report");
+    (1..=3).for_each(|i| n.send(i, json!({"m":"next"})));
+    assert_eq!(n.last[&2]["table"]["phase"], "plan");
+    let desk = |n: &Net, c: u64| n.last[&c]["table"]["game"]["desk"].clone();
+    assert_eq!(desk(&n, 2)["letters"].as_array().unwrap().len(), 2);
+    assert_eq!(desk(&n, 1)["letters"], json!([]), "only the person asked can see it");
+    n.send(2, json!({"m":"answer","from":three,"yes":false,"theme":null}));
+    assert_eq!(desk(&n, 2)["letters"].as_array().unwrap().len(), 1);
+    // The one who stays chooses the common theme when there is none.
+    let theme = desk(&n, 2)["letters"][0]["bridges"].get(0).cloned().unwrap_or(Value::Null);
+    n.send(2, json!({"m":"answer","from":one,"yes":true,"theme":theme}));
+    assert_eq!(desk(&n, 2)["letters"], json!([]));
+    if !theme.is_null() {
+        for c in [1, 2] {
+            let g = &n.last[&c]["table"]["game"];
+            assert!(g["players"][seat(&n, c) as usize]["themes"].as_array().unwrap().contains(&theme), "the other follows");
+            assert_eq!(g["max"], 3, "it takes one action from both");
+        }
+    }
+    (1..=3).for_each(|i| n.send(i, json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true})));
+    let log = n.last[&2]["table"]["game"]["log"].to_string();
+    assert!(log.contains("\"join\"") && log.contains("\"pact_no\""), "{log}");
 }
 
 /// A deputy who wins starts the next campaign with an advantage.
@@ -158,7 +173,6 @@ fn deputies_gain_experience() {
             }
             match t["phase"].as_str().unwrap() {
                 "plan" => n.send(1, json!({"m":"orders","list":[{"a":"pact","t":to}],"ready":true})),
-                "offers" => n.send(1, json!({"m":"answer","from":null})),
                 _ => n.send(1, json!({"m":"next"})),
             }
         }

@@ -4,6 +4,9 @@ use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod talks;
+pub use talks::*;
+
 pub const CORP: u8 = 255; // Meridian, the automatic rival
 pub const PRESS_ORDERS: usize = 2; // actions per round for the press
 pub const COMEBACK: i32 = 5; // credibility needed to run again
@@ -52,6 +55,8 @@ pub enum Act {
     Probe,
     Pact,   // stand down for somebody and become their deputy
     Invite, // ask somebody to stand down for you
+    Promise, // cooperate, and stand down for them later
+    Trust,   // cooperate, and they stand down for you later
     Smear, // fake rumour: votes lost now
     Frame, // fake scandal: plants a secret
     Raid,  // police search
@@ -102,13 +107,18 @@ impl Act {
     pub fn attack(self) -> bool {
         matches!(self, Act::Probe | Act::Smear | Act::Frame | Act::Raid | Act::Fan | Act::Check | Act::Dig | Act::Rig)
     }
+    /// A proposal to another candidate.
+    pub fn talk(self) -> bool {
+        matches!(self, Act::Pact | Act::Invite | Act::Promise | Act::Trust)
+    }
     /// An answer to a story about yourself.
     pub fn answer(self) -> bool {
         matches!(self, Act::Hush | Act::Sorry | Act::Deny | Act::Sue)
     }
 }
 
-const ALL_ACTS: [Act; 42] = [
+const ALL_ACTS: [Act; 44] = [
+    Act::Promise, Act::Trust,
     Act::CallOff, Act::Bribe, Act::Confess,
     Act::Foreign,
     Act::Recruit,
@@ -296,6 +306,8 @@ pub struct Player {
     pub hot: bool, // in the headlines since last round
     pub themes: Vec<u8>, // the themes this person holds
     pub swapped: bool,   // already replaced one this week
+    pub busy: u32,       // the week when an agreement takes one action
+    pub visit: Option<Visit>,
     pub bet: Option<u8>, // the theme of the week, kept until changed
     pub doubts: Vec<(u8, u32, String)>, // theme, last week, and why (a word of text.js): nobody believes them
     pub meeting: Option<(u8, u32)>, // hall, week
@@ -490,7 +502,11 @@ pub struct Game {
     pub boom: Option<u8>,      // the theme that explodes this week
     pub deeds: Vec<Deed>,
     pub struck: Option<u8>,    // district of this week's accident
-    pub accepted: Vec<(u8, u8)>, // pact offers accepted this round: from, to
+    pub accepted: Vec<(u8, u8)>, // proposals accepted this week by bots: from, to
+    pub letters: Vec<Letter>,    // proposals to people
+    pub truces: Vec<Truce>,
+    pub people: Vec<bool>,       // who answers before the week; the others are bots
+    early: Vec<(usize, &'static str, i32, i32)>, // votes and money that came before the week
     pub polls: Vec<i32>,       // published votes: approximate, sometimes faked
     pub extra_need: i32,       // trouble sent by another table
     pub free_probe: bool,
@@ -537,7 +553,7 @@ impl Game {
                 hot: false,
                 themes: vec![],
                 doubts: vec![],
-                swapped: false,
+                swapped: false, busy: 0, visit: None,
                 bet: None,
                 meeting: None,
                 fame: 0,
@@ -613,6 +629,10 @@ impl Game {
             deeds: vec![],
             struck: None,
             accepted: vec![],
+            letters: vec![],
+            truces: vec![],
+            people: vec![],
+            early: vec![],
             polls: vec![5; n],
             mode,
             round: 1,
@@ -660,7 +680,7 @@ impl Game {
     pub fn add_press(&mut self, name: String, look: u32) -> usize {
         let mut p = self.players[0].clone();
         p = Player {
-            name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
+            name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
             served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], donors: [0; 4], orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
@@ -767,6 +787,11 @@ impl Game {
     }
 
     /// Can player `p` add order `o` to `list`?
+    /// Actions of `p` this week.
+    pub fn max(&self, p: usize) -> usize {
+        let q = &self.players[p];
+        if q.press { PRESS_ORDERS } else { self.actions - (q.busy == self.round) as usize }
+    }
     pub fn allowed(&self, p: usize, list: &[Order], o: Order, linked: bool) -> bool {
         let me = &self.players[p];
         let t = o.t as usize;
@@ -774,7 +799,7 @@ impl Game {
         let district = t < self.districts.len();
         let same = list.iter().filter(|x| **x == o).count();
         let twice = list.iter().any(|x| x.a == o.a);
-        if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else if me.press { PRESS_ORDERS } else { self.actions } {
+        if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else { self.max(p) } {
             return false;
         }
         if list.iter().map(|x| self.price(p, *x)).sum::<i32>() + self.price(p, o) > me.money {
@@ -842,8 +867,9 @@ impl Game {
             // The police only listen to those who lead a Services district.
             Act::Raid => rival && !twice && self.owned(p as u8, Some(WORKS)) > 0 && !self.has(t, POLICE),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
-            Act::Pact => person && !twice && self.can_join(p, t),
-            Act::Invite => person && !twice && self.can_join(t, p),
+            // One proposal of each kind per week, and one per person.
+            Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
+                && self.possible(&Letter { from: p as u8, to: o.t, kind: o.a, yes: None }),
             // Too late once there is a case.
             Act::Clean => !twice && me.case.is_none(),
             Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
@@ -911,18 +937,26 @@ impl Game {
     /// The theme that `p` can give up: the least useful, but not the one of the week, nor of a meeting.
     pub fn spare(&self, p: usize) -> Option<u8> {
         let q = &self.players[p];
-        let used = |t: u8| q.bet == Some(t) || q.meeting.map_or(false, |m| m.0 % THEMES as u8 == t)
-            || q.orders.iter().any(|o| o.a == Act::Meeting && o.t % THEMES as u8 == t);
+        let used = |t: u8| q.bet == Some(t) || self.tied(p, t);
         q.themes.iter().copied().filter(|&t| q.themes.len() == HOLD && !used(t)).min_by_key(|&t| if self.doubt(p, t).is_some() { -1 } else { self.debate[t as usize] })
     }
-    /// Replace that theme.
-    pub fn swap(&mut self, p: usize, t: u8) {
+    /// A meeting is announced on this theme.
+    pub fn tied(&self, p: usize, t: u8) -> bool {
+        let q = &self.players[p];
+        q.meeting.map_or(false, |m| m.0 % THEMES as u8 == t) || q.orders.iter().any(|o| o.a == Act::Meeting && o.t % THEMES as u8 == t)
+    }
+    /// Replace that theme, or the one that `p` gives up.
+    pub fn swap(&mut self, p: usize, old: Option<u8>, t: u8) {
         let spent: i32 = self.players[p].orders.iter().map(|o| self.price(p, *o)).sum();
-        let Some(old) = self.spare(p).filter(|_| self.free(p, t)) else { return };
+        let old = old.filter(|&x| self.players[p].themes.len() == HOLD && self.players[p].themes.contains(&x) && !self.tied(p, x)).or(self.spare(p));
+        let Some(old) = old.filter(|_| self.free(p, t)) else { return };
         let q = &mut self.players[p];
         if !q.swapped && q.money - spent >= SWAP {
             q.themes.iter_mut().filter(|x| **x == old).for_each(|x| *x = t);
             (q.money, q.swapped) = (q.money - SWAP, true);
+            if q.bet == Some(old) {
+                q.bet = Some(t);
+            }
         }
     }
     /// What people see: from 0 to 5.
@@ -1177,7 +1211,7 @@ impl Game {
     pub fn can_join(&self, p: usize, t: usize) -> bool {
         let (a, b) = (&self.players[p], &self.players[t]);
         let runoff = self.first_vote().map_or(false, |v| self.round > v);
-        self.mode == Mode::Rivals && p != t && !b.press && self.round > quiet(self.rounds) && self.round < self.rounds
+        self.mode == Mode::Rivals && p != t && !b.press && self.round > quiet(self.rounds) && self.round <= self.rounds
             && if a.press { a.boss.is_none() && a.pool > 0 } else { self.active().len() > 2 }
             && self.deputies(t).len() < 2 + runoff as usize
     }
@@ -1191,8 +1225,9 @@ impl Game {
     }
 
     /// `p` stands down: some voters follow, the others hesitate again.
-    fn join(&mut self, p: usize, t: usize) {
-        let (rate, votes) = self.transfer(p, t);
+    fn join(&mut self, p: usize, t: usize, more: i32) {
+        let rate = (self.transfer(p, t).0 + more).min(95);
+        let votes = if self.players[p].press { self.players[p].pool } else { self.players[p].votes.max(0) } * rate / 100;
         let mut moved = 0;
         let lost = if self.players[p].press { 0 } else { self.players[p].votes - votes };
         self.players[t].votes += votes;
@@ -1352,22 +1387,6 @@ impl Game {
         self.corp_votes = self.corp_votes * most / sum;
     }
 
-    /// Proposals that are waiting for a yes or a no: (from, to, the one asked would stand down).
-    pub fn offers(&self) -> Vec<(u8, u8, bool)> {
-        let all: Vec<(u8, u8, bool)> = (0..self.players.len())
-            .flat_map(|p| self.players[p].orders.iter().filter(|o| matches!(o.a, Act::Pact | Act::Invite)).map(move |o| (p as u8, o.t, o.a == Act::Invite)))
-            .collect();
-        // No need to ask when both want the same thing.
-        all.iter().copied().filter(|&(p, t, i)| !all.contains(&(t, p, !i))).collect()
-    }
-
-    /// One proposal can be accepted per week; accepting costs no action.
-    pub fn accept(&mut self, from: u8, to: u8) {
-        if self.offers().iter().any(|o| (o.0, o.1) == (from, to)) && !self.accepted.iter().any(|a| a.1 == to) {
-            self.accepted.push((from, to));
-        }
-    }
-
     fn say(&mut self, k: &'static str, p: Option<usize>, t: Option<usize>, n: i32) {
         let u = |x: usize| x.min(255) as u8;
         self.log.push(Line { k, p: p.map(u), t: t.map(u), n });
@@ -1417,6 +1436,9 @@ impl Game {
         }
         self.city_was = self.city;
         self.snap = self.players.iter().map(|p| (p.votes, p.money)).collect();
+        for (p, why, votes, money) in std::mem::take(&mut self.early) {
+            self.ledger[p].push((why, votes, money));
+        }
         // Already paid during the week.
         for p in 0..self.players.len() {
             if self.players[p].swapped {
@@ -1858,23 +1880,7 @@ impl Game {
 
         self.book("scandal");
         // 7. Those who stand down, when both agree.
-        let yes = std::mem::take(&mut self.accepted);
-        for (p, t) in with(Act::Pact) {
-            let agreed = yes.contains(&(p as u8, t as u8)) || all.contains(&(t, Order { a: Act::Invite, t: p as u8 }));
-            if agreed && self.can_join(p, t) {
-                self.join(p, t);
-            } else {
-                self.say("pact_no", Some(p), Some(t), 0);
-            }
-        }
-        for (p, t) in with(Act::Invite) {
-            if yes.contains(&(p as u8, t as u8)) && self.can_join(t, p) {
-                self.join(t, p);
-            } else if self.players[t].boss != Some(p as u8) {
-                self.say("invite_no", Some(p), Some(t), 0);
-            }
-        }
-        self.book("join");
+        self.talks();
         for p in self.active() {
             let team = self.deputies(p);
             self.players[p].pacts += !team.is_empty() as i32;
@@ -2229,6 +2235,7 @@ impl Game {
                 self.struck = Some(self.rng.below(self.districts.len()) as u8);
             }
             self.aim_corp();
+            self.visits();
             for r in std::mem::take(&mut self.inbox) {
                 self.receive(r);
             }
@@ -2448,11 +2455,12 @@ impl Game {
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let exact = i == me || over || self.players[me].informed || self.has(me, UNIVERSITY);
+                let exact = i == me || over || self.players[me].informed || self.truce(me).map_or(false, |t| [t.lead, t.other].contains(&(i as u8))) || self.has(me, UNIVERSITY);
                 let mut v = json!({
                     "name": p.name, "look": p.look, "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
                     "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
+                    "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
                     "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(),
                 });
                 if self.side(i) == self.side(me) {
@@ -2486,7 +2494,7 @@ impl Game {
         let mut can = vec![];
         for a in ALL_ACTS {
             for t in 0..if a == Act::Meeting { 3 * THEMES } else { self.districts.len().max(self.players.len()).max(THEMES) } {
-                let single = !matches!(a, Act::Dig | Act::Meeting | Act::Posters | Act::Donor | Act::Kickback | Act::Recruit | Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Invite | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
+                let single = !matches!(a, Act::Dig | Act::Meeting | Act::Posters | Act::Donor | Act::Kickback | Act::Recruit | Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Invite | Act::Promise | Act::Trust | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
                 if !(single && t > 0) && self.allowed(me, orders, Order { a, t: t as u8 }, linked) {
                     can.push(json!([a, t]));
                 }
@@ -2517,25 +2525,21 @@ impl Game {
         let price = |a: Act| self.price(me, Order { a, t: 0 });
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
-            "can": can, "max": if self.players[me].press { PRESS_ORDERS } else { self.actions },
+            "can": can, "max": self.max(me),
             "ally_orders": ally_orders, "first_vote": self.first_vote(), "seats": self.seats(),
             "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "quiet": quiet(self.rounds),
             "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),
             "draft": self.draft, "share": SHARE, "swap": SWAP, "swapped": self.players[me].swapped,
-            "strings": STRINGS, "debate": (0..THEMES).map(|t| self.level(t)).collect::<Vec<_>>(), "spare": self.spare(me), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
+            "strings": STRINGS, "debate": (0..THEMES).map(|t| self.level(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.filter(|_| foresee),
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
             "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
-            "offers": self.offers().iter().filter(|o| o.1 as usize == me).map(|o| {
-                let (rate, votes) = if o.2 { self.transfer(me, o.0 as usize) } else { self.transfer(o.0 as usize, me) };
-                json!({"p": o.0, "invite": o.2, "rate": rate, "votes": votes, "money": if o.2 { 0 } else { self.players[o.0 as usize].money / 2 }})
-            }).collect::<Vec<_>>(),
+            "desk": self.desk(me),
             "rates": (0..self.players.len()).map(|t| self.transfer(me, t)).collect::<Vec<_>>(),
             "aid": self.aid.iter().filter(|a| self.side(a.p as usize) == team).collect::<Vec<_>>(), "help": HELP,
             "electors": self.electors, "undecided": self.undecided(),
-            "asked": self.offers().iter().any(|o| o.0 as usize == me),
             "bonus": self.agenda_bonus(), "block": self.block(me as u8),
             "cash": self.players[me].money - orders.iter().map(|o| self.price(me, *o)).sum::<i32>(),
             "price": {"dig": price(Act::Dig), "expert": price(Act::Expert), "agent": price(Act::Agent), "meeting": HALLS.map(|h| h.0), "propaganda": price(Act::Propaganda), "foreign": price(Act::Foreign), "posters": POSTERS.map(|x| x.0), "campaign": price(Act::Campaign), "recruit": price(Act::Recruit), "block": price(Act::Block), "probe": price(Act::Probe),

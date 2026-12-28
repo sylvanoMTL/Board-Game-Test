@@ -30,7 +30,10 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Meetings** are booked 1 to 3 weeks ahead, on one of your themes. A full hall brings votes and makes the theme more popular; an empty one harms both.
 - **Contradictions**: after a proven scandal, a skeleton in the papers or a gift from a company, nobody believes a candidate on some themes for a while. An ecologist with a huge SUV gets laughed at. The game always warns before booking.
 - **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
-- **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Companies** give money, legally or as illegal commissions that leave secrets.
+- **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Donors** are legal: only the districts you lead, and bigger ones when you build there.
+- **Dirty money** pays more but leaves secrets. When somebody finds them, a **case** starts: press, police, judge, trial. Pay everybody for several weeks, confess early, or risk your career.
+- **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
+- **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. A refusal costs votes to the one who asked.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
@@ -39,7 +42,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them.
 - Events are announced one week ahead, so you can plan for them.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
-- **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses.
+- **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.
 - With **several cities**, scandals and crises spill over, and the best players meet in a grand final where all the others are the press.
 

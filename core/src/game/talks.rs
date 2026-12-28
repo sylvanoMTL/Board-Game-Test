@@ -1,0 +1,318 @@
+//! Before each week: a visitor, proposals between candidates, and promises to keep or not.
+use super::*;
+
+/// Chances of a visit each week, in 100: an honest gift, a shady deal, a petition.
+const VISITS: [i32; 3] = [35, 30, 15];
+/// The theme that the companies of each sector like. They fear the one of GIFT.
+const LIKES: [u8; 4] = [0, 9, 14, 4];
+/// An agreement: votes for both, and heat for their common themes.
+const AGREE: (i32, i32) = (3, 10);
+/// A refusal: votes that go from the one refused to the one who refuses.
+const REFUSE: i32 = 2;
+/// Each week, the one who will stay pays this to the one who promised to stand down.
+const SUPPORT: i32 = 2;
+/// A broken promise costs this share of the votes, in percent. A kept one brings more voters.
+const BROKEN: i32 = 10;
+const KEPT: i32 = 15;
+
+/// Somebody at the door. Kinds: gift, shady, petition.
+#[derive(Clone, Serialize)]
+pub struct Visit {
+    pub kind: &'static str,
+    pub d: u8, // their district
+    pub theme: u8,
+    pub against: Option<u8>, // the theme they do not like
+    pub money: i32,
+    pub votes: i32,
+    pub yes: Option<bool>,
+}
+
+/// A proposal, on the desk of `to`.
+#[derive(Clone, Copy)]
+pub struct Letter {
+    pub from: u8,
+    pub to: u8,
+    pub kind: Act, // Pact, Invite: now. Promise, Trust: later.
+    pub yes: Option<bool>,
+}
+impl Letter {
+    /// The one who stays a candidate, and the one who stands down.
+    pub fn sides(&self) -> (usize, usize) {
+        let (a, b) = (self.from as usize, self.to as usize);
+        if matches!(self.kind, Act::Pact | Act::Promise) { (b, a) } else { (a, b) }
+    }
+    fn later(&self) -> bool {
+        matches!(self.kind, Act::Promise | Act::Trust)
+    }
+}
+
+/// `other` promised to stand down for `lead` in week `due`.
+#[derive(Clone, Serialize)]
+pub struct Truce {
+    pub lead: u8,
+    pub other: u8,
+    pub due: u32,
+    pub keep: Option<bool>,
+}
+
+impl Game {
+    pub fn common(&self, a: usize, b: usize) -> Vec<u8> {
+        self.players[a].themes.iter().copied().filter(|t| self.players[b].themes.contains(t)).collect()
+    }
+    /// Themes that `lead` can choose so that both share one: `other` follows.
+    pub fn bridges(&self, lead: usize, other: usize) -> Vec<u8> {
+        let list: Vec<u8> = self.players[lead].themes.iter().copied().filter(|&t| self.free(other, t)).collect();
+        if !list.is_empty() {
+            return list;
+        }
+        (0..THEMES as u8).filter(|t| self.active().iter().all(|&p| !self.players[p].themes.contains(t))).collect()
+    }
+    /// No alliance without a common theme, but one can be found. Journalists have none.
+    fn close(&self, lead: usize, other: usize) -> bool {
+        self.players[other].press || !self.common(lead, other).is_empty() || !self.bridges(lead, other).is_empty()
+    }
+    /// When promises have to be kept: at the next vote.
+    pub fn due(&self) -> u32 {
+        self.first_vote().filter(|&v| self.round < v).unwrap_or(self.rounds - 1)
+    }
+    pub fn truce(&self, p: usize) -> Option<&Truce> {
+        self.truces.iter().find(|t| t.lead as usize == p || t.other as usize == p)
+    }
+    /// Can this proposal be made, or accepted, now?
+    pub fn possible(&self, l: &Letter) -> bool {
+        let (lead, other) = l.sides();
+        if !self.close(lead, other) {
+            return false;
+        }
+        if l.later() {
+            self.can_join(other, lead) && !self.players[other].press && self.due() > self.round && self.truce(lead).is_none() && self.truce(other).is_none()
+        } else {
+            self.can_join(other, lead)
+        }
+    }
+
+    /// Every proposal among the orders of this week.
+    pub fn asks(&self) -> Vec<Letter> {
+        let list = (0..self.players.len()).flat_map(|p| {
+            self.players[p].orders.iter().filter(|o| o.a.talk()).map(move |o| Letter { from: p as u8, to: o.t, kind: o.a, yes: None })
+        });
+        list.collect()
+    }
+    /// Bots answer at once; people find the proposals before their next week.
+    pub fn accept(&mut self, from: u8, to: u8) {
+        if self.asks().iter().any(|l| (l.from, l.to) == (from, to)) {
+            self.accepted.push((from, to));
+        }
+    }
+
+    /// Both share a theme from now on: `lead` chose it. It takes an action from each.
+    fn align(&mut self, lead: usize, other: usize, theme: Option<u8>, week: u32) {
+        let list = self.bridges(lead, other);
+        let best = list.iter().copied().max_by_key(|&t| self.debate[t as usize]);
+        let Some(t) = theme.filter(|t| list.contains(t)).or(best) else { return };
+        for p in [lead, other] {
+            if !self.players[p].themes.contains(&t) {
+                let worst = |p: usize| {
+                    let q = &self.players[p];
+                    q.themes.iter().copied().filter(|&x| q.meeting.map_or(true, |m| m.0 % THEMES as u8 != x)).min_by_key(|&x| self.debate[x as usize])
+                };
+                let old = self.spare(p).or(worst(p));
+                let q = &mut self.players[p];
+                q.themes.retain(|&x| Some(x) != old);
+                q.themes.push(t);
+                if q.bet == old {
+                    q.bet = Some(t);
+                }
+            }
+            self.players[p].busy = week;
+            // The plan must fit again.
+            let list = std::mem::take(&mut self.players[p].orders);
+            self.set_orders(p, &list, true);
+        }
+    }
+
+    /// The answer of `p` to the proposal of `from`. It cannot be taken back.
+    pub fn reply(&mut self, p: usize, from: u8, yes: bool, theme: Option<u8>) {
+        let Some(i) = self.letters.iter().position(|l| l.to as usize == p && l.from == from && l.yes.is_none()) else { return };
+        let l = self.letters[i];
+        if yes && !self.open(&l) {
+            return;
+        }
+        self.letters[i].yes = Some(yes);
+        let (lead, other) = l.sides();
+        // The one who stays chooses the theme: now, or in their own window.
+        let human = self.people.get(lead).copied().unwrap_or(false);
+        if yes && self.lacks(lead, other) && (lead == p || !human) {
+            self.align(lead, other, theme, self.round);
+        }
+    }
+    fn lacks(&self, lead: usize, other: usize) -> bool {
+        !self.players[other].press && self.common(lead, other).is_empty()
+    }
+    /// Possible, and not against something already accepted.
+    pub fn open(&self, l: &Letter) -> bool {
+        let (lead, other) = l.sides();
+        let agreed: Vec<(usize, usize)> = self.letters.iter().filter(|x| x.yes == Some(true)).map(|x| x.sides()).collect();
+        let promised = self.letters.iter().any(|x| x.yes == Some(true) && x.later() && l.later() && [lead, other].iter().any(|&p| x.sides().0 == p || x.sides().1 == p));
+        self.possible(l) && !promised && !agreed.iter().any(|a| a.1 == other || a.1 == lead || a.0 == other)
+    }
+    /// Agreements that wait for `lead` to choose the common theme.
+    pub fn to_choose(&self, lead: usize) -> Vec<usize> {
+        self.letters.iter().filter(|l| l.yes == Some(true)).map(|l| l.sides()).filter(|&(a, b)| a == lead && self.lacks(a, b)).map(|x| x.1).collect()
+    }
+    pub fn choose(&mut self, lead: usize, other: usize, theme: u8) {
+        if self.to_choose(lead).contains(&other) && self.bridges(lead, other).contains(&theme) {
+            self.align(lead, other, Some(theme), self.round);
+        }
+    }
+    /// Will `p` keep the promise?
+    pub fn keep(&mut self, p: usize, yes: bool) {
+        let now = self.round;
+        self.truces.iter_mut().filter(|t| t.other as usize == p && t.due == now).for_each(|t| t.keep = Some(yes));
+    }
+
+    /// Both agree.
+    fn seal(&mut self, l: &Letter) {
+        if !self.possible(l) {
+            self.say("talk_void", Some(l.from as usize), Some(l.to as usize), 0);
+            return;
+        }
+        let (lead, other) = l.sides();
+        if self.lacks(lead, other) {
+            self.align(lead, other, None, self.round + 1);
+        }
+        for p in [lead, other] {
+            self.players[p].votes += if self.players[p].press { 0 } else { AGREE.0 };
+        }
+        for t in self.common(lead, other) {
+            self.aim[t as usize] += AGREE.1;
+        }
+        if l.later() {
+            let due = self.due();
+            self.truces.push(Truce { lead: lead as u8, other: other as u8, due, keep: None });
+            self.say("truce", Some(other), Some(lead), due as i32);
+        } else {
+            self.join(other, lead, 0);
+        }
+    }
+    fn refuse(&mut self, l: &Letter) {
+        let (a, b) = (l.from as usize, l.to as usize);
+        let lost = if self.players[a].press || self.players[b].press { 0 } else { REFUSE.min(self.players[a].votes.max(0)) };
+        self.players[a].votes -= lost;
+        self.players[b].votes += lost;
+        self.say(match l.kind { Act::Pact => "pact_no", Act::Invite => "invite_no", _ => "truce_no" }, Some(a), Some(b), lost);
+    }
+
+    /// Everything agreed or refused this week.
+    pub(super) fn talks(&mut self) {
+        let yes = std::mem::take(&mut self.accepted);
+        for l in std::mem::take(&mut self.letters) {
+            if l.yes == Some(true) { self.seal(&l) } else { self.refuse(&l) }
+        }
+        let list = self.asks();
+        for (i, l) in list.iter().enumerate() {
+            let same = |x: &Letter| (x.from, x.to) == (l.to, l.from) && x.sides() == l.sides() && x.later() == l.later();
+            // Both proposed the same thing: once is enough.
+            if list[..i].iter().any(same) {
+                continue;
+            }
+            let person = |p: usize| self.people.get(p).copied().unwrap_or(false);
+            let agreed = yes.contains(&(l.from, l.to)) || list.iter().any(same);
+            let (lead, other) = l.sides();
+            if self.round < self.rounds && (person(l.to as usize) && !agreed || agreed && person(lead) && self.lacks(lead, other)) {
+                self.letters.push(Letter { yes: agreed.then_some(true), ..*l });
+            } else if agreed {
+                self.seal(l);
+            } else {
+                self.refuse(l);
+            }
+        }
+        self.book("talks");
+        for t in std::mem::take(&mut self.truces) {
+            let (lead, other) = (t.lead as usize, t.other as usize);
+            if self.players[lead].press || self.players[other].press {
+                continue;
+            }
+            if self.round < t.due {
+                // Each common theme helps both.
+                let n = self.common(lead, other).len() as i32;
+                let pay = SUPPORT.min(self.players[lead].money.max(0));
+                (self.players[lead].votes, self.players[lead].money) = (self.players[lead].votes + n, self.players[lead].money - pay);
+                (self.players[other].votes, self.players[other].money) = (self.players[other].votes + n, self.players[other].money + pay);
+                self.truces.push(t);
+            } else if !self.can_join(other, lead) {
+                self.say("truce_end", Some(other), Some(lead), 0);
+            } else if t.keep == Some(true) {
+                self.join(other, lead, KEPT);
+            } else {
+                let loss = (self.players[other].votes * BROKEN / 100).max(3);
+                self.players[other].votes -= loss;
+                for x in self.common(lead, other) {
+                    self.lose_faith(other, x, DOUBT, "broke".into());
+                }
+                self.say("broke", Some(other), Some(lead), loss);
+            }
+        }
+        self.book("truce");
+    }
+
+    /// Who comes to see each candidate before the new week.
+    pub(super) fn visits(&mut self) {
+        self.players.iter_mut().for_each(|q| q.visit = None);
+        for p in self.active() {
+            let mut roll = self.rng.below(100) as i32;
+            let kind = VISITS.iter().position(|&n| { roll -= n; roll < 0 });
+            let d = self.rng.below(self.districts.len());
+            let (s, level) = (self.districts[d].sector as usize, self.districts[d].level as i32);
+            let own = self.players[p].themes.get(self.rng.below(HOLD)).copied();
+            self.players[p].visit = match (kind, own) {
+                (Some(0), _) => Some(Visit { kind: "gift", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 4 + 2 * level, votes: 0, yes: None }),
+                (Some(1), _) => Some(Visit { kind: "shady", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 16 + 3 * level, votes: 0, yes: None }),
+                (Some(2), Some(t)) => Some(Visit { kind: "petition", d: d as u8, theme: t, against: None, money: -4, votes: 3, yes: None }),
+                _ => None,
+            };
+        }
+    }
+    /// Yes or no to the visitor, once: money and effects come at once.
+    pub fn receive_visit(&mut self, p: usize, yes: bool) {
+        let spent: i32 = self.players[p].orders.iter().map(|o| self.price(p, *o)).sum();
+        let q = &mut self.players[p];
+        let Some(v) = q.visit.as_mut().filter(|v| v.yes.is_none()) else { return };
+        if yes && q.money - spent + v.money.min(0) < 0 {
+            return;
+        }
+        v.yes = Some(yes);
+        if !yes {
+            return;
+        }
+        let v = v.clone();
+        q.money += v.money;
+        q.votes += v.votes;
+        self.early.push((p, "visit", v.votes, v.money));
+        self.aim[v.theme as usize] += 12;
+        if let Some(t) = v.against {
+            match v.kind {
+                // Honest money is public.
+                "gift" if self.players[p].themes.contains(&t) => self.lose_faith(p, t, DOUBT, "big_gift".into()),
+                "shady" => {
+                    self.aim[t as usize] -= 12;
+                    (0..2).for_each(|_| self.hide(p, "visit"));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// What `me` has to settle before the week.
+    pub fn desk(&self, me: usize) -> serde_json::Value {
+        let letters: Vec<_> = self.letters.iter().filter(|l| l.to as usize == me && l.yes.is_none()).map(|l| {
+            let (lead, other) = l.sides();
+            let (rate, votes) = self.transfer(other, lead);
+            json!({"p": l.from, "kind": l.kind, "lead": lead == me, "rate": rate, "votes": votes, "money": self.players[l.from as usize].money / 2,
+                "common": self.common(lead, other), "bridges": if self.lacks(lead, other) { self.bridges(lead, other) } else { vec![] }, "ok": self.open(l)})
+        }).collect();
+        let choose: Vec<_> = self.to_choose(me).into_iter().map(|p| json!({"p": p, "bridges": self.bridges(me, p)})).collect();
+        json!({"letters": letters, "choose": choose, "visit": self.players[me].visit, "truce": self.truce(me),
+            "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "support": SUPPORT, "broken": BROKEN})
+    }
+}

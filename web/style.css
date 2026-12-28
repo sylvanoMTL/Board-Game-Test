@@ -268,3 +268,10 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .bones small { display: block; font-size: 11px; font-weight: 500; color: #6d6a62; } .bones em { font-style: normal; font-weight: 700; color: #b3261e; }
 #sheet > .go:disabled { opacity: 1; background: #eab9b4; }
 .court { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .court span { text-align: center; padding: 6px 2px; border-radius: 8px; background: #f1ecdf; font-size: 14px; color: #6d6a62; } .court .past { background: #f3c9c4; } .court .on { background: #b3261e; color: #fff; font-weight: 700; }
+.themes u { display: none; } #sheet .themes u { display: inline; text-decoration: none; margin-left: 3px; }
+.themes .mine { box-shadow: inset 0 0 0 2px #c9971a; }
+.before { display: flex; justify-content: space-between; margin: 0; padding: 8px 12px; border-radius: 10px; background: #23262e; color: #fffdf5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .chips button { min-height: 40px; padding: 6px 12px; border-radius: 10px; font-weight: 600; } .chips button:disabled { opacity: 1; } .chips .on { box-shadow: inset 0 0 0 3px #23262e; }
+.in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .in2 button { min-height: 56px; } .in2 small { display: block; font-weight: 500; font-size: 13px; }
+@media (min-width: 761px) { #sheet.center { position: fixed; z-index: 6; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px; } }
+@media (max-width: 760px) { #sheet .before { margin-top: 12px; padding-top: 8px !important; } }

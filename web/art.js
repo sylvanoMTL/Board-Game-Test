@@ -50,6 +50,8 @@ const ICONS = {
   block: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
   probe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
   pact: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
+  promise: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
+  trust: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
   fund: '<circle cx="12" cy="12" r="8.500"/><path d="M12 8v8M8 12h8"/>',
   deal: '<path d="M3 8h18v12H3zM9 8V5h6v3M3 13h18"/>',
   clean: '<path d="M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>',

@@ -196,9 +196,11 @@ fn difficulty() {
                 if let Some(t) = g.players[0].themes.iter().copied().max_by_key(|&t| g.level(t as usize)) {
                     g.bet(0, t);
                 }
-                // The person welcomes the first who offers to join.
-                if let Some(o) = g.offers().into_iter().find(|o| o.1 == 0 && !o.2) {
-                    g.accept(o.0, 0);
+                // The person takes honest money, and welcomes the first who offers to join.
+                let honest = g.players[0].visit.as_ref().map_or(false, |v| v.kind == "gift" && !g.players[0].themes.contains(&v.against.unwrap()));
+                g.receive_visit(0, honest);
+                if let Some(o) = g.asks().into_iter().find(|l| l.to == 0 && l.kind == Act::Pact) {
+                    g.accept(o.from, 0);
                 }
                 g.resolve();
                 let v: Vec<_> = g.log.iter().filter(|l| l.k.starts_with("first_")).map(|l| (l.p, l.n)).collect();
@@ -258,8 +260,8 @@ fn themes_are_shared_by_two() {
     assert_eq!((g.players[0].bet, g.players[0].themes.len()), (Some(6), 3), "no fourth theme");
     // The theme of a meeting stays, like the theme of the week.
     g.set_orders(0, &[Order { a: Act::Meeting, t: 7 }], false);
-    g.swap(0, 8);
-    g.swap(0, 9);
+    g.swap(0, None, 8);
+    g.swap(0, None, 9);
     assert_eq!((g.players[0].themes.clone(), g.players[0].money), (vec![8, 7, 6], 18), "once a week");
     let mut rng = Rng(5);
     let mut swaps = 0;
@@ -723,7 +725,7 @@ fn standing_down_moves_voters() {
     // One theme in common, one district: 55 + 10 + 5 percent.
     assert_eq!(g.transfer(1, 0), (70, 21));
     g.set_orders(1, &[o(Act::Pact, 0)], false);
-    assert_eq!(g.offers(), vec![(1, 0, false)]);
+    assert_eq!(g.asks().iter().map(|l| (l.from, l.to)).collect::<Vec<_>>(), [(1, 0)]);
     let mut no = g.clone();
     no.resolve();
     assert!(!no.players[1].press, "nothing happens without a yes");
@@ -734,7 +736,8 @@ fn standing_down_moves_voters() {
     assert!(g.players[0].votes >= 56 && g.undecided() < before + 9);
     assert_eq!((g.districts[5].inf[1], g.districts[5].owner), (0, Some(0)), "the deputy leaves the district");
     let week = g.aid.iter().map(|a| (a.what, a.votes)).collect::<Vec<_>>();
-    assert_eq!(week, vec![("join", 21), ("week", 2)]);
+    // 70% of 33 voters: 30, and 3 who like the agreement.
+    assert_eq!(week, vec![("join", 23), ("week", 2)]);
     assert!(g.allowed(2, &[], o(Act::Pact, 0), false), "a second deputy is welcome");
     // Dirty work leaves no trace on the candidate.
     let mut dirty = g.clone();
@@ -898,14 +901,14 @@ fn scandals_warn_before_they_strike() {
     mute.players[1].secrets = 3;
     mute.players[1].dirt.push(("deal", 2));
     for step in [2, 3] {
-        mute.city = 10;
+        (mute.city, mute.deck) = (10, vec![Event::Boom; 12]);
         mute.resolve();
         assert_eq!(mute.players[1].case.as_ref().unwrap().step, step);
         assert!(court(&mute).0 < 0 && !mute.players[1].press);
     }
     mute.resolve();
     assert!(mute.players[1].press && mute.log.iter().any(|l| l.k == "trial"));
-    assert!(!g.allowed(1, &vec![o(Act::Fund, 0); g.actions], o(Act::Bribe, 0), false));
+    assert!(g.allowed(1, &vec![o(Act::Fund, 0); g.actions], o(Act::Bribe, 0), false), "money, not an action");
     // A false rumour, denied by somebody with clean hands.
     assert!(g.players[2].story.as_ref().unwrap().fake);
     let mut court = g.clone();
@@ -946,9 +949,9 @@ fn bots_make_useful_deputies() {
                 g.set_orders(p, &o, false);
             }
             (1..6).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
-            if let Some(o) = g.offers().into_iter().find(|o| o.1 == 0 && !o.2) {
+            if let Some(o) = g.asks().into_iter().find(|l| l.to == 0 && l.kind == Act::Pact) {
                 first = first.or(Some(g.round));
-                g.accept(o.0, 0);
+                g.accept(o.from, 0);
             }
             g.resolve();
             weeks += g.aid.iter().filter(|a| a.what == "week").count();
@@ -1308,4 +1311,79 @@ fn the_city_without_meridian() {
     }
     println!("undecided at the end: {}% with Meridian, {}% without", open[0] / 200, open[1] / 200);
     assert!(open[1] / 200 < 30);
+}
+
+/// Proposals: a common theme first, then both win; a refusal helps the one who refuses; promises can be broken.
+#[test]
+fn alliances_need_a_common_theme() {
+    let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a: Act, t: usize| Order { a, t: t as u8 };
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 7);
+    (g.round, g.deck, g.people) = (4, vec![Event::Boom; 12], vec![true; 5]);
+    for p in 0..5 {
+        g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (50 + p as i32, 20, vec![0, 5, 10]);
+    }
+    let line = |g: &Game, p: usize, k: &str| g.ledger[p].iter().find(|l| l.0 == k).map_or((0, 0), |l| (l.1, l.2));
+    // 1 and 2 write to 0 in the same week, and 3 writes to 4.
+    g.set_orders(1, &[o(Act::Promise, 0), o(Act::Trust, 0)], false);
+    assert_eq!(g.players[1].orders.len(), 1, "one proposal per person");
+    g.set_orders(2, &[o(Act::Trust, 0)], false);
+    g.set_orders(3, &[o(Act::Invite, 4)], false);
+    g.resolve();
+    assert_eq!(g.letters.len(), 3);
+    // No to the second. Yes to the first: 0 stays, so 0 chooses, and 1 follows, for good.
+    g.reply(0, 2, false, None);
+    let bridges = g.bridges(0, 1);
+    assert_eq!(bridges, g.players[0].themes);
+    g.reply(0, 1, true, Some(bridges[1]));
+    g.reply(0, 1, false, None);
+    assert_eq!(g.common(0, 1), vec![bridges[1]]);
+    assert_eq!((g.max(0), g.max(1), g.max(2)), (g.actions - 1, g.actions - 1, g.actions));
+    assert_eq!((g.players[1].themes.len(), g.letters[0].yes), (3, Some(true)));
+    // 4 says yes, but it is 3 who stays and chooses.
+    g.reply(4, 3, true, None);
+    assert_eq!((g.to_choose(3), g.common(3, 4).len()), (vec![4], 0));
+    let t = g.bridges(3, 4)[0];
+    g.choose(3, 4, t);
+    assert!(g.to_choose(3).is_empty() && g.players[4].themes.contains(&t));
+    g.resolve();
+    assert_eq!((line(&g, 0, "talks").0, line(&g, 1, "talks").0, line(&g, 2, "talks").0), (3 + 2, 3, -2));
+    assert_eq!((g.players[4].boss, g.truces.len()), (Some(3), 1));
+    assert!(g.truce(0).unwrap().due > g.round);
+    // Until the vote: a common theme helps both, and the one who stays pays the other.
+    g.resolve();
+    assert_eq!((line(&g, 0, "truce"), line(&g, 1, "truce")), ((1, -2), (1, 2)));
+    while g.round < g.truce(1).unwrap().due {
+        g.city = 10;
+        g.resolve();
+    }
+    // The promise: kept, or not.
+    for keep in [true, false] {
+        let mut g = g.clone();
+        g.city = 10;
+        let (votes, theme) = (g.players[1].votes, g.common(0, 1)[0]);
+        g.keep(1, keep);
+        g.resolve();
+        assert!(g.truces.is_empty());
+        if keep {
+            assert_eq!(g.players[1].boss, Some(0));
+        } else {
+            assert_eq!(line(&g, 1, "truce").0, -(votes / 10).max(3));
+            assert!(g.doubt(1, theme).is_some() && g.log.iter().any(|l| l.k == "broke"));
+        }
+    }
+    // The visitor: an answer cannot be changed; dirty money leaves secrets.
+    let visit = |kind| Visit { kind, d: 0, theme: 4, against: Some(1), money: 16, votes: 0, yes: None };
+    for (kind, secrets) in [("gift", 0), ("shady", 2)] {
+        let mut g = g.clone();
+        g.players[0].visit = Some(visit(kind));
+        let (cash, heat) = (g.players[0].money, g.aim[4]);
+        g.receive_visit(0, true);
+        g.receive_visit(0, true);
+        assert_eq!((g.players[0].money, g.players[0].secrets, g.aim[4]), (cash + 16, secrets, heat + 12));
+        assert_eq!(g.doubt(0, 1).is_some(), kind == "gift", "honest money is public");
+        g.resolve();
+        assert_eq!(line(&g, 0, "visit"), (0, 16));
+    }
 }

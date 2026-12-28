@@ -10,7 +10,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let lead = g.side(p);
     let level = if me.boss.is_some() && (me.asks || g.players[lead].guest) { 2 } else { level };
     let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
-    let max = if me.press { PRESS_ORDERS } else { (g.actions - rest).max(1) };
+    let max = if me.press { PRESS_ORDERS } else { g.max(p).saturating_sub(rest).max(1) };
     let noise = [900, 560, 50][level.min(2)];
     let mood = rng.below(2) == 0;
     let mut list = vec![];
@@ -84,6 +84,11 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let taste = g.transfer(p, i).0 / 5 - 6 * g.deputies(i).len() as i32 + g.players[i].guest as i32 * 20;
             add(if hopeless { taste } else { -40 }, Act::Pact, i);
             add(if g.polls[i] * 2 < me.votes && g.round * 3 > g.rounds { 6 } else { -40 }, Act::Invite, i);
+            // Cooperate with somebody whose ideas are close; the one behind promises to stand down.
+            // Easy bots only think of the person.
+            let near = g.common(p, i).len() as i32 * 2 + mood as i32 * 3 - 4 - (level == 0 && !g.players[i].guest) as i32 * 90;
+            add(if g.polls[i] > me.votes { near } else { -9 }, Act::Promise, i);
+            add(if g.polls[i] < me.votes { near } else { -9 }, Act::Trust, i);
             // Candidates prepare these long before; a deputy may have to ask first.
             if me.boss.is_some() && !me.asks {
                 add(ahead + 3, Act::Dig, i);
@@ -208,7 +213,7 @@ pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
         // A much better theme is worth its price.
         let (new, old) = (theme(g, p, level, rng), mine.iter().map(|&t| hope(g, p, t)).min().unwrap());
         if level > 0 && hope(g, p, new) > old + 15 && g.players[p].money > 8 && rng.below(2) == 0 {
-            g.swap(p, new);
+            g.swap(p, None, new);
             g.bet(p, new);
         }
         let week = g.round + 2;
@@ -227,13 +232,44 @@ pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
             }
         }
     }
-    let votes = g.players[p].votes;
-    let late = behind(g, p);
-    let yes = g.offers().into_iter().find(|&(f, t, stand_down)| {
-        let theirs = g.polls[f as usize];
-        t as usize == p && (!stand_down || late && votes < theirs || votes * 3 < theirs * 2 && rng.below(3) > 0)
-    });
-    if let Some((from, ..)) = yes {
-        g.accept(from, p as u8);
+    // The visitor: honest money unless it spoils a theme, dirty money when poor and clean.
+    let q = &g.players[p];
+    if let Some(v) = q.visit.clone() {
+        let yes = match v.kind {
+            "gift" => v.against.map_or(true, |t| !q.themes.contains(&t)),
+            "shady" => level > 0 && q.money < 10 && q.secrets == 0 && q.case.is_none(),
+            _ => q.money > 12,
+        };
+        // Easy bots miss half of these chances.
+        g.receive_visit(p, yes && (level > 0 || rng.below(2) == 0));
+    }
+    // A promise to keep, or not.
+    if let Some(t) = g.truce(p).filter(|t| t.other as usize == p && t.due == g.round) {
+        let yes = g.players[p].guest || g.players[p].votes < g.polls[t.lead as usize] && rng.below(100) < [90, 70, 50][level.min(2)];
+        g.keep(p, yes);
+    }
+    // Proposals of this week, and those left by somebody who is away.
+    let old: Vec<Letter> = g.letters.iter().copied().filter(|l| l.to as usize == p && l.yes.is_none()).collect();
+    for l in old {
+        let yes = likes(g, p, &l, rng);
+        g.reply(p, l.from, yes, None);
+    }
+    for l in g.asks().into_iter().filter(|l| l.to as usize == p) {
+        if likes(g, p, &l, rng) {
+            g.accept(l.from, l.to);
+            if l.sides().1 == p {
+                break;
+            }
+        }
+    }
+}
+
+fn likes(g: &Game, p: usize, l: &Letter, rng: &mut Rng) -> bool {
+    let (votes, theirs) = (g.players[p].votes, g.polls[l.from as usize]);
+    match l.kind {
+        Act::Pact => true,
+        Act::Invite => behind(g, p) && votes < theirs || votes * 3 < theirs * 2 && rng.below(3) > 0,
+        Act::Promise => rng.below(10) < 7,
+        _ => votes < theirs && rng.below(10) < 6,
     }
 }
