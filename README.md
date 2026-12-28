@@ -16,6 +16,8 @@ Windows or macOS may warn about an unknown app, and ask to allow the network: ac
 [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test) (free plan) or any host that accepts a `Dockerfile`.
 Do it once, and everybody uses the same web address, with nothing to download.
 
+At the end of a game, **Save the log** keeps what happened each week in a file, with the version of the game and without the names. Useful to report a problem.
+
 ## Rules in one minute
 
 - Everyone secretly chooses **their actions at the same time** (4 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
@@ -26,14 +28,14 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed can end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
-- **Themes**: at the start, everybody takes 3 of the 16 themes, one at a time, and at most 2 candidates share one. People rate each theme from 0 to 5, spread like a bell curve: this is the votes it brings each week. Most popular themes last, some fall, and a weak one may rise. Each week, speak about one of yours, for free, or replace another one. A political scientist sees the changes coming.
+- **Themes**: at the start, everybody takes 3 of the 16 themes, one at a time, and at most 3 candidates share one. People rate each theme from 0 to 5, spread like a bell curve: this is the votes it brings each week. Most popular themes last, some fall, and a weak one may rise. Each week 3 themes come into the spotlight: 6 more votes for a right guess, shared between those who speak about the same theme. Each week, speak about one of yours, for free, or replace another one. A political scientist sees the changes coming.
 - **Meetings** are booked 1 to 3 weeks ahead, on one of your themes. A full hall brings votes and makes the theme more popular; an empty one harms both.
 - **Contradictions**: after a proven scandal, a skeleton in the papers or a gift from a company, nobody believes a candidate on some themes for a while. An ecologist with a huge SUV gets laughed at. The game always warns before booking.
 - **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
 - **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Donors** are legal: only the districts you lead, and bigger ones when you build there.
 - **Dirty money** pays more but leaves secrets. When somebody finds them, a **case** starts: press, police, judge, trial. Pay everybody for several weeks, confess early, or risk your career.
 - **Suspicion** grows every week with your secrets, and always ends in a case. You can slow it down, not stop it. Each conviction makes the next one worse; then a trial means **jail**.
-- **Vendetta**: whoever looks into your affairs gives you one extra action to look into theirs.
+- **Vendetta**: whoever looks into your affairs gives you one extra action to look into theirs, for each attacker, three at most.
 - **Jail**: no votes, no money, no influence, and those you helped lose votes. You can still accuse others before the judge; one false accusation and you are silent for good.
 - **Out of the race**, you keep half of the actions. Support or money for a finalist earns favours: the best helper of the new mayor becomes deputy, and the mayor freely picks one more, promise or not.
 - **Rumours** leave a mark, true or false, until their author goes to jail.
@@ -42,13 +44,14 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Fights**: one place shows who attacked you, what you already did to your target, and the best next blow.
 - **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win 2 money.
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
-- **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. A refusal costs votes to the one who asked.
+- **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. Two people who cooperate do not campaign in each other's districts, but can build there: both win votes and share the money. A refusal costs votes to the one who asked.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
 - **Two election rounds** (3 players or more): at 85% of the campaign, more than half of the votes cast wins at once. Otherwise, as in French cities, everybody with 10% of the votes cast qualifies (always the best two; 25% can be chosen instead), and a quarter of their voters hesitate again. Half of the voters of the others choose a finalist with close ideas. The eliminated can join a finalist.
-- **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
+- **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny (no votes lost today, but lies become secrets) or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them. The city’s health drops with failed crises, skeletons made public and corruption cases; it only heals when people help in a quiet week.
+- **Credibility**: every candidate has it, from 0 to 100%. Scandals, skeletons, trials and broken words lower it, and then campaigns and themes work less well. A barometer shows popularity against credibility.
 - **Storms**: each other kind of attack on the same person in the same week doubles the damage, up to a quarter of their votes. An apology calms it.
 - **Step by step**: an action that needs another one first is greyed out and says so, for example the police need a proof. Planning is live, first come first served: two skeletons in a closet, two players can dig.
 - Events are announced one week ahead, so you can plan for them.

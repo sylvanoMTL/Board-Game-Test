@@ -203,7 +203,7 @@ fn deputies_gain_experience() {
     panic!("no deputy ever won");
 }
 
-/// Three themes each, one at a time, and never three candidates on the same one.
+/// Three themes each, one at a time, and never four candidates on the same one.
 #[test]
 fn themes_are_chosen_in_turn() {
     for (people, bots, secs) in [(2, 0, 60), (3, 5, 60), (2, 6, 0)] {
@@ -218,7 +218,7 @@ fn themes_are_chosen_in_turn() {
             count += 1;
             assert!(count < 200, "it ends");
             let who = (1..=people).find(|c| n.last[c]["table"]["game"]["me"] == now);
-            // Everybody asks for theme 5: only two can get it, and only in their turn.
+            // Everybody asks for theme 5: only three can get it, and only in their turn.
             for c in 1..=people {
                 n.send(c, json!({"m":"themes","list":[5]}));
             }
@@ -227,7 +227,7 @@ fn themes_are_chosen_in_turn() {
                 if let (Some(c), 0) = (who, secs) {
                     let taken = |t: u64| g["players"].as_array().unwrap().iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count();
                     let mine = g["players"][now as usize]["themes"].clone();
-                    let t = (0..16).find(|&t| taken(t) < 2 && !mine.as_array().unwrap().contains(&json!(t))).unwrap();
+                    let t = (0..16).find(|&t| taken(t) < 3 && !mine.as_array().unwrap().contains(&json!(t))).unwrap();
                     n.wait(60_000);
                     assert_eq!(n.last[&c]["table"]["game"]["draft"][0], now, "no timer: we wait for people");
                     n.send(c, json!({"m":"themes","list":[t]}));
@@ -240,8 +240,29 @@ fn themes_are_chosen_in_turn() {
         assert_eq!((turns.len(), &turns[..all]), (3 * all, &back[..]), "one each, then the other way round, and once more");
         let players = n.last[&1]["table"]["game"]["players"].as_array().unwrap().clone();
         for t in 0..16 {
-            assert!(players.iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count() <= 2);
+            assert!(players.iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count() <= 3);
         }
         assert!(players.iter().all(|p| p["themes"].as_array().unwrap().len() == 3));
     }
+}
+
+/// The log tells every secret: never during a game between people, and without their names.
+#[test]
+fn the_log_waits_for_the_end() {
+    let (mut n, _) = net(2, json!({"mode":"rivals","rounds":4,"secs":60,"bots":1,"tables":0}));
+    n.start();
+    n.send(1, json!({"m":"log"}));
+    assert!(n.last[&1]["log"].is_null());
+    while n.last[&1]["table"]["phase"] != "over" { n.wait(5_000) }
+    let weeks = n.last[&1]["table"]["game"]["round"].as_u64().unwrap();
+    n.send(1, json!({"m":"log"}));
+    let log = n.last[&1]["log"].clone();
+    assert_eq!(log["weeks"].as_array().unwrap().len() as u64, weeks);
+    assert!(log["version"].as_str().unwrap().starts_with('v') && log["seats"].as_array().unwrap().len() == 3);
+    assert!(log["weeks"][0]["players"][0]["votes"].is_number() && !log.to_string().contains("P1"));
+    // Alone against bots, at any time.
+    let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":3,"tables":0}));
+    n.start();
+    n.send(1, json!({"m":"log"}));
+    assert_eq!(n.last[&1]["log"]["weeks"], json!([]));
 }

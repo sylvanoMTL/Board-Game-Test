@@ -81,6 +81,15 @@ impl Game {
     pub fn truce(&self, p: usize) -> Option<&Truce> {
         self.truces.iter().find(|t| t.lead as usize == p || t.other as usize == p)
     }
+    /// Do these two cooperate, or play in the same team?
+    pub fn friends(&self, a: usize, b: usize) -> bool {
+        a == b || self.truce(a).map_or(false, |t| [t.lead, t.other].contains(&(b as u8)))
+    }
+    /// A district led by whoever `p` cooperates with: no campaign there, but they can build together.
+    pub fn friendly(&self, p: usize, d: usize) -> bool {
+        let owner = self.districts[d].owner.map(|o| o as usize);
+        owner.map_or(false, |o| o != self.side(p) && self.friends(self.side(p), o))
+    }
     /// Can this proposal be made, or accepted, now?
     pub fn possible(&self, l: &Letter) -> bool {
         let (lead, other) = l.sides();
@@ -225,6 +234,7 @@ impl Game {
                 self.players[a].votes -= lost;
                 self.players[b].votes += if self.players[b].press { 0 } else { REFUSE };
                 self.players[a].fickle += 1;
+                self.believe(a, -BLOW_WORD);
                 if let Some(t) = self.players[a].themes.iter().copied().max_by_key(|&t| self.debate[t as usize]) {
                     self.lose_faith(a, t, DOUBT, "fickle".into());
                 }
@@ -287,6 +297,7 @@ impl Game {
                     self.lose_faith(other, x, DOUBT, "broke".into());
                 }
                 self.say("broke", Some(other), Some(lead), loss);
+                self.believe(other, -BLOW_WORD);
             }
         }
         self.book("truce");

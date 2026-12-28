@@ -35,7 +35,9 @@ pub extern "C" fn poll(now: f64) -> usize {
     HUB.with_borrow_mut(|h| {
         let Some(h) = h else { return 0 };
         h.tick(now as u64);
-        let Some((_, text)) = h.out.drain(..).last() else { return 0 };
+        // A log is asked for once; of the states, only the newest counts.
+        let log = h.out.iter().position(|x| x.1.starts_with("{\"log\"")).map(|i| h.out.remove(i));
+        let Some((_, text)) = log.or_else(|| h.out.drain(..).last()) else { return 0 };
         BUF.with_borrow_mut(|b| *b = text.into_bytes());
         BUF.with_borrow(|b| b.len())
     })

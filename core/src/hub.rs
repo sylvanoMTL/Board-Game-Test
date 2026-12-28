@@ -5,6 +5,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+/// The version, and the exact state of the program when it is known.
+const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"), " ", env!("COMMIT"));
 const MAX_MEMBERS: usize = 64;
 const MAX_ROOMS: usize = 500;
 const TABLE: usize = 8;
@@ -35,6 +37,8 @@ enum Msg {
     Seat { p: usize },
     Visit { yes: bool },
     Next,
+    /// The log of the campaign, once it can no longer help anybody to cheat.
+    Log,
     Say { k: u8, t: Option<u8> },
     Final,
     Lobby,
@@ -110,6 +114,8 @@ struct Table {
     end: Option<u64>, // the deadline, unless everybody is ready before
     ready: Vec<bool>,
     since: Vec<u64>, // ready since when
+    tape: Vec<Value>, // each week: the orders, then what happened
+    seats: Vec<&'static str>, // person, bot
     says: Vec<Value>,
     said: u32,
 }
@@ -229,6 +235,15 @@ impl Hub {
                 let Some((t, p)) = room.members[me].seat else { return };
                 let game = &mut room.tables[t].game;
                 if game.outcome.is_some() { game.appoint(p, other) } else { game.promise(p, other) }
+            }
+            Msg::Log => {
+                let Some((t, _)) = room.members[me].seat else { return };
+                if room.can_log(t) {
+                    let table = &room.tables[t];
+                    let log = json!({"version": VERSION, "settings": room.set, "seats": table.seats, "weeks": table.tape, "end": table.game.outcome});
+                    self.out.push((conn, json!({ "log": log }).to_string()));
+                }
+                return;
             }
             Msg::Next => {
                 if let Some((t, p)) = room.members[me].seat {
@@ -354,6 +369,9 @@ impl Hub {
             let humans: Vec<usize> =
                 room.members.iter().filter(|m| m.conn.is_some()).filter_map(|m| m.seat).filter(|s| s.0 == t).map(|s| s.1).collect();
             let table = &mut room.tables[t];
+            if table.seats.is_empty() {
+                table.seats = (0..table.game.players.len()).map(|p| if humans.contains(&p) { "person" } else { "bot" }).collect();
+            }
             table.game.people = (0..table.game.players.len()).map(|p| humans.contains(&p)).collect();
             // Bots choose after a moment, people have 20 seconds.
             while let (Phase::Draft, Some(p)) = (table.phase, table.game.draft.first().map(|&p| p as usize)) {
@@ -421,7 +439,11 @@ impl Hub {
                     }
                 }
             }
+            let mut week = table.game.record();
+            week["ready"] = json!((0..table.ready.len()).map(|p| table.ready[p].then(|| table.since[p].saturating_sub(table.started) / 1000)).collect::<Vec<_>>());
             table.game.resolve();
+            week["log"] = json!(table.game.log);
+            table.tape.push(week);
             for p in 0..table.game.players.len() {
                 table.game.players[p].idea = None;
                 if !humans.contains(&p) {
@@ -484,11 +506,12 @@ impl Hub {
                     "phase": match x.phase { Phase::Draft => "draft", Phase::Plan => "plan", Phase::Report => "report", Phase::Over => "over" },
                     "quick": if x.phase == Phase::Plan && on.iter().filter(|x| **x).count() > 1 { x.half().saturating_sub(now) } else { 0 },
                     "left": x.deadline.map(|d| d.saturating_sub(now)),
+                    "can_log": room.can_log(t),
                     "game": x.game.view(p, room.linked()),
                 })
             });
             let state = json!({
-                "code": code, "you": i, "host": room.host(), "members": members, "set": room.set,
+                "version": VERSION, "code": code, "you": i, "host": room.host(), "members": members, "set": room.set,
                 "tables": tables, "table": table, "is_final": room.is_final, "can_final": room.can_final(), "all_over": room.over(),
             });
             self.out.push((conn, state.to_string()));
@@ -518,6 +541,10 @@ impl Room {
         }
     }
 
+    /// A log tells every secret: only at the end, or for somebody who plays alone.
+    fn can_log(&self, t: usize) -> bool {
+        self.over() || self.tables[t].game.outcome.is_some() && !self.linked() || self.members.len() == 1
+    }
     /// Share humans and bots between tables of 2 to 8.
     fn start(&mut self, now: u64, rng: &mut Rng) {
         self.members.retain(|m| m.conn.is_some());
@@ -586,7 +613,7 @@ impl Table {
         }
         let ready = vec![false; game.players.len()];
         game.start_draft();
-        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, end: None, since: vec![0; ready.len()], ready, says: vec![], said: 0 }
+        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, end: None, since: vec![0; ready.len()], ready, tape: vec![], seats: vec![], says: vec![], said: 0 }
     }
     /// A theme for `p`, then the next one has their turn.
     fn pick(&mut self, p: usize, x: u8, now: u64) {

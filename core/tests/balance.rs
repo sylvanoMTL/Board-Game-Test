@@ -243,9 +243,9 @@ fn themes_and_polls() {
     // Only the theme that explodes can jump, and the ratings always spread like a bell.
     for _ in 0..6 {
         g.city = 10;
-        let (before, boom) = (g.debate.clone(), g.boom);
+        let (before, boom) = (g.debate.clone(), g.boom.clone());
         g.resolve();
-        assert!((0..THEMES).all(|t| boom == Some(t as u8) || (g.debate[t] - before[t]).abs() <= 45 && (0..=100).contains(&g.debate[t])));
+        assert!((0..THEMES).all(|t| boom.contains(&(t as u8)) || (g.debate[t] - before[t]).abs() <= 45 && (0..=100).contains(&g.debate[t])));
         g.players[0].informed = true;
     }
     // The poll buyer sees the truth, the others only what is published.
@@ -256,14 +256,14 @@ fn themes_and_polls() {
     assert_eq!(g.view(2, false)["players"][1]["exact"], false);
 }
 
-/// Three themes each, shared by two candidates at most; one can be replaced each week.
+/// Three themes each, shared by three candidates at most; one can be replaced each week.
 #[test]
-fn themes_are_shared_by_two() {
+fn themes_are_shared_by_three() {
     let names: Vec<_> = (0..8).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 4);
     g.players[0].money = 20;
-    (0..3).for_each(|p| g.bet(p, 5));
-    assert_eq!((g.players[1].themes.clone(), g.players[2].themes.len(), g.players[2].bet), (vec![5], 0, None));
+    (0..4).for_each(|p| g.bet(p, 5));
+    assert_eq!((g.players[2].themes.clone(), g.players[3].themes.len(), g.players[3].bet), (vec![5], 0, None));
     g.bet(0, 7);
     g.bet(0, 6);
     g.bet(0, 8);
@@ -298,7 +298,7 @@ fn betting_on_themes() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
     g.deck = vec![Event::Boom; 12];
     let won = |g: &Game, p: usize| g.ledger[p].iter().find(|l| l.0 == "themes").map_or(0, |l| l.1);
-    g.boom = Some(7);
+    g.boom = vec![7];
     g.bet(0, 7);
     g.bet(1, 3);
     assert!(g.view(1, false)["boom"].is_null(), "nobody knows, except an expert");
@@ -306,10 +306,18 @@ fn betting_on_themes() {
     g.set_orders(1, &[Order { a: Act::Expert, t: 0 }], false);
     g.resolve();
     assert_eq!((won(&g, 0), won(&g, 1)), (g.level(7) as i32 + 6, g.level(3) as i32));
-    g.boom = Some(2);
+    g.boom = vec![2];
     assert_eq!(g.view(1, false)["boom"], 2);
     assert_eq!(g.view(1, false)["trend"].as_array().unwrap().len(), THEMES);
-    g.boom = None;
+    // Two voices on the same theme share its votes.
+    let mut two = g.clone();
+    (two.boom, two.players[1].themes) = (vec![2], vec![7, 8, 9]);
+    two.bet(0, 7);
+    two.bet(1, 7);
+    two.resolve();
+    let half = (two.level(7) as i32 + 1) / 2;
+    assert_eq!((won(&two, 0), won(&two, 1)), (half, half));
+    g.boom = vec![0];
     (g.debate[1], g.aim[1], g.players[0].themes) = (90, 90, vec![1, 7, 8]);
     g.bet(0, 1);
     // The big donors of a housing district are public: theme 1 sounds like a joke, then people forget.
@@ -374,7 +382,7 @@ fn meetings_are_booked_in_advance() {
     let calm = |g: &mut Game, heat: i32| {
         let mut debate: Vec<i32> = (0..THEMES as i32).map(|t| 10 + 5 * t).collect();
         debate[4] = heat;
-        (g.city, g.boom, g.aim, g.debate) = (10, None, debate.clone(), debate);
+        (g.city, g.boom, g.aim, g.debate) = (10, vec![0], debate.clone(), debate);
         g.players[0].bones = vec![1];
     };
     assert!(!g.allowed(0, &[], hall(0, 5), false), "only on a theme of one's own");
@@ -715,7 +723,7 @@ fn bots_do_not_cheat() {
                 q.orders = vec![Order { a: Act::Clean, t: 0 }];
             }
             // Only levels are public, not the exact heat, the trends or the next explosion.
-            (other.aim, other.boom) = (vec![9; THEMES], Some(3));
+            (other.aim, other.boom) = (vec![9; THEMES], vec![3]);
             for level in 0..3 {
                 let seen = bot::orders(&g, 0, false, level, &mut Rng(rng.0));
                 assert_eq!(seen, bot::orders(&other, 0, false, level, &mut Rng(rng.0)));
@@ -1182,7 +1190,7 @@ fn districts_make_votes() {
             let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
             let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
             let mut rng = Rng(seed);
-            while g.round < 8 {
+            while g.round < 8 && g.outcome.is_none() {
                 (0..n).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
                 g.resolve();
                 g.ledger.iter().flatten().filter(|l| l.1 > 0).for_each(|l| *why.entry(l.0).or_insert(0) += l.1);
@@ -1464,10 +1472,17 @@ fn an_eye_for_an_eye() {
     // 0 digs into the past of 1, who gets one extra action, free against 0.
     g.set_orders(0, &[o(Act::Dig, 1)], false);
     g.resolve();
-    assert_eq!(g.players[1].revenge, Some((0, g.round)));
+    assert_eq!(g.avenge(1), [0]);
     let full = vec![o(Act::Fund, 0); g.actions];
     assert!(g.allowed(1, &full, o(Act::Dig, 0), false) && !g.allowed(1, &full, o(Act::Recruit, 0), false) && !g.allowed(2, &full, o(Act::Dig, 0), false));
     assert_eq!((g.price(1, o(Act::Dig, 0)), g.price(1, o(Act::Dig, 2)) > 0), (0, true));
+    // Two attackers in the same week: two extra actions, but not three.
+    let mut two = g.clone();
+    two.players[1].revenge.push((2, two.round));
+    let one = [&full[..], &[o(Act::Dig, 0)]].concat();
+    assert!(two.allowed(1, &one, o(Act::Probe, 2), false) && !g.allowed(1, &one, o(Act::Probe, 2), false));
+    let both = [&one[..], &[o(Act::Probe, 2)]].concat();
+    assert!(!two.allowed(1, &both, o(Act::Probe, 0), false));
     // The story hurts for a while, even once it is over.
     g.set_orders(1, &[o(Act::Sorry, 0)], false);
     g.resolve();
@@ -1977,4 +1992,105 @@ fn open_until_the_end() {
     let rate = |w: usize| 100 * right[w - 1] / games;
     println!("open: the leader wins, week 4: {}%, 8: {}%, 12: {}%, 16: {}%, 20: {}%, 22: {}%; {:.1} changes of leader", rate(4), rate(8), rate(12), rate(16), rate(20), rate(22), leads as f64 / games as f64);
     assert!(rate(12) < 65, "nothing is decided at half-time");
+}
+
+/// A lie costs nothing today, but it leaves secrets.
+#[test]
+fn lies_are_paid_later() {
+    let after = |a: Act| {
+        let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
+        g.no_corp();
+        while g.round < 6 { g.city = 10; g.resolve() }
+        g.city = 10;
+        g.players[0].votes = 100;
+        g.players[0].bones = vec![12];
+        g.players[1].money = 30;
+        g.set_orders(1, &[Order { a: Act::Dig, t: 0 }], false);
+        g.resolve();
+        assert!(!g.players[0].story.as_ref().unwrap().fake);
+        let was = g.players[0].secrets;
+        g.set_orders(0, &[Order { a, t: 0 }], false);
+        g.resolve();
+        (g.ledger[0].iter().filter(|l| l.0 == "scandal").map(|l| l.1).sum::<i32>(), g.players[0].secrets - was, g.players[0].faith)
+    };
+    let (lie, sorry, silent) = (after(Act::Deny), after(Act::Sorry), after(Act::Fund));
+    assert_eq!((lie.0, lie.1, lie.2), (0, 2, FAITH));
+    assert!(sorry.0 < 0 && sorry.1 == 0 && silent.0 < sorry.0, "{sorry:?} {silent:?}");
+    assert!(silent.2 < sorry.2 && sorry.2 < FAITH, "people remember");
+}
+
+/// What a skeleton costs, at once and later, with the settings of the menu.
+#[test]
+fn price_of_a_skeleton() {
+    let ways = [None, Some(Act::Serve), Some(Act::Sorry), Some(Act::Hush), Some(Act::Deny)];
+    let play = |way: Option<Act>, seed: u64| {
+        let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 24, 44, 6, seed);
+        g.no_corp();
+        let mut rng = Rng(seed);
+        let mut votes = vec![];
+        while g.outcome.is_none() {
+            for p in 0..4 {
+                let mut o = bot::orders(&g, p, false, 2, &mut rng);
+                if p == 0 && g.round == 9 {
+                    o.retain(|x| !x.a.answer());
+                    if let Some(a) = way { o.insert(0, Order { a, t: 0 }) }
+                }
+                if g.round < 9 { o.retain(|x| !(x.a.attack() && x.t == 0)) }
+                g.set_orders(p, &o, false);
+            }
+            (0..4).for_each(|p| bot::answer(&mut g, p, 2, &mut rng));
+            if g.round == 8 {
+                let q = &mut g.players[0];
+                (q.story, q.bones, q.money) = (None, vec![], q.money.max(25));
+                if way.is_some() {
+                    q.bones = vec![12];
+                    g.players[1].money += 9;
+                    g.players[1].orders.push(Order { a: Act::Dig, t: 0 });
+                }
+            }
+            g.resolve();
+            votes.push(g.players[0].votes);
+        }
+        let at = |w: usize| *votes.get(w - 1).unwrap_or(&0);
+        [at(8), at(9), at(12), at(16), 100 * (g.outcome.unwrap().firsts.first() == Some(&0)) as i32]
+    };
+    let mut rows = vec![];
+    for way in ways {
+        let parts: Vec<_> = std::thread::scope(|s| (0..4u64).map(|c| s.spawn(move || (0..150).map(|i| play(way, 4 * i + c)).fold([0; 5], |mut a, r| { (0..5).for_each(|k| a[k] += r[k]); a }))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+        let row: Vec<i32> = (0..5).map(|k| parts.iter().map(|p| p[k]).sum::<i32>() / 600).collect();
+        println!("skeleton, {way:?}: votes week 8: {}, 9: {}, 12: {}, 16: {}, wins {}%", row[0], row[1], row[2], row[3], row[4]);
+        rows.push(row);
+    }
+}
+
+/// People who cooperate leave the districts of the other alone, but can build there and share.
+#[test]
+fn allies_build_together() {
+    let names: Vec<_> = (0..3).map(|i| (format!("P{i}"), 0)).collect();
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 4);
+    let o = |a| Order { a, t: 0 };
+    g.city = 10;
+    g.round = 5;
+    g.districts[0].owner = Some(1);
+    g.districts[0].inf = vec![5, 30, 5];
+    g.districts[0].share = vec![0, 900, 0, 0];
+    g.players.iter_mut().for_each(|p| p.money = 50);
+    assert!(g.allowed(0, &[], o(Act::Recruit), false) && !g.allowed(0, &[], o(Act::Build), false));
+    g.truces.push(Truce { lead: 0, other: 1, due: 12, keep: None });
+    assert!(![Act::Recruit, Act::Campaign].iter().any(|&a| g.allowed(0, &[], o(a), false)));
+    assert!(g.allowed(0, &[], o(Act::Build), false) && g.allowed(1, &[], o(Act::Recruit), false) && g.allowed(2, &[], o(Act::Recruit), false));
+    // A block protects the ally too, it does not stop them.
+    g.set_orders(0, &[o(Act::Build), o(Act::Block)], false);
+    let level = g.districts[0].level;
+    g.resolve();
+    let opening = |p: usize| g.ledger[p].iter().find(|l| l.0 == "build").map_or(0, |l| l.1);
+    assert_eq!((g.districts[0].level, g.districts[0].with), (level + 1, Some(0)));
+    assert!(opening(0) == opening(1));
+    // While they cooperate, the money is shared.
+    let all = g.rent(0);
+    assert_eq!(g.rents(0), [(1, all - all / 2), (0, all / 2)]);
+    g.truces.clear();
+    assert_eq!(g.rents(0), [(1, all)]);
 }

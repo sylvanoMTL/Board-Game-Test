@@ -15,6 +15,8 @@ const SCAR: u32 = 6;
 const STAIN: (i32, i32) = (8, 25);
 /// Votes for somebody accused for nothing, or whose accuser goes to jail.
 const PITY: i32 = 3;
+/// Extra actions at most, one for each attacker of last week.
+const VENDETTAS: usize = 3;
 
 /// What remains of a story: who started it, votes lost so far, weeks left.
 #[derive(Clone, Serialize)]
@@ -78,20 +80,26 @@ impl Game {
         q.covered += 1;
     }
 
-    /// Can this order use the extra action of a vendetta?
+    /// Those who attacked `p` last week: each gives one extra action, three at most.
+    pub fn avenge(&self, p: usize) -> Vec<u8> {
+        self.players[p].revenge.iter().filter(|r| r.1 == self.round).map(|r| r.0).collect()
+    }
+    /// How many extra actions of a vendetta can this list use?
     pub(super) fn vendetta(&self, p: usize, list: &[Order], o: Order) -> usize {
         let hunt = |a: Act| matches!(a, Act::Dig | Act::Probe);
-        (self.players[p].revenge.map_or(false, |r| r.1 == self.round) && list.iter().chain([&o]).any(|x| hunt(x.a))) as usize
+        self.avenge(p).len().min(list.iter().chain([&o]).filter(|x| hunt(x.a)).count())
     }
     /// The one attacked can look into the affairs of the attacker for free.
     pub(super) fn owed(&self, p: usize, o: Order) -> bool {
-        matches!(o.a, Act::Dig | Act::Probe) && self.players[p].revenge == Some((o.t, self.round))
+        matches!(o.a, Act::Dig | Act::Probe) && self.avenge(p).contains(&o.t)
     }
     pub(super) fn provoke(&mut self, by: usize, t: usize) {
         let next = self.round + 1;
         let q = &mut self.players[t];
-        if !q.jail && q.revenge.map_or(true, |r| r.1 < next) {
-            q.revenge = Some((by as u8, next));
+        q.revenge.retain(|r| r.1 >= next - 1);
+        let same = |r: &&(u8, u32)| r.1 == next;
+        if !q.jail && q.revenge.iter().filter(same).count() < VENDETTAS && !q.revenge.contains(&(by as u8, next)) {
+            q.revenge.push((by as u8, next));
         }
     }
 

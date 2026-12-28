@@ -89,7 +89,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             // Activists first: where some people already listen, and a few places at a time.
             let team = d.inf[lead];
             add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 - 3 * team / 2 - last as i32 * 9 - bored, Act::Recruit, i);
-            if d.owner == Some(lead as u8) {
+            if g.friendly(p, i) {
+                add(5 - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
+            } else if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner.is_some() || g.corp_targets.contains(&(i as u8)) {
                 add(d.level as i32 * 2 + g.corp_targets.contains(&(i as u8)) as i32 * 2, Act::Block, i);
@@ -203,7 +205,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
     }
     // An eye for an eye: the extra action goes to whoever looked into our affairs.
-    if let Some((by, _)) = me.revenge.filter(|r| r.1 == g.round && !me.asks) {
+    for by in g.avenge(p).into_iter().filter(|_| !me.asks) {
         let hunt = [Act::Dig, Act::Probe].map(|a| Order { a, t: by });
         if let Some(&o) = hunt.iter().find(|&&o| (level > 0 || rng.below(2) == 0) && g.allowed(p, &list, o, linked)) {
             list.push(o);
@@ -247,7 +249,9 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
 
 /// Like everybody else, bots only see the ratings from 0 to 5.
 fn hope(g: &Game, p: usize, t: u8) -> i32 {
-    if g.doubt(p, t).is_some() { -30 } else { 8 * g.seen(t as usize) as i32 }
+    let others = g.active().into_iter().filter(|&q| q != p && g.players[q].themes.contains(&t)).count() as i32;
+    // Votes are shared with those who speak about it too.
+    if g.doubt(p, t).is_some() { -30 } else { 8 * g.seen(t as usize) as i32 - 5 * others }
 }
 /// A free theme for `p`.
 pub fn theme(g: &Game, p: usize, level: usize, rng: &mut Rng) -> u8 {
