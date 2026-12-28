@@ -82,7 +82,9 @@ impl Game {
 
     /// Those who attacked `p` last week: each gives one extra action, for anything, three at most.
     pub fn avenge(&self, p: usize) -> Vec<u8> {
-        self.players[p].revenge.iter().filter(|r| r.1 == self.round && !self.players[p].jail).map(|r| r.0).collect()
+        // No grudge against somebody in jail, or who has joined the team since.
+        let free = |by: usize| !self.players[by].jail && self.side(by) != self.side(p);
+        self.players[p].revenge.iter().filter(|r| r.1 == self.round && !self.players[p].jail && free(r.0 as usize)).map(|r| r.0).collect()
     }
     /// The one attacked can look into the affairs of the attacker, and of their team, for free.
     pub(super) fn owed(&self, p: usize, o: Order) -> bool {

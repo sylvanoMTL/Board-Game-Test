@@ -207,3 +207,83 @@ fn one_closet_for_old_and_new_skeletons() {
     }
     assert!((25..80).contains(&new) && old > new, "{new} {old}");
 }
+#[test]
+fn whoever_runs_again_brings_faithful_activists() {
+    let mut g = game(5, Mode::Rivals, 6);
+    (g.players[1].press, g.players[1].cred, g.players[1].votes) = (true, COMEBACK, 0);
+    for d in &mut g.districts { (d.inf[1], d.inf[0]) = (0, 2) }
+    g.players[1].orders = vec![o(Act::Comeback, 0)];
+    g.resolve();
+    assert!(!g.players[1].press && g.players[1].votes > 100 && g.crew(1) > 0);
+}
+
+/// Nothing is forever: cooperation, deputies. But it costs votes and belief.
+#[test]
+fn agreements_can_be_broken() {
+    let cooperate = || {
+        let mut g = game(3, Mode::Rivals, 6);
+        g.round = 6;
+        (g.players[0].themes, g.players[1].themes) = (vec![1, 2, 3], vec![1, 4, 5]);
+        g.truces.push(Truce { lead: 0, other: 1, due: 11, keep: None });
+        g
+    };
+    let end = Order { a: Act::Break, t: 1 };
+    let (mut a, mut b) = (cooperate(), cooperate());
+    assert!(a.allowed(0, &[], end, false) && !a.allowed(0, &[], Order { a: Act::Break, t: 2 }, false));
+    assert_eq!(a.price(0, end), 0);
+    a.set_orders(0, &[end], false);
+    assert_eq!(a.players[0].orders.len(), 1);
+    a.resolve();
+    b.resolve();
+    assert!(a.truces.is_empty() && b.truces.len() == 1);
+    assert!(a.players[0].votes < b.players[0].votes && a.players[0].faith < b.players[0].faith);
+    assert!(a.avenge(1).contains(&0), "the other one can answer");
+    // On the day of the promise, it is too late.
+    let mut late = cooperate();
+    late.round = 11;
+    assert!(!late.allowed(0, &[], end, false));
+    // A deputy too, on both sides, and then runs again if the first vote is still to come.
+    for (who, t) in [(0, 1), (1, 0)] {
+        let mut g = cooperate();
+        g.truces.clear();
+        (g.players[1].press, g.players[1].votes, g.players[1].boss, g.players[1].endorsed) = (true, 0, Some(0), Some(0));
+        g.set_orders(who, &[Order { a: Act::Break, t }], false);
+        g.resolve();
+        assert_eq!((g.players[1].boss, g.deputies(0).len()), (None, 0), "asked by {who}");
+        assert!(g.players[0].votes > 0 && g.log.iter().any(|l| l.k == "quit"));
+        // Half of what the deputy brought leaves too.
+        let mut g = cooperate();
+        (g.players[0].votes, g.players[1].brought, g.players[1].press, g.players[1].boss) = (400, 200, true, Some(0));
+        assert_eq!((g.parting(who, t as usize), g.parting(t as usize, who)), (100, 100));
+    }
+}
+
+/// A person who wins gives the free seat alone: never to somebody who did not help, unless asked.
+#[test]
+fn the_mayor_decides_who_gets_the_last_seat() {
+    for person in [true, false] {
+        let mut g = game(4, Mode::Rivals, 20);
+        g.people = vec![person, false, false, false];
+        g.round = g.rounds;
+        g.players[0].votes = 5000;
+        g.resolve();
+        let o = g.outcome.clone().unwrap();
+        assert_eq!((o.mayor, o.deputies.len()), (Some(0), !person as usize));
+        g.appoint(0, 2);
+        assert!(g.outcome.unwrap().winners.contains(&2));
+    }
+}
+
+/// People who cooperate do not attack each other in the open: they break up first.
+#[test]
+fn no_open_attack_on_a_partner() {
+    let mut g = game(3, Mode::Rivals, 8);
+    (g.players[0].themes, g.players[1].themes) = (vec![1, 2, 3], vec![1, 4, 5]);
+    g.players[0].money = 90;
+    let dig = |t| Order { a: Act::Dig, t };
+    assert!(g.allowed(0, &[], dig(1), false));
+    g.truces.push(Truce { lead: 0, other: 1, due: 11, keep: None });
+    assert!(!g.allowed(0, &[], dig(1), false) && g.allowed(0, &[], dig(2), false));
+    assert!(g.allowed(0, &[], Order { a: Act::Smear, t: 1 }, false), "a rumour, in the shadows");
+    assert_eq!(g.advice(0, 1), vec![(None, "partner")]);
+}

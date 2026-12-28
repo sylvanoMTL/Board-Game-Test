@@ -16,6 +16,8 @@ const SUPPORT: i32 = 2;
 /// A broken promise costs this share of the votes, in percent. A kept one brings more voters.
 const BROKEN: i32 = 10;
 const KEPT: i32 = 15;
+/// Breaking up in the open, before the day of the promise, costs less: share of the votes, in percent.
+const QUIT: i32 = 5;
 
 /// Somebody at the door. Kinds: gift, shady, petition.
 #[derive(Clone, Serialize)]
@@ -132,8 +134,7 @@ impl Game {
         for p in [lead, other] {
             if !self.players[p].themes.contains(&t) {
                 let worst = |p: usize| {
-                    let q = &self.players[p];
-                    q.themes.iter().copied().filter(|&x| q.meeting.map_or(true, |m| m.0 % THEMES as u8 != x)).min_by_key(|&x| self.debate[x as usize])
+                    self.players[p].themes.iter().copied().filter(|&x| !self.tied(p, x)).min_by_key(|&x| self.debate[x as usize])
                 };
                 let old = self.spare(p).or(worst(p));
                 let q = &mut self.players[p];
@@ -197,6 +198,52 @@ impl Game {
     pub fn choose(&mut self, lead: usize, other: usize, theme: u8) {
         if self.to_choose(lead).contains(&other) && self.bridges(lead, other).contains(&theme) {
             self.align(lead, other, Some(theme), self.round);
+        }
+    }
+    /// Can `p` break up with `t`: cooperation, or a team? On the day of the promise, the answer is yes or no.
+    pub fn bound(&self, p: usize, t: usize) -> bool {
+        let team = |a: usize, b: usize| self.players[a].boss == Some(b as u8);
+        p != t && (team(p, t) || team(t, p) || self.friends(p, t) && self.truce(p).map_or(false, |x| self.round < x.due))
+    }
+    /// The votes it costs: a few percent, or half of what a deputy brought.
+    pub fn parting(&self, p: usize, t: usize) -> i32 {
+        let (boss, other) = if self.players[p].boss == Some(t as u8) { (t, p) } else { (p, t) };
+        let few = self.players[boss].votes * QUIT / 100;
+        let back = if self.players[other].boss == Some(boss as u8) { self.players[other].brought / 2 } else { 0 };
+        few.max(back).max(3).min((self.players[boss].votes - 1).max(0))
+    }
+    /// It costs votes and belief, and the other one has a reason for revenge.
+    pub(super) fn part(&mut self, p: usize, t: usize) {
+        if !self.bound(p, t) {
+            return;
+        }
+        self.truces.retain(|x| ![x.lead, x.other].contains(&(p as u8)) || ![x.lead, x.other].contains(&(t as u8)));
+        let lost = self.parting(p, t);
+        let loser = if self.players[p].boss == Some(t as u8) { t } else { p };
+        self.players[loser].votes -= lost;
+        for (a, b) in [(p, t), (t, p)] {
+            if self.players[a].boss == Some(b as u8) {
+                // Their voters wait for a new advice.
+                (self.players[a].boss, self.players[a].endorsed, self.players[a].idea, self.players[a].pool) = (None, None, None, lost);
+            }
+        }
+        self.believe(p, -BLOW_WORD);
+        self.provoke(p, t);
+        self.say("quit", Some(p), Some(t), lost);
+    }
+    /// Nobody cooperates with somebody who is out; the free seat is for somebody who is.
+    pub(super) fn tidy(&mut self) {
+        for t in std::mem::take(&mut self.truces) {
+            let (lead, other) = (t.lead as usize, t.other as usize);
+            if self.players[lead].press || self.players[other].press {
+                self.say("truce_end", Some(other), Some(lead), 0);
+            } else {
+                self.truces.push(t);
+            }
+        }
+        let free: Vec<bool> = self.players.iter().map(|q| q.press && !q.jail && q.boss.is_none()).collect();
+        for q in &mut self.players {
+            q.seat = q.seat.filter(|&s| !q.press && free[s as usize]);
         }
     }
     /// Will `p` keep the promise?
@@ -378,6 +425,6 @@ impl Game {
         }).collect();
         let choose: Vec<_> = self.to_choose(me).into_iter().map(|p| json!({"p": p, "bridges": self.bridges(me, p)})).collect();
         json!({"letters": letters, "choose": choose, "visit": self.players[me].visit, "truce": self.truce(me),
-            "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "exposed": EXPOSED, "support": SUPPORT, "broken": BROKEN})
+            "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "exposed": EXPOSED, "support": SUPPORT, "broken": BROKEN, "word": BLOW_WORD})
     }
 }

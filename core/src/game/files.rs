@@ -57,6 +57,9 @@ impl Game {
         if self.round <= quiet(self.rounds) {
             return vec![(None, "quiet")];
         }
+        if self.friends(lead, t) {
+            return vec![(None, "partner")];
+        }
         let mut list = vec![];
         let file = me.files.iter().find(|f| f.p as usize == t);
         if q.hot && !q.press {
@@ -81,7 +84,7 @@ impl Game {
         if list.iter().filter(|x| x.0.is_some()).count() > 1 {
             list.push((None, "combo"));
         }
-        if self.corrupt(t) && me.case.is_none() {
+        if !q.press && self.corrupt(t) && me.case.is_none() {
             list.push((Some(Act::Lean), "lean"));
         }
         // They will answer.

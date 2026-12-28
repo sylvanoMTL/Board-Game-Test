@@ -53,6 +53,7 @@ const ICONS = {
   build: '<path d="M4 21V9l8-5 8 5v12zM9 21v-6h6v6"/>',
   block: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
   probe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
+  break: '<path d="M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M10 3l1 3M14 21l-1-3M5 21l2-2M19 3l-2 2"/>',
   pact: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
   promise: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',
   trust: '<path d="M2 8l5-2 5 3 5-3 5 2v7l-3 1-6 4-7-4-4-1zM12 9l-3 4 3 1 3-2 4 4"/>',

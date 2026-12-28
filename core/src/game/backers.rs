@@ -65,7 +65,10 @@ impl Game {
         // Unless the mayor decides otherwise: the promise, or the most useful, or the strongest.
         let list = self.eligible();
         let word = self.players[mayor].seat.filter(|p| list.contains(p));
-        let pick = word.or(list.into_iter().max_by_key(|&p| { let q = &self.players[p as usize]; (self.owes(mayor, p as usize), q.first.max(q.votes)) }));
+        // A person decides alone: nobody gets in without having helped.
+        let person = self.people.get(mayor) == Some(&true);
+        let pick = word.or(list.into_iter().filter(|&p| !person || self.owes(mayor, p as usize) > 0).max_by_key(|&p| { let q = &self.players[p as usize]; (self.owes(mayor, p as usize), q.first.max(q.votes)) }));
+        self.team_wins();
         if let Some(p) = pick {
             self.appoint(mayor, p as usize);
         }
@@ -78,6 +81,12 @@ impl Game {
         o.deputies.retain(|d| d.why != "chosen");
         o.deputies.push(Deputy { p: t as u8, why: "chosen" });
         o.broken = promised.filter(|p| !o.deputies.iter().any(|d| d.p == *p));
-        o.winners = o.firsts.iter().copied().chain(o.deputies.iter().map(|d| d.p)).collect();
+        self.team_wins();
+    }
+    /// The mayor and all the deputies win.
+    fn team_wins(&mut self) {
+        if let Some(o) = &mut self.outcome {
+            o.winners = o.firsts.iter().copied().chain(o.deputies.iter().map(|d| d.p)).collect();
+        }
     }
 }

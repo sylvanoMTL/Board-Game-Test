@@ -17,6 +17,8 @@ pub use talks::*;
 
 pub const CORP: u8 = 255; // Meridian, the automatic rival
 pub const COMEBACK: i32 = 5; // credibility needed to run again
+/// What somebody who runs again starts with, in percent of the average candidate: votes, activists.
+const RETURN: (i32, i32) = (70, 40);
 pub const RESIGN_AT: i32 = 3; // secrets that end a career when exposed
 pub const MAX_CITY: i32 = 10;
 
@@ -104,6 +106,7 @@ pub enum Act {
     Dig,        // look for a skeleton in the closet of somebody
     Meeting,    // book a hall in advance, t = its size * THEMES + the theme
     CallOff,    // the meeting, which is free
+    Break,      // stop cooperating, dismiss a deputy or leave the candidate; free
     Expert,     // a political scientist, who foresees the debate
     Agent,      // a secret agent, who tells who plots against whom
     Posters,    // t = budget: small, medium, big
@@ -132,7 +135,7 @@ pub enum Act {
 impl Act {
     /// Buying silence takes an action; the other answers are free.
     fn free(self) -> bool {
-        self.answer() && self != Act::Hush || matches!(self, Act::CallOff | Act::Bribe | Act::Confess)
+        self.answer() && self != Act::Hush || matches!(self, Act::CallOff | Act::Break | Act::Bribe | Act::Confess)
     }
     /// Something done against somebody.
     pub fn attack(self) -> bool {
@@ -152,8 +155,8 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 49] = [
-    Act::Lean,
+const ALL_ACTS: [Act; 50] = [
+    Act::Lean, Act::Break,
     Act::Relief,
     Act::Donate,
     Act::Cover, Act::Accuse,
@@ -379,6 +382,7 @@ pub struct Player {
     pub built: i32,
     pub bones: Vec<u8>,   // skeletons still in the closet
     pub heat: i32,        // suspicion, 0 to 100
+    pub brought: i32,     // votes that a deputy brought to the candidate
     pub covered: i32,     // times this person pulled strings
     pub record: i32,      // times found guilty
     pub jail: bool,
@@ -696,7 +700,7 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
-                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
+                favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
                 orders: vec![],
             })
             .collect();
@@ -815,7 +819,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -961,9 +965,16 @@ impl Game {
         if o.a == Act::Cover {
             return !twice && me.case.is_none() && me.real() > 0 && me.heat > 0;
         }
+        // Not in the open against somebody you cooperate with. In the shadows, it happens.
+        if o.a.open_attack() && t < self.players.len() && self.friends(self.side(p), t) {
+            return false;
+        }
         // Secrets do not disappear with a career.
         if o.a == Act::Probe && t < self.players.len() && self.players[t].press {
             return same == 0 && self.round > quiet(self.rounds) && !self.players[t].jail && self.side(t) != self.side(p) && (!me.press || me.boss.is_some()) && self.mode != Mode::Coop;
+        }
+        if o.a == Act::Break {
+            return same == 0 && t < self.players.len() && self.bound(p, t);
         }
         if o.a == Act::CallOff {
             return me.meeting.is_some() && !twice;
@@ -1056,7 +1067,7 @@ impl Game {
             Act::Donor => district && same == 0 && self.districts[t].owner == Some(p as u8) && self.round >= self.districts[t].rest,
             // Only somebody with power there can give them a contract.
             Act::Kickback => !twice && t < self.sectors() && self.round >= me.donors[t] && self.owned(p as u8, Some(o.t)) > 0,
-            Act::Hush | Act::Sorry | Act::Deny | Act::Sue | Act::CallOff | Act::Bribe | Act::Confess | Act::Cover | Act::Accuse => false, // see above
+            Act::Hush | Act::Sorry | Act::Deny | Act::Sue | Act::CallOff | Act::Break | Act::Bribe | Act::Confess | Act::Cover | Act::Accuse => false, // see above
         }
     }
 
@@ -1083,7 +1094,7 @@ impl Game {
     /// Keep only the legal orders, in the sequence given.
     pub fn set_orders(&mut self, p: usize, wanted: &[Order], linked: bool) {
         let mut ok = vec![];
-        for o in wanted.iter().take(self.actions + 6) {
+        for o in wanted.iter().take(3 * self.actions + 6) {
             if self.allowed(p, &ok, *o, linked) {
                 ok.push(*o);
             }
@@ -1146,10 +1157,11 @@ impl Game {
         let used = |t: u8| q.bet == Some(t) || self.tied(p, t);
         q.themes.iter().copied().filter(|&t| q.themes.len() == HOLD && !used(t)).min_by_key(|&t| if self.doubt(p, t).is_some() { -1 } else { self.debate[t as usize] })
     }
-    /// A meeting is announced on this theme.
+    /// A meeting is announced on this theme, or a cooperation needs it.
     pub fn tied(&self, p: usize, t: u8) -> bool {
         let q = &self.players[p];
-        q.meeting.map_or(false, |m| m.0 % THEMES as u8 == t) || q.orders.iter().any(|o| o.a == Act::Meeting && o.t % THEMES as u8 == t)
+        let partner = self.truce(p).map(|x| if x.lead as usize == p { x.other } else { x.lead } as usize);
+        partner.map_or(false, |b| self.common(p, b) == [t]) || q.meeting.map_or(false, |m| m.0 % THEMES as u8 == t) || q.orders.iter().any(|o| o.a == Act::Meeting && o.t % THEMES as u8 == t)
     }
     /// Replace that theme, or the one that `p` gives up.
     pub fn swap(&mut self, p: usize, old: Option<u8>, t: u8) {
@@ -1367,7 +1379,6 @@ impl Game {
                 _ => s.votes,
             };
             self.players[p].votes -= loss;
-            self.spoils(s.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             if loss > 0 {
                 self.shame(p, if answer == Some(Act::Sorry) { SHAME / 2 } else { SHAME });
             }
@@ -1397,6 +1408,7 @@ impl Game {
                 (0..s.lies()).for_each(|_| self.hide(p, "lie"));
             }
             self.say(line, Some(p), None, loss);
+            self.spoils(s.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             over[p] = line == "hush";
             self.scar(p, s.by.or(s.author), s.by.is_some());
             if s.secrets >= RESIGN_AT && line == "scandal" {
@@ -1497,6 +1509,7 @@ impl Game {
         self.update_owners();
         let q = &mut self.players[p];
         q.retire();
+        q.brought = votes;
         (q.press, q.votes, q.pool, q.cred, q.boss, q.endorsed) = (true, 0, 0, 0, Some(t as u8), Some(t as u8));
         // Their own deputies follow while there is room.
         for i in self.deputies(p) {
@@ -1615,13 +1628,13 @@ impl Game {
             let trial = !sorry && c.step == 3;
             let loss = if trial { harm } else if sorry { harm * (c.step + 2).min(4) / 4 } else { harm / 5 };
             self.players[p].votes -= loss;
-            self.spoils(c.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             self.discredit(p, &[], true, if sorry { DOUBT / 2 } else { DOUBT });
             self.believe(p, -if trial { BLOW_TRIAL } else { BLOW });
             if !trial && !sorry {
                 c.step += 1;
                 c.left += 1;
                 self.say("case", Some(p), Some(c.step as usize), loss);
+                self.spoils(c.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
                 self.stain("case", 1);
                 self.players[p].case = Some(c);
                 continue;
@@ -1630,7 +1643,8 @@ impl Game {
             if trial {
                 self.stain("trial", 2);
             }
-            self.say(if trial { "trial" } else { "sorry" }, Some(p), None, loss);
+            self.say(if trial { "trial" } else { "confess" }, Some(p), None, loss);
+            self.spoils(c.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             self.scar(p, c.by, true);
             let q = &mut self.players[p];
             q.record += 1;
@@ -2364,6 +2378,8 @@ impl Game {
             self.say("export", Some(p), None, 2);
         }
 
+        // Whoever has lost their candidate this week still helped, but has no voters.
+        self.players.iter_mut().filter(|q| q.press).for_each(|q| q.votes = 0);
         self.book("help");
         // 9. The press.
         let mut lit = vec![1; self.districts.len()];
@@ -2384,6 +2400,10 @@ impl Game {
         }
         for (p, t) in with(Act::Endorse) {
             let t = self.side(t);
+            // Out of the race this very week, and alone.
+            if self.players[t].press {
+                continue;
+            }
             self.help(p, t);
             self.favour(p, t, 2);
             self.players[t].votes += 1;
@@ -2637,32 +2657,38 @@ impl Game {
             self.ripples.push(Ripple::Scandal);
             self.say("resign", Some(p), None, 0);
         }
-        // Nobody cooperates with somebody who is out.
-        for t in std::mem::take(&mut self.truces) {
-            let (lead, other) = (t.lead as usize, t.other as usize);
-            if self.players[lead].press || self.players[other].press {
-                self.say("truce_end", Some(other), Some(lead), 0);
-            } else {
-                self.truces.push(t);
-            }
+        // The week was still played together: those who break up do it at the end.
+        for (p, t) in with(Act::Break) {
+            self.part(p, t);
         }
+        self.book("quit");
+        self.tidy();
         // Influence faded and some people left: the lead may have changed.
         self.update_owners();
         let active = self.active();
         let mean = active.iter().map(|&p| self.players[p].votes).sum::<i32>() / active.len().max(1) as i32;
+        let crew = active.iter().map(|&p| self.crew(p)).sum::<i32>() / active.len().max(1) as i32;
         for (p, _) in with(Act::Comeback) {
             // Their old themes may be taken: two free ones come back next week.
             if self.players[p].jail { continue }
             let q = &mut self.players[p];
             (q.themes, q.bet) = (vec![], None);
             q.press = false;
-            q.votes = (mean * 7 / 10).max(5);
+            q.votes = (mean * RETURN.0 / 100).max(5);
             q.money = 10;
             q.cred = 0;
             if q.team > 1 {
                 q.team = (p % 2) as u8;
             }
             let v = q.votes;
+            // Some faithful activists come too, where people liked them best.
+            let faithful = crew * RETURN.1 / 100;
+            let mut best: Vec<usize> = (0..self.districts.len()).collect();
+            best.sort_by_key(|&d| (-self.districts[d].share[p], self.districts[d].inf.iter().sum::<i32>(), d));
+            for k in 0..faithful {
+                self.districts[best[k as usize % 3]].inf[p] += 1;
+            }
+            self.crew_why[p].push(("back", faithful));
             self.say("comeback", Some(p), None, v);
         }
 
@@ -2705,6 +2731,7 @@ impl Game {
         if vote && elected.is_none() {
             self.election();
         }
+        self.tidy();
         self.free_probe = false;
         for p in &mut self.players {
             p.orders.clear();
@@ -2930,7 +2957,7 @@ impl Game {
             }
         } else if self.mode == Mode::Coop {
             let ours = mean(rows.iter().map(|r| r.total).collect(), self.starters);
-            if ours > corp { ("coop", (0..self.players.len() as u8).collect()) } else { ("corp", vec![]) }
+            if ours > corp { ("coop", (0..self.players.len() as u8).filter(|&p| !self.players[p as usize].jail).collect()) } else { ("corp", vec![]) }
         } else if corp > best {
             ("corp", vec![])
         } else if self.mode == Mode::Teams {
@@ -2940,6 +2967,7 @@ impl Game {
         } else {
             ("player", rows.iter().filter(|r| r.total == best).map(|r| r.p).collect())
         };
+        self.letters.clear();
         self.outcome = Some(Outcome { kind, firsts: winners.clone(), winners, mayor: None, deputies: vec![], broken: None, early: elected.map(|e| e.1), rows });
         self.crown();
     }
@@ -2989,7 +3017,7 @@ impl Game {
                     "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "advice": self.advice(me, i),
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
                     "bench": p.case.as_ref().filter(|c| c.step > 1).map(|c| (c.step, c.bought)),
-                    "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
+                    "part": if self.bound(me, i) { self.parting(me, i) } else { 0 }, "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
                 });
                 if self.side(i) == self.side(me) {
                     v["money"] = p.money.into();

@@ -44,7 +44,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Fights**: one place shows who attacked you, what you already did to your target, and the best next blow.
 - **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win 2 money.
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
-- **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. Two people who cooperate do not campaign in each other's districts, but can build there: both win votes and share the money. A refusal costs votes to the one who asked.
+- **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. Two people who cooperate do not campaign in each other's districts, but can build there: both win votes and share the money. A refusal costs votes to the one who asked. Cooperation and teams can be **broken** for free, but it costs 5% of your votes, or half of what a deputy brought, and 12 points of credibility, and the other one gets a vendetta. No open attack against somebody you cooperate with.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Each dirty trick adds a fresh one. Whoever digs finds an old one, which costs votes, or a fresh one, which opens a case.
 - **Voters** are nearly all undecided at first. When few hesitate, every vote you win is taken from the others.
 - **Stand down** for another candidate: part of your voters follow, the others hesitate again. You become their deputy: every week you bring votes and money, act with your own money, and win with them. Bots ask the person they work for before any attack. A candidate can have 2 deputies, then 3 in the second round. An elected deputy starts the next campaign with more votes and money.
@@ -59,7 +59,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **A gift to the city**: 10, 20 or 30 money repair up to everything, and bring votes and credibility.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.
-- Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again. Latecomers start there too.
+- Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again: some faithful activists come back too. Latecomers start there too.
 - With **several cities**, scandals and crises spill over, and the best players meet in a grand final where all the others are the press. A better rank brings more votes, money, activists and credibility; skeletons and what the others found follow too.
 
 ## Jouer (français)
