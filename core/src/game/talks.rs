@@ -4,7 +4,7 @@ use super::*;
 /// Chances of a visit each week, in 100: an honest gift, a shady deal, a petition.
 const VISITS: [i32; 3] = [35, 30, 15];
 /// The theme that the companies of each sector like. They fear the one of GIFT.
-const LIKES: [u8; 4] = [0, 9, 14, 4];
+const LIKES: [u8; SECTORS] = [0, 9, 14, 4, 11, 15];
 /// An agreement: votes for both, and heat for their common themes.
 const AGREE: (i32, i32) = (3, 10);
 /// A refusal: votes that go from the one refused to the one who refuses.
@@ -182,13 +182,15 @@ impl Game {
             self.align(lead, other, None, self.round + 1);
         }
         for p in [lead, other] {
-            self.players[p].votes += if self.players[p].press { 0 } else { AGREE.0 };
+            self.players[p].votes += if self.players[p].press { 0 } else { AGREE.0 + 2 * self.has(p, VINEYARD) as i32 };
         }
         for t in self.common(lead, other) {
             self.aim[t as usize] += AGREE.1;
         }
         if l.later() {
             let due = self.due();
+            self.help(lead, other);
+            self.help(other, lead);
             self.truces.push(Truce { lead: lead as u8, other: other as u8, due, keep: None });
             self.say("truce", Some(other), Some(lead), due as i32);
         } else {
@@ -264,10 +266,11 @@ impl Game {
             let kind = VISITS.iter().position(|&n| { roll -= n; roll < 0 });
             let d = self.rng.below(self.districts.len());
             let (s, level) = (self.districts[d].sector as usize, self.districts[d].level as i32);
+            let extra = 3 * self.has(p, AIRPORT) as i32;
             let own = self.players[p].themes.get(self.rng.below(HOLD)).copied();
             self.players[p].visit = match (kind, own) {
-                (Some(0), _) => Some(Visit { kind: "gift", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 4 + 2 * level, votes: 0, yes: None }),
-                (Some(1), _) => Some(Visit { kind: "shady", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 16 + 3 * level, votes: 0, yes: None }),
+                (Some(0), _) => Some(Visit { kind: "gift", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 4 + 2 * level + extra, votes: 0, yes: None }),
+                (Some(1), _) => Some(Visit { kind: "shady", d: d as u8, theme: LIKES[s], against: Some(GIFT[s]), money: 16 + 3 * level + extra, votes: 0, yes: None }),
                 (Some(2), Some(t)) => Some(Visit { kind: "petition", d: d as u8, theme: t, against: None, money: -4, votes: 3, yes: None }),
                 _ => None,
             };

@@ -352,7 +352,8 @@ impl Hub {
                 continue;
             }
             let late = table.deadline.map_or(false, |d| now >= d);
-            let all_ready = humans.iter().all(|&p| table.ready[p]);
+            // Nothing left to say after a false accusation from jail.
+            let all_ready = humans.iter().all(|&p| table.ready[p] || table.game.players[p].struck && table.phase == Phase::Plan);
             // A table of bots only keeps a visible pace for its neighbours.
             let done = late || if humans.is_empty() { linked && now >= table.started + 8000 } else { all_ready };
             if !done || table.phase == Phase::Over {

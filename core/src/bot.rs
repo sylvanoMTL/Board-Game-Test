@@ -24,7 +24,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let rich = me.money >= g.toll(p) * c.left.min(2);
         let pay = Order { a: Act::Bribe, t: 0 };
         let able = rich && level > 0 && c.step < 3 && g.allowed(p, &list, pay, linked);
-        list.push(if able { pay } else { Order { a: Act::Confess, t: 0 } });
+        // Some hope that it will pass.
+        if able || rng.below(100) >= [0, 25, 15][level.min(2)] {
+            list.push(if able { pay } else { Order { a: Act::Confess, t: 0 } });
+        }
     }
     // Better no meeting than a joke.
     if me.meeting.map_or(false, |m| g.risk(p, m.0 % THEMES as u8).0 == 2) {
@@ -77,7 +80,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mean = g.active().iter().map(|&i| g.polls[i]).sum::<i32>() / g.active().len().max(1) as i32;
         for i in 0..g.players.len() {
             let ahead = (g.polls[i] - mean).clamp(-3, 4);
-            add(-(me.asks as i32) * 80 + g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40, Act::Probe, i);
+            add(-(me.asks as i32) * 80 + g.rumour * 2 + ahead + (g.event() == Event::Leaks) as i32 * 2 - (me.boss.is_some() && g.rumour < 2) as i32 * 40 - g.players[i].press as i32 * 30, Act::Probe, i);
             // Better be deputy than nothing.
             let hopeless = me.press || mood && behind(g, p) && (g.polls[i] > me.votes || g.players[i].guest);
             // They go where the ideas are close, and where there is room for them.
@@ -101,14 +104,20 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             } else if me.boss.is_none() && level > 0 {
                 add(5 + ahead, Act::Fan, i);
             }
+            // In jail, only accuse somebody who smells bad.
+            add(if g.smell(i) > 1 { 9 } else { -90 }, Act::Accuse, i);
             add(4 + g.rumour, Act::Check, i);
             add(4 + ahead + (me.endorsed == Some(i as u8)) as i32 * 2, Act::Endorse, i);
         }
         let poor = if cash < 4 { 6 } else if cash < 8 { 2 } else { -3 } - last as i32 * 6;
         add(4 + poor, Act::Fund, 0);
 // Dirty money pays better, but the danger grows fast.
-        let fear = g.danger(p) / 2 + me.secrets * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
+        let fear = me.heat / 8 + g.pace(p) / 3 + me.secrets * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
         add(6 + poor - fear, Act::Deal, 0);
+        // Pull strings before it blows up.
+        if level > 0 {
+            add((me.heat - 45) / 4, Act::Cover, 0);
+        }
         add(me.secrets * 3 + (g.event() == Event::Audit && me.secrets > 0) as i32 * 6, Act::Clean, 0);
         let danger = 10 - g.city;
         // Even easy bots care about the city.
@@ -146,7 +155,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let spoils = d.level >= 2 && (me.bet == Some(theme) || me.meeting.map_or(false, |m| m.0 % THEMES as u8 == theme));
             add(3 + poor + g.gift(i) / 3 - 5 * spoils as i32, Act::Donor, i);
         }
-        for s in 0..4 {
+        for s in 0..g.sectors() {
             if level > 0 {
                 add(7 + poor - 2 * fear, Act::Kickback, s);
             }
@@ -158,8 +167,15 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         // Pick the best after a little noise, so bots stay unpredictable.
         let pick = options.into_iter().max_by_key(|x| x.0 * 10 + rng.below(noise) as i32);
         match pick {
-            Some((_, o)) => list.push(o),
-            None => break,
+            Some((s, o)) if s > -60 => list.push(o),
+            _ => break,
+        }
+    }
+    // An eye for an eye: the extra action goes to whoever looked into our affairs.
+    if let Some((by, _)) = me.revenge.filter(|r| r.1 == g.round && !me.asks) {
+        let hunt = [Act::Dig, Act::Probe].map(|a| Order { a, t: by });
+        if let Some(&o) = hunt.iter().find(|&&o| (level > 0 || rng.below(2) == 0) && g.allowed(p, &list, o, linked)) {
+            list.push(o);
         }
     }
     list
@@ -190,7 +206,7 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
 
 /// Like everybody else, bots only see the ratings from 0 to 5.
 fn hope(g: &Game, p: usize, t: u8) -> i32 {
-    if g.doubt(p, t).is_some() { -30 } else { 8 * g.level(t as usize) as i32 }
+    if g.doubt(p, t).is_some() { -30 } else { 8 * g.seen(t as usize) as i32 }
 }
 /// A free theme for `p`.
 pub fn theme(g: &Game, p: usize, level: usize, rng: &mut Rng) -> u8 {

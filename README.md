@@ -22,9 +22,9 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
 - **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead (each floor brings its leader 2 money a week), **block** your rivals.
 - **Influence is alive**: it spreads to the neighbouring districts and a little to the whole city, and people forget, above all whoever has the most. Every week, each district gives votes and money to everybody, by influence.
-- **Bonus votes** each week for a full line of districts, for one district of each colour, or for 4 touching districts.
+- **Bonus votes** each week for a full line of districts, for districts of 4 different colours, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
-- **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
+- **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed can end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
 - **Themes**: at the start, everybody takes 3 of the 16 themes, one at a time, and at most 2 candidates share one. People rate each theme from 0 to 5, spread like a bell curve: this is the votes it brings each week. Most popular themes last, some fall, and a weak one may rise. Each week, speak about one of yours, for free, or replace another one. A political scientist sees the changes coming.
 - **Meetings** are booked 1 to 3 weeks ahead, on one of your themes. A full hall brings votes and makes the theme more popular; an empty one harms both.
@@ -32,6 +32,11 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
 - **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Donors** are legal: only the districts you lead, and bigger ones when you build there.
 - **Dirty money** pays more but leaves secrets. When somebody finds them, a **case** starts: press, police, judge, trial. Pay everybody for several weeks, confess early, or risk your career.
+- **Suspicion** grows every week with your secrets, and always ends in a case. You can slow it down, not stop it. Each conviction makes the next one worse; then a trial means **jail**.
+- **Vendetta**: whoever looks into your affairs gives you one extra action to look into theirs.
+- **Jail**: no votes, no money, no influence, and those you helped lose votes. You can still accuse others before the judge; one false accusation and you are silent for good.
+- **Rumours** leave a mark, true or false, until their author goes to jail.
+- **Cities** go from 3 × 3 to 6 × 6 districts, with 2 to 8 actions a week. Big ones add Nature (votes while it is wild) and Institutions (less suspicion).
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
 - **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. A refusal costs votes to the one who asked.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.

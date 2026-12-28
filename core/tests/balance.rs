@@ -16,7 +16,7 @@ fn play(n: usize, mode: Mode, rounds: u32, size: usize, seed: u64) -> (Game, usi
         }
         (0..n).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
         g.resolve();
-        falls += g.log.iter().filter(|l| l.k == "resign").count();
+        falls += g.log.iter().filter(|l| matches!(l.k, "resign" | "jail")).count();
         for p in &g.players {
             assert!(p.money >= 0 && p.secrets >= 0);
         }
@@ -528,7 +528,7 @@ fn influence_is_alive() {
             for d in &g.districts {
                 assert!(d.share.iter().all(|&x| x >= 0) && d.share.iter().sum::<i32>() <= 1000, "{:?}", d.share);
             }
-            if g.log.iter().any(|l| l.k.starts_with("first_") || l.k == "resign") { continue }
+            if g.log.iter().any(|l| l.k.starts_with("first_") || matches!(l.k, "resign" | "jail")) { continue }
             for p in g.active() {
                 assert_eq!(before[p] + g.crew_why[p].iter().map(|w| w.1).sum::<i32>(), g.crew(p));
             }
@@ -836,7 +836,8 @@ fn every_change_is_explained() {
             for p in 0..5 {
                 let sum = g.ledger[p].iter().fold(before[p], |s, l| (s.0 + l.1, s.1 + l.2));
                 let q = &g.players[p];
-                assert!(!q.press || q.story.is_none() && q.secrets == 0, "the press has no scandals");
+                assert!(!q.press || q.story.is_none(), "the press has no scandals");
+                assert!(!q.jail || q.votes == 0 && q.secrets == 0 && g.crew(p) == 0, "nothing is left in jail");
                 assert_eq!(sum, (g.players[p].votes, g.players[p].money), "{:?}", g.ledger[p]);
             }
             assert_eq!(city + g.city_why.iter().map(|w| w.1).sum::<i32>(), g.city);
@@ -881,7 +882,7 @@ fn scandals_warn_before_they_strike() {
     said.set_orders(1, &list, false);
     assert_eq!(said.players[1].orders.len(), list.len(), "confessing is free");
     said.resolve();
-    assert_eq!((court(&said), said.players[1].secrets, said.players[1].case.is_none()), ((-harm * 3 / 4, 0), 0, true));
+    assert_eq!((court(&said), said.players[1].secrets, said.players[1].case.is_none()), ((-harm * 3 / 4, -20), 0, true), "and half of the money");
     // Pay: once is never enough, and each time everybody who knows has to be paid.
     let mut paid = g.clone();
     paid.set_orders(1, &[o(Act::Bribe, 0)], false);
@@ -1269,7 +1270,7 @@ fn money_and_risk() {
                 let (before, was) = (g.players[0].case.is_some(), g.players[0].press);
                 g.resolve();
                 cases += (!before && g.players[0].case.is_some()) as i32;
-                ruined += (!was && g.log.iter().any(|l| l.k == "resign" && l.p == Some(0))) as i32;
+                ruined += (!was && g.log.iter().any(|l| matches!(l.k, "resign" | "jail") && l.p == Some(0))) as i32;
             }
             total += g.players[0].votes;
             all.push(g.players[0].votes);
@@ -1386,4 +1387,117 @@ fn alliances_need_a_common_theme() {
         g.resolve();
         assert_eq!(line(&g, 0, "visit"), (0, 16));
     }
+}
+
+/// Cities from 3 x 3 to 6 x 6: every campaign keeps its rhythm, and jail stays an accident.
+#[test]
+fn cities_of_every_size() {
+    for size in [33, 43, 44, 45, 55, 66] {
+        let (mut open, mut first, mut last, mut jail, mut poor, games) = (0, 0, 0, 0, 0, 40);
+        for seed in 0..games {
+            let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, size, 0, seed);
+            assert_eq!((g.districts.len(), g.sectors()), ((size / 10) * (size % 10), size / 10));
+            let mut rng = Rng(seed);
+            while g.outcome.is_none() {
+                (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+                (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+                if g.round == 8 { open += 100 * g.undecided() / g.electors }
+                poor += (g.players[0].money < 3) as i32;
+                g.resolve();
+            }
+            last += 100 * g.undecided() / g.electors;
+            first += g.players.iter().map(|q| q.votes).max().unwrap();
+            jail += g.players.iter().filter(|q| q.jail).count();
+        }
+        let n = games as i32;
+        println!("city {size}: {}% undecided in week 8, {}% at the end, winner {} votes, {:.2} in jail, poor {}% of the weeks", open / n, last / n, first / n, jail as f32 / n as f32, 100 * poor / 12 / n);
+    }
+}
+
+/// Suspicion, vendettas, jail, and what follows.
+#[test]
+fn an_eye_for_an_eye() {
+    let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a: Act, t: usize| Order { a, t: t as u8 };
+    let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 7);
+    (g.round, g.deck) = (5, vec![Event::Boom; 24]);
+    for p in 0..5 {
+        g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 5, 10]);
+    }
+    let line = |g: &Game, p: usize, k: &str| g.ledger[p].iter().find(|l| l.0 == k).map_or((0, 0), |l| (l.1, l.2));
+    let guilty = |g: &mut Game, p: usize, n: i32| (g.players[p].secrets, g.players[p].dirt) = (n, vec![("deal", 1); n as usize]);
+    // One secret always comes out in the end, sooner with more of them, later with friends.
+    let weeks = |n: i32, cover: bool| {
+        let mut g = g.clone();
+        guilty(&mut g, 1, n);
+        (1..19).find(|_| {
+            g.city = 10;
+            g.set_orders(1, if cover { &[Order { a: Act::Cover, t: 0 }] } else { &[] }, false);
+            g.resolve();
+            g.players[1].case.is_some()
+        })
+    };
+    let (one, three) = (weeks(1, false).unwrap(), weeks(3, false).unwrap());
+    println!("a case after {one} weeks with one secret, {three} with three");
+    assert!(one > three && three >= 3 && one <= 9 && weeks(1, true).is_none());
+    // 0 digs into the past of 1, who gets one extra action, free against 0.
+    g.set_orders(0, &[o(Act::Dig, 1)], false);
+    g.resolve();
+    assert_eq!(g.players[1].revenge, Some((0, g.round)));
+    let full = vec![o(Act::Fund, 0); g.actions];
+    assert!(g.allowed(1, &full, o(Act::Dig, 0), false) && !g.allowed(1, &full, o(Act::Recruit, 0), false) && !g.allowed(2, &full, o(Act::Dig, 0), false));
+    assert_eq!((g.price(1, o(Act::Dig, 0)), g.price(1, o(Act::Dig, 2)) > 0), (0, true));
+    // The story hurts for a while, even once it is over.
+    g.set_orders(1, &[o(Act::Sorry, 0)], false);
+    g.resolve();
+    assert_eq!(line(&g, 1, "scar"), (-1, 0));
+    // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
+    let trial = |g: &mut Game, p: usize| {
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None });
+        g.city = 10;
+        g.resolve();
+    };
+    guilty(&mut g, 0, 1);
+    g.players[0].helped = vec![2];
+    trial(&mut g, 0);
+    assert!(!g.players[0].press && g.players[0].record == 1);
+    guilty(&mut g, 0, 1);
+    let lost = g.players[1].scars[0].lost;
+    trial(&mut g, 0);
+    let q = &g.players[0];
+    assert!(q.jail && q.press && (q.votes, q.money, q.secrets, g.crew(0)) == (0, 0, 0, 0));
+    assert!(g.districts.iter().all(|d| d.share[0] == 0 && d.owner != Some(0)));
+    assert!(line(&g, 2, "career").0 <= -3, "guilty friends");
+    assert!(line(&g, 1, "career").0 >= lost + 3 && g.players[1].scars.is_empty(), "the victim is believed at last");
+    // From jail: one voice. True, a case opens. False, silence for good.
+    guilty(&mut g, 3, 1);
+    assert!(!g.allowed(0, &[], o(Act::Fund, 0), false) && !g.allowed(0, &[], o(Act::Comeback, 0), false) && g.allowed(0, &[], o(Act::Accuse, 3), false));
+    g.set_orders(0, &[o(Act::Accuse, 3)], false);
+    g.resolve();
+    assert!(g.players[3].case.as_ref().map_or(false, |c| c.why == "accused") && !g.players[0].struck);
+    g.set_orders(0, &[o(Act::Accuse, 4)], false);
+    g.players[4].secrets = 0;
+    g.resolve();
+    assert!(g.players[0].struck && !g.allowed(0, &[], o(Act::Accuse, 3), false));
+}
+
+/// Before the campaign, the ratings are only polls: right as often as they say.
+#[test]
+fn first_ratings_are_polls() {
+    let (mut right, mut said, mut all) = (0, 0, 0);
+    for seed in 0..300 {
+        let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, seed);
+        g.start_draft();
+        for t in 0..THEMES {
+            all += 1;
+            said += g.guess[t].1;
+            right += (g.seen(t) == g.level(t)) as usize * 100;
+        }
+        g.draft.clear();
+        assert!((0..THEMES).all(|t| g.seen(t) == g.level(t)));
+    }
+    println!("first ratings: right {}% of the time, {}% announced", right / all, said / all);
+    assert!((right / all).abs_diff(said / all) < 4);
 }

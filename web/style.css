@@ -275,3 +275,9 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .in2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .in2 button { min-height: 56px; } .in2 small { display: block; font-weight: 500; font-size: 13px; }
 @media (min-width: 761px) { #sheet.center { position: fixed; z-index: 6; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px; } }
 @media (max-width: 760px) { #sheet .before { margin-top: 12px; padding-top: 8px !important; } }
+.heat { display: grid; gap: 4px; } .heat > i { display: flex; height: 12px; border-radius: 6px; background: #e4ddcc; overflow: hidden; } .heat i i { background: var(--go); } .heat i i + i { opacity: .4; }
+.slot.eye { border-color: var(--go); color: var(--go); } .slot .ico { width: 16px; height: 16px; vertical-align: -3px; }
+#ground { height: 100%; }
+#plan.many { flex-basis: 640px; } #plan.many .slot { min-width: 0; font-size: 11px; padding: 2px; overflow: hidden; } #plan.many .slot.full { padding-right: 10px; } #plan.many .slot.full::after { top: 1px; right: 3px; } #plan.many .go { flex-basis: 96px; }
+@media (max-width: 760px) { #plan.many .slot { flex-basis: 18%; min-height: 42px; font-size: 11px; padding: 2px; } #plan.many .slot.full { padding-right: 12px; } }
+@media (max-width: 760px) { #ground { height: auto; overflow-x: auto; scrollbar-width: none; } }

@@ -1,0 +1,171 @@
+//! Secrets always come out in the end: suspicion grows, vendettas start, and some go to jail.
+use super::*;
+
+/// Suspicion, from 0 to 100, when a case opens: each week at least this, and more for each secret.
+const PACE: (i32, i32) = (8, 6);
+/// Somebody looked into your affairs: more suspicion.
+const PRYING: i32 = 15;
+/// Pulling strings lowers it, for a price that grows each time.
+const COVER: i32 = 40;
+/// The first conviction costs this share of the harm, in percent, and each one more adds this.
+const LADDER: (i32, i32) = (70, 40);
+/// A rumour that somebody survived costs 1 vote a week, during this time.
+const SCAR: u32 = 6;
+/// Whoever was helped by somebody in jail: votes lost in percent, and suspicion.
+const STAIN: (i32, i32) = (8, 25);
+/// Votes for somebody accused for nothing, or whose accuser goes to jail.
+const PITY: i32 = 3;
+
+/// What remains of a story: who started it, votes lost so far, weeks left.
+#[derive(Clone, Serialize)]
+pub struct Scar {
+    pub by: u8,
+    pub known: bool, // does the victim know who it was?
+    pub lost: i32,
+    pub weeks: u32,
+}
+
+impl Game {
+    /// Suspicion added each week.
+    pub fn pace(&self, p: usize) -> i32 {
+        let (q, n) = (&self.players[p], self.players[p].real());
+        if n == 0 || q.jail || q.case.is_some() || self.round <= q.peace.max(quiet(self.rounds)) {
+            return 0;
+        }
+        // Friends in the institutions, or a quiet house by the lake.
+        let calm = 3 * self.owned(p as u8, Some(JUSTICE)).min(3) + 5 * self.has(p, LAKE) as i32;
+        let pace = (PACE.0 + PACE.1 * n - calm).max(4);
+        // People forget those who are out, and newspapers love a week of leaks.
+        if q.press { pace / 2 } else if self.event() == Leaks { pace * 2 } else { pace }
+    }
+    pub fn cover_price(&self, p: usize) -> i32 {
+        2 + 2 * self.players[p].real() + 2 * self.players[p].covered
+    }
+    /// What people feel about somebody, from 0 to 3.
+    pub fn smell(&self, p: usize) -> i32 {
+        let q = &self.players[p];
+        if q.case.is_some() { 3 } else if q.real() == 0 { 0 } else { (q.heat + 10) / 40 + 1 }.min(3)
+    }
+    /// Judges are harder with those they already know, in percent.
+    pub fn ladder(&self, p: usize) -> i32 {
+        LADDER.0 + LADDER.1 * self.players[p].record.min(3)
+    }
+    /// Would a trial mean jail? Not for a first small case.
+    pub fn at_stake(&self, p: usize) -> bool {
+        self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT
+    }
+
+    /// Suspicion of the week. Returns those whose secrets come out.
+    pub(super) fn suspicion(&mut self, shield: &[bool], pried: &[i32]) -> Vec<usize> {
+        let mut out = vec![];
+        for p in 0..self.players.len() {
+            let pace = self.pace(p);
+            let q = &mut self.players[p];
+            if q.real() == 0 {
+                q.heat /= 2;
+            } else if pace > 0 && !shield[p] {
+                q.heat += pace + PRYING * pried[p];
+                if q.heat >= 100 {
+                    out.push(p);
+                }
+            }
+        }
+        out
+    }
+    pub(super) fn cover(&mut self, p: usize) {
+        let q = &mut self.players[p];
+        q.heat = (q.heat - COVER).max(0);
+        q.covered += 1;
+    }
+
+    /// Can this order use the extra action of a vendetta?
+    pub(super) fn vendetta(&self, p: usize, list: &[Order], o: Order) -> usize {
+        let hunt = |a: Act| matches!(a, Act::Dig | Act::Probe);
+        (self.players[p].revenge.map_or(false, |r| r.1 == self.round) && list.iter().chain([&o]).any(|x| hunt(x.a))) as usize
+    }
+    /// The one attacked can look into the affairs of the attacker for free.
+    pub(super) fn owed(&self, p: usize, o: Order) -> bool {
+        matches!(o.a, Act::Dig | Act::Probe) && self.players[p].revenge == Some((o.t, self.round))
+    }
+    pub(super) fn provoke(&mut self, by: usize, t: usize) {
+        let next = self.round + 1;
+        let q = &mut self.players[t];
+        if !q.jail && q.revenge.map_or(true, |r| r.1 < next) {
+            q.revenge = Some((by as u8, next));
+        }
+    }
+
+    /// `p` survived what `by` started, but people remember.
+    pub(super) fn scar(&mut self, p: usize, by: Option<u8>, known: bool) {
+        let Some(by) = by.filter(|&b| b as usize != p && !self.players[b as usize].jail) else { return };
+        let list = &mut self.players[p].scars;
+        match list.iter_mut().find(|s| s.by == by) {
+            Some(s) => (s.weeks, s.known) = (SCAR, s.known || known),
+            None => list.push(Scar { by, known, lost: 0, weeks: SCAR }),
+        }
+    }
+    pub(super) fn ache(&mut self) {
+        for p in self.active() {
+            let mut n = 0;
+            for s in self.players[p].scars.iter_mut().filter(|s| s.weeks > 0).take(2) {
+                (s.weeks, s.lost) = (s.weeks - 1, s.lost + 1);
+                n += 1;
+            }
+            self.players[p].votes -= n;
+        }
+    }
+
+    /// Remember who helped whom: jail also harms the ones who were helped.
+    pub(super) fn help(&mut self, p: usize, t: usize) {
+        if p != t && !self.players[p].helped.contains(&(t as u8)) {
+            self.players[p].helped.push(t as u8);
+        }
+    }
+
+    /// Out for good: no votes, no money, no influence.
+    pub(super) fn imprison(&mut self, p: usize) {
+        self.say("jail", Some(p), None, 0);
+        self.dismiss(p);
+        let helped = std::mem::take(&mut self.players[p].helped);
+        let q = &mut self.players[p];
+        q.retire();
+        (q.press, q.jail, q.boss, q.endorsed) = (true, true, None, None);
+        (q.votes, q.money, q.pool, q.cred, q.secrets, q.heat, q.case) = (0, 0, 0, 0, 0, 0, None);
+        q.dirt.clear();
+        q.scars.clear();
+        for d in &mut self.districts {
+            (d.inf[p], d.share[p]) = (0, 0);
+            if d.owner == Some(p as u8) {
+                d.owner = None;
+            }
+        }
+        for t in helped.into_iter().map(|t| t as usize) {
+            if !self.players[t].press {
+                let loss = (self.players[t].votes * STAIN.0 / 100).max(3);
+                self.players[t].votes -= loss;
+                self.players[t].heat += STAIN.1;
+                self.say("stain", Some(t), Some(p), loss);
+            }
+        }
+        // Who believes them now? The people they attacked win back what they lost, and more.
+        for t in self.active() {
+            let list = &mut self.players[t].scars;
+            if let Some(i) = list.iter().position(|s| s.by as usize == p) {
+                let gain = list.remove(i).lost + PITY;
+                self.players[t].votes += gain;
+                self.say("cleared", Some(t), Some(p), gain);
+            }
+        }
+    }
+
+    /// From jail, before the judge: if it is true, a case; if not, silence for good.
+    pub(super) fn testify(&mut self, p: usize, t: usize) -> bool {
+        let guilty = self.players[t].real() > 0;
+        if !guilty {
+            self.players[p].struck = true;
+            self.players[t].votes += if self.players[t].press { 0 } else { PITY };
+        }
+        self.say(if guilty { "accuse_ok" } else { "accuse_no" }, Some(p), Some(t), PITY);
+        guilty
+    }
+}

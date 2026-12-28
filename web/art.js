@@ -80,6 +80,8 @@ Object.assign(ICONS, {
 Object.assign(ICONS, {
   bribe: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.500 10h4a1.500 1.500 0 010 3h-3a1.500 1.500 0 000 3h4"/>',
   confess: '<path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/>',
+  cover: '<path d="M3 11q9-9 18 0-9 9-18 0M5 5l3 3M19 5l-3 3M12 3v3"/>',
+  accuse: '<path d="M5 14l6-6 4 4-6 6zM9 6l6 6M13 11l7 7M3 21h9"/>',
   call_off: '<path d="M6 6l12 12M18 6L6 18"/>',
   meeting: '<path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6"/>',
   expert: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
@@ -95,6 +97,8 @@ const SECTOR = [
   { ground: '#bcd79a', walls: ['#f3e3cf', '#e9b49a', '#f6efe4', '#dc8f73'] },
   { ground: '#e7bfb0', walls: ['#d9705f', '#f0dcc3', '#b85a68', '#efc27a'] },
   { ground: '#a9d3c7', walls: ['#f5f3ec', '#8fc0b4', '#dfe9e4', '#6ba597'] },
+  { ground: '#8fc46a', walls: ['#c98b5a', '#e6d3a8', '#a8683f', '#d9b98a'] },
+  { ground: '#d5cfe3', walls: ['#f4f0e6', '#e4dccb', '#fbf8f0', '#d8cfe0'] },
 ];
 const iso = (x, y, z = 0) => [(x - y) * TW, (x + y) * TH - z];
 const pts = list => list.map(p => p.map(v => v.toFixed(1)).join()).join(' ');
@@ -139,13 +143,23 @@ function districtArt(d, i, cols, night, tie = []) {
     const X = x + px, Y = y + py;
     if (k === 3) { s += tree(X + .08, Y + .24) + tree(X + .26, Y + .08); if (d.level < 3) return; }
     if (k === 1 && d.level < 1 && r(1) > .4) { s += tree(X + .1, Y + .15) + tree(X + .22, Y + .24); return; }
+    // Nature: trees until somebody builds.
+    if (d.sector === 4 && k >= d.level) { s += [[.06, .1], [.24, .06], [.14, .26], [.32, .24]].map(([a, b]) => tree(X + a, Y + b)).join(''); return; }
     const wall = S.walls[(k + i) % 4], h = [16, 28, 46, 66][d.level];
     if (d.sector === 1) s += box(X, Y, .27, .25, h * .55 + r(k) * 8, wall, night, ['#b5523f', '#8d4a3d', '#c96f4a'][(k + i) % 3]);
+    else if (d.sector === 4) s += box(X, Y, .24, .22, 14 + 7 * d.level, wall, night, '#8d4a3d');
+    else if (d.sector === 5) s += k === 0 ? temple(X, Y, h * .5 + 16, wall) : box(X, Y, .27, .26, h * .55 + 8, wall, night, '#6d6590');
     else if (d.sector === 0) s += box(X, Y, .26, .26, h * (1 + r(k) * .7) + 6, wall, night);
     else if (d.sector === 2) s += k === 0 ? box(X, Y, .3, .3, h * .7 + 8, wall, night) + antenna(X + .15, Y + .15, h * .7 + 8) : box(X, Y, .3, .24, h * .5 + 10, wall, night);
     else s += k === 0 ? box(X, Y, .32, .3, h * .75 + 10, wall, night, '#3f7f8c') : box(X, Y, .26, .28, h * .5 + 8, wall, night);
   });
   return s;
+}
+// Columns and a flat roof.
+function temple(x, y, h, wall) {
+  let s = box(x, y, .34, .32, 5, wall);
+  for (const [a, b] of [[.03, .27], [.13, .27], [.23, .27], [.3, .18], [.3, .06]]) { const [u, v] = iso(x + a, y + b, 5); s += `<path d="M${u} ${v}v${-h}" stroke="${shade(wall, -.12)}" stroke-width="6"/>`; }
+  return s + `<g transform="translate(0 ${-h - 3})">${box(x - .01, y - .01, .36, .34, 7, wall, false, '#6d6590')}</g>`;
 }
 function antenna(x, y, h) {
   const [a, b] = iso(x, y, h);
