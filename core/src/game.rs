@@ -69,7 +69,8 @@ pub enum Act {
     Exploit, // bet on the failure of the crisis
     Twist, // decide the next event
     Dig,        // look for a skeleton in the closet of somebody
-    Meeting,    // book a hall in advance, t = its size
+    Meeting,    // book a hall in advance, t = its size * THEMES + the theme
+    CallOff,    // the meeting, which is free
     Expert,     // a political scientist, who foresees the debate
     Agent,      // a secret agent, who tells who plots against whom
     Posters,    // t = budget: small, medium, big
@@ -92,7 +93,7 @@ pub enum Act {
 impl Act {
     /// Buying silence takes an action; the other answers are free.
     fn free(self) -> bool {
-        self.answer() && self != Act::Hush
+        self.answer() && self != Act::Hush || self == Act::CallOff
     }
     /// Something done against somebody.
     pub fn attack(self) -> bool {
@@ -104,7 +105,8 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 39] = [
+const ALL_ACTS: [Act; 40] = [
+    Act::CallOff,
     Act::Foreign,
     Act::Recruit,
     Act::Dig,
@@ -156,27 +158,46 @@ const NEWS: [Event; 10] = [Polls, Grants, Audit, Boom, Festival, Baby, Leaks, Do
 /// Events that people can bring about.
 pub const STRINGS: [Event; 8] = [Strike, Polls, Grants, Audit, Festival, Leaks, Donors, Boom];
 
-/// Themes of the public debate: jobs, housing, education, health, safety, environment,
-/// sport, science, culture, transport, taxes, tourism.
-pub const THEMES: usize = 12;
+/// Themes of the public debate: jobs, housing, education, health, security, environment, sport, science,
+/// culture, transport, taxes, tourism, justice, food, digital, pensions.
+pub const THEMES: usize = 16;
 
-/// Everybody holds 2 themes, and at most 2 candidates share one.
-pub const HOLD: usize = 2;
+/// Everybody holds 3 themes, and at most 2 candidates share one.
+pub const HOLD: usize = 3;
 pub const SHARE: usize = 2;
 /// Price to replace a theme by a free one, once a week.
 pub const SWAP: i32 = 2;
 
-/// How much a theme can move in one week. Bets push it a little more.
-pub const DRIFT: i32 = 16;
-const BET_PUSH: i32 = 3;
-/// A theme is weak, medium or strong; votes for those who bet on it.
-const STRONG: i32 = 60;
-const MEDIUM: i32 = 32;
-const BET: [i32; 3] = [1, 2, 4];
+/// People rate each theme from 0 to 5, which is also the votes it brings each week.
+/// Behind it, the heat goes from 0 to 100, and always spreads like a bell: mean, deviation.
+const BELL: (f32, f32) = (50.0, 26.0);
+/// Each week, how far a theme goes towards its aim (percent), and the chance of the week.
+const PULL: i32 = 25;
+const CHANCE: i32 = 4;
+/// Chances per week, in 1000: a popular theme starts to fall, a weak one starts to rise, one explodes.
+const TURN: (usize, usize, usize) = (18, 7, 45);
+const BET_PUSH: i32 = 2;
 /// Extra votes when the theme suddenly explodes.
 const JACKPOT: i32 = 6;
-/// After that many strong weeks, people get tired of a theme.
-pub const TIRED: u32 = 3;
+
+/// Weeks during which nobody believes a candidate about a theme, after a story or a gift.
+pub const DOUBT: u32 = 5;
+/// Themes that somebody found guilty had better avoid: security, taxes, justice.
+const GUILTY: [u8; 3] = [4, 10, 12];
+/// Theme on which the gift of each company looks bad: taxes, housing, culture, environment.
+pub const GIFT: [u8; 4] = [10, 1, 8, 5];
+/// The same for each skeleton.
+const CLASH: [[u8; 2]; BONES] = [
+    [2, 7], [9, 12], [2, 8], [10, 11], [5, 9],
+    [0, 10], [10, 15], [1, 5], [8, 11], [3, 6],
+    [4, 12], [4, 14], [10, 12], [12, 15], [5, 13],
+];
+/// A meeting moves the heat of its theme by this much, times the size of the hall: joke, empty, half, full.
+const ECHO: [i32; 4] = [-8, -4, 1, 6];
+/// Votes lost when people laugh, times the size of the hall.
+const JOKE: i32 = 4;
+/// Chances in 100 that a skeleton comes out during a meeting on the wrong theme.
+pub const CAUGHT: usize = 25;
 
 /// Halls for a meeting: price, weeks of preparation, votes if full, people needed.
 const HALLS: [(i32, u32, i32, i32); 3] = [(3, 1, 7, 40), (7, 2, 15, 65), (12, 3, 26, 90)];
@@ -246,6 +267,14 @@ impl Event {
     }
 }
 
+/// Spread the heat of the themes like a bell again, whatever moved them.
+fn bell(heat: &mut [i32]) {
+    let n = heat.len() as f32;
+    let mean = heat.iter().sum::<i32>() as f32 / n;
+    let wide = (heat.iter().map(|&x| (x as f32 - mean).powi(2)).sum::<f32>() / n).sqrt().max(1.0);
+    heat.iter_mut().for_each(|x| *x = (BELL.0 + (*x as f32 - mean) * BELL.1 / wide).round().clamp(0.0, 100.0) as i32);
+}
+
 #[derive(Clone)]
 pub struct Player {
     pub name: String,
@@ -263,6 +292,7 @@ pub struct Player {
     pub themes: Vec<u8>, // the themes this person holds
     pub swapped: bool,   // already replaced one this week
     pub bet: Option<u8>, // the theme of the week, kept until changed
+    pub doubts: Vec<(u8, u32, String)>, // theme, last week, and why (a word of text.js): nobody believes them
     pub meeting: Option<(u8, u32)>, // hall, week
     pub fame: i32,       // full meetings in a row
     pub expert: u32,     // last week of the expert
@@ -295,6 +325,7 @@ impl Player {
         (self.secrets, self.story, self.hot) = (0, None, false);
         (self.meeting, self.plot, self.idea) = (None, None, None);
         self.dirt.clear();
+        self.doubts.clear();
     }
 }
 
@@ -340,9 +371,9 @@ pub struct Aid {
     pub money: i32,
 }
 
-/// Skeletons in the closet: 12 old stories, from small to big (words `bone0`... in text.js).
+/// Skeletons in the closet: 15 old stories, from small to big (words `bone0`... in text.js).
 /// Each of the three sizes: money it once brought, votes lost if a rival digs it up.
-pub const BONES: usize = 12;
+pub const BONES: usize = 15;
 const BONE: [(i32, i32); 3] = [(2, 3), (4, 5), (7, 8)];
 const DIG_GAIN: i32 = 2;
 
@@ -422,9 +453,8 @@ pub struct Game {
     pub corp_targets: Vec<u8>, // announced one round ahead
     pub draft: Vec<u8>,        // whose turn it is to choose a theme, then the next ones
     pub deck: Vec<Event>,      // deck[round-1] is the current event
-    pub debate: Vec<i32>,      // attention given to each theme, 0 to 100
-    pub trend: Vec<i32>,       // how much each theme moves per round
-    pub age: Vec<u32>,         // weeks each theme has been strong
+    pub debate: Vec<i32>,      // heat of each theme, 0 to 100
+    pub aim: Vec<i32>,         // where each theme is going
     pub boom: Option<u8>,      // the theme that explodes this week
     pub deeds: Vec<Deed>,
     pub struck: Option<u8>,    // district of this week's accident
@@ -472,6 +502,7 @@ impl Game {
                 press: false,
                 hot: false,
                 themes: vec![],
+                doubts: vec![],
                 swapped: false,
                 bet: None,
                 meeting: None,
@@ -537,14 +568,12 @@ impl Game {
                 }
             }
         }
-        // One central theme, the others a little behind.
-        let mut debate: Vec<i32> = (0..THEMES).map(|_| 15 + rng.below(35) as i32).collect();
-        debate[rng.below(THEMES)] = 70;
-        let trend = (0..THEMES).map(|_| rng.below(9) as i32 - 4).collect();
+        // A few popular themes, a few weak ones, most of them in between.
+        let mut debate: Vec<i32> = (0..THEMES).map(|_| rng.bell(100)).collect();
+        bell(&mut debate);
         let mut g = Game {
+            aim: debate.clone(),
             debate,
-            trend,
-            age: vec![0; THEMES],
             boom: None,
             deeds: vec![],
             struck: None,
@@ -595,7 +624,7 @@ impl Game {
     pub fn add_press(&mut self, name: String, look: u32) -> usize {
         let mut p = self.players[0].clone();
         p = Player {
-            name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, press: true, hot: false, themes: vec![], swapped: false, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
+            name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
             served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], donors: [0; 4], orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
@@ -675,7 +704,7 @@ impl Game {
             Act::Serve | Act::Export | Act::Frame => 3,
             Act::Smear | Act::Fan | Act::Poll | Act::Divert => 2,
             Act::Rig | Act::Expert => 3,
-            Act::Meeting => HALLS[(o.t as usize).min(2)].0,
+            Act::Meeting => HALLS[(o.t as usize / THEMES).min(2)].0,
             Act::Posters => POSTERS[(o.t as usize).min(2)].0,
             Act::Propaganda | Act::Dig | Act::Agent => 4,
             Act::Raid => 4,
@@ -716,6 +745,9 @@ impl Game {
         }
         if o.a.answer() {
             return me.story.as_ref().map_or(false, |s| o.a != Act::Sue || s.fake) && !list.iter().any(|x| x.a.answer());
+        }
+        if o.a == Act::CallOff {
+            return me.meeting.is_some() && !twice;
         }
         // The campaign starts gently.
         let attack = o.a.attack() && (o.a != Act::Rig || t != p);
@@ -778,7 +810,7 @@ impl Game {
             Act::Spotlight => district && same == 0,
             Act::Comeback => !twice && me.cred >= COMEBACK && self.first_vote().map_or(true, |v| self.round <= v),
             Act::Fund | Act::Deal | Act::Serve => true,
-            Act::Meeting => !twice && t < 3 && me.meeting.is_none() && self.round + HALLS[t].1 <= self.rounds,
+            Act::Meeting => !twice && t < 3 * THEMES && me.meeting.is_none() && me.themes.contains(&(o.t % THEMES as u8)) && self.round + HALLS[t / THEMES].1 <= self.rounds,
             Act::Expert => !twice && self.round >= me.expert,
             Act::Agent => !twice && self.round >= me.agent && self.mode != Mode::Coop,
             Act::Posters => !twice && t < POSTERS.len(),
@@ -786,14 +818,14 @@ impl Game {
             Act::Donor => same == 0 && t < 4 && self.round >= me.donors[t],
             // Only somebody with power there can give them a contract.
             Act::Kickback => !twice && t < 4 && self.owned(p as u8, Some(o.t)) > 0,
-            Act::Hush | Act::Sorry | Act::Deny | Act::Sue => false, // see above
+            Act::Hush | Act::Sorry | Act::Deny | Act::Sue | Act::CallOff => false, // see above
         }
     }
 
     /// Keep only the legal orders, in the sequence given.
     pub fn set_orders(&mut self, p: usize, wanted: &[Order], linked: bool) {
         let mut ok = vec![];
-        for o in wanted.iter().take(self.actions + 1) {
+        for o in wanted.iter().take(self.actions + 2) {
             if self.allowed(p, &ok, *o, linked) {
                 ok.push(*o);
             }
@@ -819,12 +851,12 @@ impl Game {
         }
         ok
     }
-    /// Before the first week, each takes one theme in turn; the last one then starts the second round.
+    /// Before the first week, each takes one theme in turn; every other round goes backwards.
     pub fn start_draft(&mut self) {
         let mut order: Vec<u8> = self.active().iter().map(|&p| p as u8).collect();
         self.rng.shuffle(&mut order);
         let back: Vec<u8> = order.iter().rev().copied().collect();
-        self.draft = [order, back].concat();
+        self.draft = (0..HOLD).flat_map(|k| if k % 2 == 0 { order.clone() } else { back.clone() }).collect();
     }
     /// The one whose turn it is takes a theme.
     pub fn pick(&mut self, p: usize, t: u8) {
@@ -834,37 +866,82 @@ impl Game {
             self.players[p].bet = self.players[p].themes.iter().copied().max_by_key(|&t| self.level(t as usize));
         }
     }
-    /// Replace the theme `p` does not speak about this week.
+    /// The theme that `p` can give up: the least useful, but not the one of the week, nor of a meeting.
+    pub fn spare(&self, p: usize) -> Option<u8> {
+        let q = &self.players[p];
+        let used = |t: u8| q.bet == Some(t) || q.meeting.map_or(false, |m| m.0 % THEMES as u8 == t)
+            || q.orders.iter().any(|o| o.a == Act::Meeting && o.t % THEMES as u8 == t);
+        q.themes.iter().copied().filter(|&t| q.themes.len() == HOLD && !used(t)).min_by_key(|&t| if self.doubt(p, t).is_some() { -1 } else { self.debate[t as usize] })
+    }
+    /// Replace that theme.
     pub fn swap(&mut self, p: usize, t: u8) {
         let spent: i32 = self.players[p].orders.iter().map(|o| self.price(p, *o)).sum();
-        let q = &self.players[p];
-        if q.swapped || q.themes.len() < HOLD || q.money - spent < SWAP || !self.free(p, t) {
-            return;
-        }
+        let Some(old) = self.spare(p).filter(|_| self.free(p, t)) else { return };
         let q = &mut self.players[p];
-        let i = q.themes.iter().position(|x| Some(*x) != q.bet).unwrap();
-        (q.themes[i], q.money, q.swapped) = (t, q.money - SWAP, true);
+        if !q.swapped && q.money - spent >= SWAP {
+            q.themes.iter_mut().filter(|x| **x == old).for_each(|x| *x = t);
+            (q.money, q.swapped) = (q.money - SWAP, true);
+        }
     }
-    /// 0 weak, 1 medium, 2 strong. This is all that people see.
+    /// What people see: from 0 to 5.
     pub fn level(&self, t: usize) -> usize {
-        (self.debate[t] >= MEDIUM) as usize + (self.debate[t] >= STRONG) as usize
+        (self.debate[t] as usize + 10) / 20
+    }
+    /// Nobody believes `p` about this theme: why?
+    pub fn doubt(&self, p: usize, t: u8) -> Option<&str> {
+        self.players[p].doubts.iter().find(|d| d.0 == t && d.1 >= self.round).map(|d| d.2.as_str())
+    }
+    fn lose_faith(&mut self, p: usize, t: u8, weeks: u32, why: String) {
+        let until = self.round + weeks;
+        let list = &mut self.players[p].doubts;
+        if !list.iter().any(|d| d.0 == t && d.1 >= until) {
+            list.retain(|d| d.0 != t);
+            list.push((t, until, why));
+        }
+    }
+    /// A true story is known by all: some themes sound like a joke for a while.
+    fn discredit(&mut self, p: usize, bone: Option<u8>, guilty: bool, weeks: u32) {
+        for t in GUILTY.into_iter().filter(|_| guilty) {
+            self.lose_faith(p, t, weeks, "guilty".into());
+        }
+        if let Some(b) = bone {
+            CLASH[b as usize].into_iter().for_each(|t| self.lose_faith(p, t, weeks, format!("bone{b}")));
+        }
+    }
+    /// Is a meeting of `p` on this theme a bad idea? 2: people will laugh. 1: a skeleton could come out. And why.
+    pub fn risk(&self, p: usize, t: u8) -> (u8, String) {
+        let q = &self.players[p];
+        if let Some(why) = self.doubt(p, t) {
+            return (2, why.into());
+        }
+        // A story that comes out this week, unless silence is bought.
+        if let Some(s) = q.story.as_ref().filter(|s| !s.fake && !q.orders.iter().any(|o| o.a == Act::Hush)) {
+            if let Some(b) = s.bone.filter(|&b| CLASH[b as usize].contains(&t)) {
+                return (2, format!("bone{b}"));
+            }
+            if s.secrets > 0 && GUILTY.contains(&t) {
+                return (2, "guilty".into());
+            }
+        }
+        q.bones.iter().find(|&&b| CLASH[b as usize].contains(&t)).map_or((0, String::new()), |b| (1, format!("bone{b}")))
     }
     /// Activists of `p` in the whole city.
     pub fn crew(&self, p: usize) -> i32 {
         self.districts.iter().map(|d| d.inf[p]).sum()
     }
-    /// How many people would come to a meeting now.
-    fn crowd(&self, p: usize) -> i32 {
+    /// How many people would come to a meeting on a theme now.
+    fn crowd(&self, p: usize, t: u8) -> i32 {
         let q = &self.players[p];
         30 + self.crew(p).min(45) + 5 * self.owned(p as u8, None).min(6) + 8 * q.fame.min(3) + 5 * self.deputies(p).len() as i32
-            + q.bet.map_or(0, |t| 8 * self.level(t as usize) as i32) - 20 * q.hot as i32
+            + 4 * self.level(t as usize) as i32 - 20 * q.hot as i32
     }
     /// 0 empty, 1 half full, 2 full.
     pub fn hall(&self, crowd: i32, t: usize) -> usize {
         (crowd * 10 >= HALLS[t].3 * 6) as usize + (crowd >= HALLS[t].3) as usize
     }
-    pub fn forecast(&self, p: usize, t: usize) -> usize {
-        self.hall(self.crowd(p), t)
+    /// The same, 3 if people would laugh.
+    pub fn forecast(&self, p: usize, hall: usize, t: u8) -> usize {
+        if self.risk(p, t).0 == 2 { 3 } else { self.hall(self.crowd(p, t), hall) }
     }
     /// Can `p` do harm to `t`?
     pub fn rival(&self, p: usize, t: usize) -> bool {
@@ -879,7 +956,7 @@ impl Game {
         l.dedup();
         let q = &mut self.players[p];
         if self.round == 1 && q.bones.is_empty() && !q.press && l.len() == 3 && l.iter().all(|&b| (b as usize) < BONES) {
-            q.money += l.iter().map(|&b| BONE[b as usize / 4].0).sum::<i32>();
+            q.money += l.iter().map(|&b| BONE[b as usize / 5].0).sum::<i32>();
             q.bones = l;
         }
     }
@@ -1007,6 +1084,9 @@ impl Game {
                 } else {
                     self.say("skeleton", Some(p), None, b as i32);
                 }
+            }
+            if answer != Some(Act::Hush) {
+                self.discredit(p, s.bone, s.secrets > 0, if answer == Some(Act::Sorry) { DOUBT / 2 } else { DOUBT });
             }
             let line = match answer {
                 Some(Act::Hush) => "hush",
@@ -1257,8 +1337,13 @@ impl Game {
         for (p, _) in with(Act::Agent) {
             self.players[p].agent = self.round + HIRED;
         }
+        let were: Vec<usize> = (0..THEMES).map(|t| self.level(t)).collect();
+        for (p, _) in with(Act::CallOff) {
+            let (t, _) = self.players[p].meeting.take().unwrap();
+            self.say("call_off", Some(p), Some(t as usize), 0);
+        }
         for (p, t) in with(Act::Meeting) {
-            let week = self.round + HALLS[t].1;
+            let week = self.round + HALLS[t / THEMES].1;
             self.players[p].meeting = Some((t as u8, week));
             self.say("booked", Some(p), Some(t), week as i32);
         }
@@ -1385,6 +1470,8 @@ impl Game {
             let sum = self.donation(p, t).0;
             self.players[p].money += sum;
             self.players[p].donors[t] = self.round + DONOR_REST;
+            // The list of the donors is public.
+            self.lose_faith(p, GIFT[t], DOUBT, format!("firm{t}"));
             self.say("donor", Some(p), None, sum);
         }
         // Illegal money: twice as compromising as a shady deal.
@@ -1429,6 +1516,7 @@ impl Game {
             // Real secrets go first: what others planted can be denied.
             q.dirt.sort_by_key(|d| d.0 == "planted");
             q.dirt.drain(..q.dirt.len().min(2));
+            q.doubts.clear();
             self.players[p].votes += 1;
             self.say("clean", Some(p), None, 0);
         }
@@ -1456,7 +1544,7 @@ impl Game {
         for (p, t) in with(Act::Divert) {
             let force = 12 + (self.owned(p as u8, Some(MEDIA)) > 0) as i32 * 6;
             self.debate[t] = (self.debate[t] + force).min(100);
-            self.trend[t] += 3;
+            self.aim[t] = (self.aim[t] + force).min(100);
             shield_talk[p] = true;
             self.say("divert", Some(p), Some(t), force);
         }
@@ -1558,7 +1646,7 @@ impl Game {
                 continue;
             }
             let found = exposed[p] > 0;
-            let old = dug[p].map_or(0, |b| BONE[b as usize / 4].1);
+            let old = dug[p].map_or(0, |b| BONE[b as usize / 5].1);
             let author = smears.iter().find(|x| x.1 == p && !found).map(|x| x.0 as u8);
             let q = &mut self.players[p];
             // Whoever has nothing to hide has nothing to lose.
@@ -1581,6 +1669,9 @@ impl Game {
                 let v = story.sorry();
                 if let Some(b) = story.bone {
                     self.say("skeleton", Some(p), None, b as i32);
+                }
+                if !fake {
+                    self.discredit(p, story.bone, story.secrets > 0, DOUBT);
                 }
                 self.players[p].votes -= v;
                 if v > 0 {
@@ -1800,51 +1891,76 @@ impl Game {
         }
         self.book("crew");
         self.corp_votes += self.corp_ads;
-        // The debate moves first, then the bets are paid: a theme can explode or collapse.
-        let mut bets = [0; THEMES];
-        self.active().iter().filter_map(|&p| self.players[p].bet).for_each(|t| bets[t as usize] += 1);
-        let boom = self.boom.take().map(|t| t as usize);
-        for i in 0..THEMES {
-            self.debate[i] = (self.debate[i] + self.trend[i] + BET_PUSH * bets[i]).clamp(0, 100);
-            if boom == Some(i) {
-                (self.debate[i], self.trend[i]) = (90, 0);
-            }
-            self.age[i] = if self.debate[i] >= STRONG { self.age[i] + 1 } else { 0 };
+        // Themes: what people talk about moves a little every week.
+        self.debate[event.theme()] += 8;
+        self.aim[event.theme()] += 8;
+        for t in self.active().into_iter().filter_map(|p| self.players[p].bet.filter(|&t| self.doubt(p, t).is_none())).collect::<Vec<_>>() {
+            self.debate[t as usize] += BET_PUSH;
         }
+        for i in 0..THEMES {
+            // Most popular themes last, but some fall; most weak ones stay weak, but some rise.
+            if self.level(i) >= 4 && self.rng.below(1000) < TURN.0 {
+                self.aim[i] = 5 + self.rng.below(35) as i32;
+            } else if self.level(i) <= 2 && self.rng.below(1000) < TURN.1 {
+                self.aim[i] = 65 + self.rng.below(36) as i32;
+            }
+            self.debate[i] += (self.aim[i] - self.debate[i]) * PULL / 100 + self.rng.bell(CHANCE);
+            self.aim[i] = (self.aim[i] + self.rng.bell(1)).clamp(0, 100);
+        }
+        let boom = self.boom.take().map(|t| t as usize);
+        if let Some(t) = boom {
+            // A fashion, or something deeper.
+            (self.debate[t], self.aim[t]) = (95, if self.rng.below(2) == 0 { 85 } else { 30 });
+            self.say("boomed", None, Some(t), JACKPOT);
+        }
+        bell(&mut self.debate);
         for p in self.active() {
             let Some(t) = self.players[p].bet else { continue };
-            let gain = BET[self.level(t as usize)] + (boom == Some(t as usize)) as i32 * JACKPOT;
+            let trusted = self.doubt(p, t).is_none();
+            let gain = if trusted { self.level(t as usize) as i32 + (boom == Some(t as usize)) as i32 * JACKPOT } else { 0 };
             self.players[p].votes += gain;
-            self.say("bet", Some(p), Some(t as usize), gain);
-        }
-        if let Some(t) = boom {
-            self.say("boomed", None, Some(t), BET[2] + JACKPOT);
+            self.say(if trusted { "bet" } else { "bet_no" }, Some(p), Some(t as usize), gain);
         }
         self.book("themes");
-        // Trends turn, news push a theme, and people forget: only a few themes can be strong.
-        self.trend[event.theme()] += 8;
-        for i in 0..THEMES {
-            let turn = self.rng.below(17) as i32 - 8;
-            let pull = (28 - self.debate[i]) / 7 - (self.age[i] >= TIRED) as i32 * 8;
-            self.trend[i] = (self.trend[i] * 3 / 4 + turn + pull).clamp(-DRIFT, DRIFT);
-        }
-        // Sometimes a forgotten theme explodes next week. Each bet on it is one more lottery ticket.
-        let tickets: Vec<u8> = (0..THEMES).filter(|&i| self.level(i) == 0).flat_map(|i| vec![i as u8; 1 + 2 * bets[i] as usize]).collect();
-        if !tickets.is_empty() && self.rng.below(100) < 45 {
+        // Sometimes a weak theme explodes next week. Each bet on it is one more lottery ticket.
+        let bets: Vec<Option<u8>> = self.active().iter().map(|&p| self.players[p].bet).collect();
+        let tickets: Vec<u8> = (0..THEMES as u8).filter(|&i| self.level(i as usize) <= 1)
+            .flat_map(|i| vec![i; 1 + 2 * bets.iter().filter(|b| **b == Some(i)).count()]).collect();
+        if !tickets.is_empty() && self.rng.below(1000) < TURN.2 {
             self.boom = Some(tickets[self.rng.below(tickets.len())]);
         }
-        // Meetings booked for this week.
+        // Meetings booked for this week. A good one helps the theme too, a bad one harms both.
         for p in self.active() {
-            let Some((t, _)) = self.players[p].meeting.filter(|m| m.1 <= self.round) else { continue };
-            let t = t as usize;
-            let crowd = self.crowd(p) + self.rng.below(21) as i32 - 10;
-            let (k, v) = [("meeting_no", -3 - 2 * t as i32), ("meeting_half", HALLS[t].2 / 2), ("meeting_ok", HALLS[t].2)][self.hall(crowd, t)];
+            let Some((code, _)) = self.players[p].meeting.filter(|m| m.1 <= self.round) else { continue };
+            let (hall, t) = (code as usize / THEMES, code % THEMES as u8);
+            let size = hall as i32 + 1;
+            let mut joke = self.doubt(p, t).is_some();
+            // The past sometimes waits in front of the hall.
+            let bone = self.players[p].bones.iter().copied().find(|&b| CLASH[b as usize].contains(&t));
+            if let Some(b) = bone.filter(|_| !joke && self.rng.below(100) < CAUGHT) {
+                joke = true;
+                self.players[p].bones.retain(|&x| x != b);
+                self.discredit(p, Some(b), false, DOUBT);
+                self.say("caught", Some(p), Some(t as usize), b as i32);
+            }
+            let crowd = self.crowd(p, t) + self.rng.below(21) as i32 - 10;
+            let k = if joke { 0 } else { 1 + self.hall(crowd, hall) };
+            let v = [-JOKE * size, -1 - 2 * size, HALLS[hall].2 / 2, HALLS[hall].2][k];
             let q = &mut self.players[p];
             (q.meeting, q.votes) = (None, q.votes + v);
-            q.fame = if k == "meeting_ok" { q.fame + 1 } else if k == "meeting_no" { 0 } else { q.fame };
-            self.say(k, Some(p), Some(t), v.abs());
+            q.fame = [0, 0, q.fame, q.fame + 1][k];
+            for heat in [&mut self.debate, &mut self.aim] {
+                heat[t as usize] = (heat[t as usize] + ECHO[k] * size).clamp(0, 100);
+            }
+            self.say(["meeting_joke", "meeting_no", "meeting_half", "meeting_ok"][k], Some(p), Some(code as usize), v.abs());
         }
         self.book("meeting");
+        for t in 0..THEMES {
+            let now = self.level(t);
+            if now != were[t] {
+                self.say(if now > were[t] { "theme_up" } else { "theme_down" }, None, Some(t), now as i32);
+            }
+        }
         // Published polls are never exact. Voters like to follow the leader.
         for p in 0..self.players.len() {
             let v = self.players[p].votes;
@@ -2179,7 +2295,7 @@ impl Game {
                 let exact = i == me || over || self.players[me].informed || self.has(me, UNIVERSITY);
                 let mut v = json!({
                     "name": p.name, "look": p.look, "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
-                    "themes": p.themes, "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
+                    "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(),
                 });
@@ -2197,7 +2313,7 @@ impl Game {
                         "ruin": s.secrets >= RESIGN_AT, "price": s.hush(), "hush": 0, "sorry": s.sorry(), "deny": s.deny(),
                     }));
                     v["bet"] = json!(p.bet);
-                    v["meeting"] = json!(p.meeting.map(|(t, w)| (t, w, self.forecast(i, t as usize))));
+                    v["meeting"] = json!(p.meeting.map(|(t, w)| (t, w, self.forecast(i, t as usize / THEMES, t % THEMES as u8))));
                     v["cred"] = p.cred.into();
                     v["agenda"] = json!([p.agenda, now, goal]);
                 }
@@ -2208,7 +2324,7 @@ impl Game {
         let orders = &self.players[me].orders;
         let mut can = vec![];
         for a in ALL_ACTS {
-            for t in 0..self.districts.len().max(self.players.len()) {
+            for t in 0..if a == Act::Meeting { 3 * THEMES } else { self.districts.len().max(self.players.len()).max(THEMES) } {
                 let single = !matches!(a, Act::Dig | Act::Meeting | Act::Posters | Act::Donor | Act::Kickback | Act::Recruit | Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Invite | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
                 if !(single && t > 0) && self.allowed(me, orders, Order { a, t: t as u8 }, linked) {
                     can.push(json!([a, t]));
@@ -2231,6 +2347,10 @@ impl Game {
         // Allies share their plans.
         let team = self.side(me);
         let ally_orders: Vec<Order> = (0..self.players.len()).filter(|&p| p != me && self.side(p) == team).flat_map(|p| self.players[p].orders.clone()).collect();
+        let topics: Vec<Value> = q.themes.iter().map(|&t| {
+            let ((risk, why), halls) = (self.risk(me, t), [0, 1, 2].map(|h| self.forecast(me, h, t)));
+            json!({"t": t, "risk": risk, "why": why, "halls": halls})
+        }).collect();
         let gifts = [0, 1, 2, 3].map(|s| self.donation(me, s));
         let price = |a: Act| self.price(me, Order { a, t: 0 });
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
@@ -2241,10 +2361,10 @@ impl Game {
             "quiet": quiet(self.rounds),
             "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),
             "draft": self.draft, "share": SHARE, "swap": SWAP, "swapped": self.players[me].swapped,
-            "strings": STRINGS, "debate": (0..THEMES).map(|t| self.level(t)).collect::<Vec<_>>(), "age": self.age, "tired": TIRED, "bets": BET, "jackpot": JACKPOT,
-            "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.trend.iter().map(|t| (*t > 3) as i32 - (*t < -3) as i32).collect() } else { vec![] }, "boom": self.boom.filter(|_| foresee),
+            "strings": STRINGS, "debate": (0..THEMES).map(|t| self.level(t)).collect::<Vec<_>>(), "spare": self.spare(me), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
+            "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.filter(|_| foresee),
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
-            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2, self.forecast(me, t))).collect::<Vec<_>>(), "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "leader": LEADER / 10, "crew_why": self.crew_why[me],
+            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
             "offers": self.offers().iter().filter(|o| o.1 as usize == me).map(|o| {
                 let (rate, votes) = if o.2 { self.transfer(me, o.0 as usize) } else { self.transfer(o.0 as usize, me) };

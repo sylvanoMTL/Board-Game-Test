@@ -14,6 +14,11 @@ impl Rng {
     pub fn below(&mut self, n: usize) -> usize {
         (self.next() % n.max(1) as u64) as usize
     }
+    /// Mostly around 0, sometimes far from it: a bell curve with this deviation.
+    pub fn bell(&mut self, wide: i32) -> i32 {
+        let sum: i32 = (0..12).map(|_| self.below(1001) as i32 - 500).sum();
+        (sum * wide + sum.signum() * 500) / 1000
+    }
     pub fn shuffle<T>(&mut self, v: &mut [T]) {
         for i in (1..v.len()).rev() {
             v.swap(i, self.below(i + 1));

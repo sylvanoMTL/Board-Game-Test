@@ -26,8 +26,9 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
 - **Dirty tricks** (rumours, fake scandals, fake polls, strikes, exploiting a crisis) are anonymous, but each one gives you a secret. Three secrets exposed end a career.
 - Every place has its own **power**: Power & Water collects bills, the Police raid for free, the University knows the real polls…
-- **Themes**: at the start, everybody takes 2 of the 12 themes, one at a time, and at most 2 candidates share one. Each week, speak about one of yours, for free, or replace the other. Strong ones bring more votes but tire people; a weak one can suddenly explode, more likely when many bet on it. A political scientist sees it coming.
-- **Meetings** are booked 1 to 3 weeks ahead. A full hall brings many votes, an empty one costs some.
+- **Themes**: at the start, everybody takes 3 of the 16 themes, one at a time, and at most 2 candidates share one. People rate each theme from 0 to 5, spread like a bell curve: this is the votes it brings each week. Most popular themes last, some fall, and a weak one may rise. Each week, speak about one of yours, for free, or replace another one. A political scientist sees the changes coming.
+- **Meetings** are booked 1 to 3 weeks ahead, on one of your themes. A full hall brings votes and makes the theme more popular; an empty one harms both.
+- **Contradictions**: after a proven scandal, a skeleton in the papers or a gift from a company, nobody believes a candidate on some themes for a while. An ecologist with a huge SUV gets laughed at. The game always warns before booking.
 - **Plots**: a barometer shows how tense it is. A secret agent tells who prepares what against whom.
 - **Activists** convince undecided voters every week, but must be paid. The strongest side attracts those of the others. Posters work only once. **Companies** give money, legally or as illegal commissions that leave secrets.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Rivals can dig them up.

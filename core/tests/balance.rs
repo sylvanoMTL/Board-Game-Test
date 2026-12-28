@@ -124,6 +124,7 @@ fn dirty_tricks() {
     g.players[0].money = 30;
     g.round = 3;
     // No raid without a Services district.
+    g.districts.iter_mut().for_each(|d| d.owner = None);
     g.set_orders(0, &[Order { a: Act::Raid, t: 1 }], false);
     assert!(g.players[0].orders.is_empty());
     let strike = Order { a: Act::Twist, t: 0 };
@@ -227,12 +228,12 @@ fn themes_and_polls() {
     g.set_orders(0, &[Order { a: Act::Divert, t: 2 }, Order { a: Act::Poll, t: 0 }], false);
     g.set_orders(1, &[Order { a: Act::Rig, t: 1 }], false);
     g.resolve();
-    // Only the theme that explodes can jump.
+    // Only the theme that explodes can jump, and the ratings always spread like a bell.
     for _ in 0..6 {
         g.city = 10;
         let (before, boom) = (g.debate.clone(), g.boom);
         g.resolve();
-        assert!((0..THEMES).all(|t| boom == Some(t as u8) || (g.debate[t] - before[t]).abs() <= DRIFT + 9 && (0..=100).contains(&g.debate[t])));
+        assert!((0..THEMES).all(|t| boom == Some(t as u8) || (g.debate[t] - before[t]).abs() <= 45 && (0..=100).contains(&g.debate[t])));
         g.players[0].informed = true;
     }
     // The poll buyer sees the truth, the others only what is published.
@@ -243,97 +244,179 @@ fn themes_and_polls() {
     assert_eq!(g.view(2, false)["players"][1]["exact"], false);
 }
 
-/// Two themes each, shared by two candidates at most; one can be replaced each week.
+/// Three themes each, shared by two candidates at most; one can be replaced each week.
 #[test]
 fn themes_are_shared_by_two() {
     let names: Vec<_> = (0..8).map(|i| (format!("P{i}"), 0)).collect();
     let mut g = Game::new(&names, Mode::Rivals, 24, 0, 0, 4);
     g.players[0].money = 20;
     (0..3).for_each(|p| g.bet(p, 5));
-    g.bet(0, 6);
-    assert_eq!((g.players[0].themes.clone(), g.players[2].themes.len(), g.players[2].bet), (vec![5, 6], 0, None));
+    assert_eq!((g.players[1].themes.clone(), g.players[2].themes.len(), g.players[2].bet), (vec![5], 0, None));
     g.bet(0, 7);
-    assert_eq!(g.players[0].bet, Some(6), "no third theme");
-    g.swap(0, 7);
+    g.bet(0, 6);
+    g.bet(0, 8);
+    assert_eq!((g.players[0].bet, g.players[0].themes.len()), (Some(6), 3), "no fourth theme");
+    // The theme of a meeting stays, like the theme of the week.
+    g.set_orders(0, &[Order { a: Act::Meeting, t: 7 }], false);
     g.swap(0, 8);
-    assert_eq!((g.players[0].themes.clone(), g.players[0].money), (vec![7, 6], 18), "once a week, and not the theme of the week");
+    g.swap(0, 9);
+    assert_eq!((g.players[0].themes.clone(), g.players[0].money), (vec![8, 7, 6], 18), "once a week");
     let mut rng = Rng(5);
     let mut swaps = 0;
     while g.outcome.is_none() {
         let old: Vec<_> = g.players.iter().map(|p| p.themes.clone()).collect();
         (0..8).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
         (0..8).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
-        swaps += (0..8).filter(|&p| old[p].len() == 2 && old[p] != g.players[p].themes).count();
+        swaps += (0..8).filter(|&p| old[p].len() == HOLD && old[p] != g.players[p].themes).count();
         g.resolve();
         for t in 0..THEMES as u8 {
-            assert!(g.active().iter().filter(|&&p| g.players[p].themes.contains(&t)).count() <= 2);
+            assert!(g.active().iter().filter(|&&p| g.players[p].themes.contains(&t)).count() <= SHARE);
         }
+        assert!(g.active().iter().all(|&p| g.players[p].meeting.map_or(true, |m| g.players[p].themes.contains(&(m.0 % THEMES as u8)))));
     }
     assert!(swaps > 5, "{swaps}");
 }
 
-/// The bet of the week pays by strength, and an explosion is a jackpot.
+/// A theme brings as many votes as its rating, an explosion is a jackpot, and doubt brings nothing.
 #[test]
 fn betting_on_themes() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
     g.deck = vec![Event::Boom; 12];
     let won = |g: &Game, p: usize| g.ledger[p].iter().find(|l| l.0 == "themes").map_or(0, |l| l.1);
-    (g.debate, g.trend, g.boom) = (vec![5; THEMES], vec![0; THEMES], Some(7));
-    g.debate[3] = 80;
+    g.boom = Some(7);
     g.bet(0, 7);
     g.bet(1, 3);
     assert!(g.view(1, false)["boom"].is_null(), "nobody knows, except an expert");
     assert!(g.view(1, false)["players"][0].get("bet").is_none(), "bets are secret");
     g.set_orders(1, &[Order { a: Act::Expert, t: 0 }], false);
     g.resolve();
-    assert_eq!((won(&g, 0), won(&g, 1)), (10, 4));
+    assert_eq!((won(&g, 0), won(&g, 1)), (g.level(7) as i32 + 6, g.level(3) as i32));
     g.boom = Some(2);
     assert_eq!(g.view(1, false)["boom"], 2);
     assert_eq!(g.view(1, false)["trend"].as_array().unwrap().len(), THEMES);
-    (g.debate[3], g.trend[3], g.boom) = (10, 0, None);
+    // The gift of a company is public: theme 1 sounds like a joke, then people forget.
+    g.boom = None;
+    (g.debate[1], g.aim[1], g.players[0].themes) = (90, 90, vec![1, 7, 8]);
+    g.bet(0, 1);
+    g.set_orders(0, &[Order { a: Act::Donor, t: 1 }], false);
     g.resolve();
-    assert_eq!(won(&g, 1), 1, "the same bet goes on, but the theme is weak now");
-    // A strong theme tires people in the end.
-    let mut weeks = vec![];
-    for seed in 0..200 {
-        let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, seed);
-        let t = g.hottest()[0] as usize;
-        for w in 1..23 {
-            (g.city, g.players[0].bet, g.players[1].bet) = (10, Some(t as u8), Some(t as u8));
-            g.resolve();
-            if g.level(t) < 2 { weeks.push(w); break }
-        }
+    assert_eq!(won(&g, 0), 0, "nobody believes them");
+    for week in 1..=DOUBT + 1 {
+        assert_eq!(g.doubt(0, 1), if week <= DOUBT { Some("firm1") } else { None });
+        g.city = 10;
+        g.resolve();
     }
-    println!("the hottest theme stays strong {:.1} weeks", weeks.iter().sum::<i32>() as f32 / weeks.len() as f32);
-    assert!(weeks.len() > 190);
+}
+
+/// Over a long campaign: most popular themes last, some fall; most weak ones stay weak, some rise a lot.
+#[test]
+fn themes_have_their_own_life() {
+    for rounds in [12, 24] {
+        let (mut high, mut low, mut count, mut moves) = ([0; 3], [0; 3], [0; 6], 0);
+        for seed in 0..150 {
+            let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, rounds, 0, 0, seed);
+            let mut rng = Rng(seed);
+            let levels = |g: &Game| (0..THEMES).map(|t| g.level(t)).collect::<Vec<_>>();
+            let first = levels(&g);
+            let mut top = first.clone();
+            while g.outcome.is_none() {
+                g.city = 10;
+                (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+                (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+                let old = levels(&g);
+                g.resolve();
+                for (t, &l) in levels(&g).iter().enumerate() {
+                    count[l] += 1;
+                    moves += (l != old[t]) as i32;
+                    top[t] = top[t].max(l);
+                }
+            }
+            for (t, &l) in levels(&g).iter().enumerate() {
+                if first[t] >= 4 { high[0] += 1; high[1] += (l >= 4) as i32; high[2] += (l <= 2) as i32 }
+                if first[t] <= 1 { low[0] += 1; low[1] += (top[t] <= 2) as i32; low[2] += (top[t] >= 4) as i32 }
+            }
+        }
+        let weeks = 150 * rounds as i32;
+        let (h, l) = (high.map(|x| 100 * x / high[0]), low.map(|x| 100 * x / low[0]));
+        println!("themes, {rounds} weeks: popular ones stay {}%, fall {}%; weak ones stay {}%, rise {}%; {:.1} change a week; of 16, rated 0 to 5: {:?}",
+            h[1], h[2], l[1], l[2], moves as f32 / weeks as f32, count.map(|c| (10 * c / weeks) as f32 / 10.0));
+        assert!(h[1] > 45 && h[1] > 2 * h[2] && l[1] > 35 && l[2] > 8, "{h:?} {l:?}");
+        if rounds == 24 { assert!(h[2] >= 10) }
+        assert!((0..2).all(|i| count[i] < count[i + 1] && count[5 - i] < count[4 - i]), "a bell");
+    }
 }
 
 #[test]
 fn meetings_are_booked_in_advance() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
     g.deck = vec![Event::Boom; 12];
+    g.players[0].themes = vec![4, 6, 2];
     let gain = |g: &Game| g.ledger[0].iter().find(|l| l.0 == "meeting").map_or(0, |l| l.1);
-    for (crew, result) in [(10, 15), (0, -5)] {
+    let hall = |h: usize, t: usize| Order { a: Act::Meeting, t: (h * THEMES + t) as u8 };
+    let calm = |g: &mut Game, heat: i32| {
+        let mut debate: Vec<i32> = (0..THEMES as i32).map(|t| 10 + 5 * t).collect();
+        debate[4] = heat;
+        (g.city, g.boom, g.aim, g.debate) = (10, None, debate.clone(), debate);
+        g.players[0].bones = vec![1];
+    };
+    assert!(!g.allowed(0, &[], hall(0, 5), false), "only on a theme of one's own");
+    // A full theatre, an empty one, and somebody found guilty who speaks about security.
+    for (crew, guilty, result, echo) in [(12, false, 15, 1), (0, false, -5, -1), (12, true, -8, -1)] {
         let mut g = g.clone();
         g.players[0].money = 20;
         g.districts.iter_mut().for_each(|d| (d.inf, d.share) = (vec![0, 0], vec![0, 0, 0]));
         (0..4).for_each(|d| g.districts[d].inf[0] = crew);
-        g.debate = vec![if crew > 0 { 90 } else { 0 }; THEMES];
-        g.trend = vec![0; THEMES];
-        g.set_orders(0, &[Order { a: Act::Meeting, t: 1 }], false);
+        let heat = if crew > 0 { 85 } else { 5 };
+        calm(&mut g, heat);
+        g.set_orders(0, &[hall(1, 4)], false);
         g.resolve();
-        assert!(!g.allowed(0, &[], Order { a: Act::Meeting, t: 0 }, false), "one at a time");
-        for week in 0..2 {
-            assert_eq!(gain(&g), 0, "week {week}");
-            g.debate = vec![if crew > 0 { 90 } else { 0 }; THEMES];
-            g.trend = vec![0; THEMES];
-            g.boom = None;
-            g.resolve();
-        }
+        assert!(!g.allowed(0, &[], hall(0, 6), false), "one at a time");
+        if guilty { g.players[0].doubts = vec![(4, 9, "guilty".into())] }
+        assert_eq!(g.view(0, false)["players"][0]["meeting"][2] == 3, guilty);
+        calm(&mut g, heat);
+        g.resolve();
+        assert_eq!(gain(&g), 0);
+        calm(&mut g, heat);
+        let mut same = g.clone();
+        same.players[0].meeting = None;
+        g.resolve();
+        same.resolve();
         assert_eq!(gain(&g), result);
+        assert_eq!((g.aim[4] - same.aim[4]).signum(), echo, "the theme follows");
     }
+    // Better no meeting than a joke.
+    g.players[0].meeting = Some((4, 5));
+    g.set_orders(0, &[Order { a: Act::CallOff, t: 0 }], false);
+    g.resolve();
+    assert!(g.players[0].meeting.is_none() && gain(&g) == 0);
     g.round = 11;
-    assert!(g.allowed(0, &[], Order { a: Act::Meeting, t: 0 }, false) && !g.allowed(0, &[], Order { a: Act::Meeting, t: 1 }, false), "too late for a big hall");
+    assert!(g.allowed(0, &[], hall(0, 4), false) && !g.allowed(0, &[], hall(1, 4), false), "too late for a big hall");
+}
+
+/// The ecologist with a big car: known before booking, and it goes wrong one time in four.
+#[test]
+fn skeletons_wait_at_meetings() {
+    let mut caught = 0;
+    for seed in 0..400 {
+        let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, seed);
+        g.deck = vec![Event::Boom; 12];
+        (g.players[0].themes, g.players[0].bones, g.players[1].bones) = (vec![5, 6, 7], vec![4], vec![1]);
+        assert_eq!((g.risk(0, 5).0, g.risk(0, 6).0), (1, 0));
+        g.players[0].meeting = Some((5, 1));
+        g.resolve();
+        if g.players[0].bones.is_empty() {
+            caught += 1;
+            assert_eq!(g.risk(0, 5), (2, "bone4".into()));
+            assert!(g.log.iter().any(|l| l.k == "meeting_joke"));
+        }
+    }
+    println!("caught at the meeting: {}%", caught / 4);
+    assert!((18..33).contains(&(caught / 4)));
+    // A clean person is never laughed at.
+    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 1);
+    g.players[0].bones = vec![1];
+    assert!([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11].iter().all(|&t| g.risk(0, t).0 == 0));
 }
 
 /// Only an agent tells who plots, and the plots he tells really happen.
@@ -598,7 +681,7 @@ fn bots_do_not_cheat() {
             other.corp_votes -= 9 * g.active().iter().filter(|&&q| q > 0).count() as i32;
             for q in &mut other.players[1..] {
                 // How many skeletons are left is public, not which ones.
-                q.bones.iter_mut().for_each(|b| *b = 11 - *b);
+                q.bones.iter_mut().for_each(|b| *b = 14 - *b);
                 q.votes += 9;
                 q.money += 9;
                 q.secrets += 2;
@@ -607,7 +690,7 @@ fn bots_do_not_cheat() {
                 q.orders = vec![Order { a: Act::Clean, t: 0 }];
             }
             // Only levels are public, not the exact heat, the trends or the next explosion.
-            (other.trend, other.boom) = (vec![9; THEMES], Some(3));
+            (other.aim, other.boom) = (vec![9; THEMES], Some(3));
             for level in 0..3 {
                 let seen = bot::orders(&g, 0, false, level, &mut Rng(rng.0));
                 assert_eq!(seen, bot::orders(&other, 0, false, level, &mut Rng(rng.0)));
@@ -871,52 +954,6 @@ fn only_the_undecided_listen() {
     assert_eq!(g.players[0].secrets, 2);
 }
 
-/// A few strong themes, more weak ones: choosing must matter all along the campaign.
-#[test]
-fn strong_themes_stay_rare() {
-    let (mut count, mut weeks, mut pays) = ([0; 3], 0, [0; 3]);
-    for seed in 0..100 {
-        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
-        let mut g = Game::new(&names, Mode::Rivals, 20, 0, 0, seed);
-        let mut rng = Rng(seed);
-        while g.outcome.is_none() {
-            g.city = 10;
-            (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
-            (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
-            let was: Vec<usize> = (0..THEMES).map(|t| g.level(t)).collect();
-            let boom = g.boom;
-            g.resolve();
-            for t in 0..THEMES {
-                count[was[t]] += 1;
-                pays[was[t]] += [1, 2, 4][g.level(t)] + (boom == Some(t as u8)) as i32 * 6;
-            }
-            weeks += 1;
-        }
-    }
-    let mean = |l: usize| count[l] as f32 / weeks as f32;
-    let pay = |l: usize| pays[l] as f32 / count[l].max(1) as f32;
-    println!("themes: {:.1} weak, {:.1} medium, {:.1} strong; a bet brings {:.1}, {:.1}, {:.1}", mean(0), mean(1), mean(2), pay(0), pay(1), pay(2));
-    assert!((1.0..3.5).contains(&mean(2)) && mean(0) > 3.0);
-}
-
-/// The three hottest themes change often enough, but not all at once.
-#[test]
-fn the_debate_moves() {
-    let (mut new, mut weeks) = (0, 0);
-    for seed in 0..200 {
-        let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, seed);
-        for _ in 0..11 {
-            g.city = 10;
-            let old = g.hottest()[..3].to_vec();
-            g.resolve();
-            new += g.hottest()[..3].iter().filter(|t| !old.contains(t)).count();
-            weeks += 1;
-        }
-    }
-    println!("new hot themes per week: {:.2}", new as f32 / weeks as f32);
-    assert!((weeks * 6 / 10..weeks * 2).contains(&new));
-}
-
 /// Skeletons bring money at the start, and cost votes once dug up.
 #[test]
 fn skeletons_in_the_closet() {
@@ -924,11 +961,11 @@ fn skeletons_in_the_closet() {
     let o = |a, t| Order { a, t };
     let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
     let cash = g.players[1].money;
-    g.set_bones(1, &[8, 0]);
+    g.set_bones(1, &[10, 0]);
     assert!(g.players[1].bones.is_empty(), "three, no less");
-    g.set_bones(1, &[8, 0, 5]);
+    g.set_bones(1, &[10, 0, 5]);
     g.set_bones(1, &[9, 10, 11]);
-    assert_eq!((g.players[1].money - cash, g.players[1].bones.clone()), (13, vec![0, 5, 8]));
+    assert_eq!((g.players[1].money - cash, g.players[1].bones.clone()), (13, vec![0, 5, 10]));
     assert!(g.view(0, false)["players"][1].get("bones").is_none(), "they are secret");
     g.deck = vec![Event::Boom; 12];
     g.resolve();
@@ -1049,7 +1086,7 @@ fn money_and_buildings() {
         let of = |k: &str| from.iter().find(|x| x.1 == k).map_or(0, |x| x.0);
         assert!(of("districts") + of("rent") > -of("wages"), "districts and buildings pay the activists");
         for (s, r) in pay.iter().enumerate() {
-            assert!(r[3] > r[1] * 0.6, "a building pays back most of its price in 6 weeks, even left alone");
+            assert!(r[2] > r[1] * 0.6, "a building pays back most of its price in 4 weeks, even left alone");
             println!("money, {n} players: a building in sector {s} costs {:.1}, brings {:.1} in 4 weeks, {:.1} in 6, and {:.1} votes", r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0]);
         }
     }

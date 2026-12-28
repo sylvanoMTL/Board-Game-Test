@@ -76,6 +76,7 @@ Object.assign(ICONS, {
   dig: '<path d="M7 7a2.500 2.500 0 10-3 3l10 10a2.500 2.500 0 103-3zM17 3v6M14 6h6"/>',
 });
 Object.assign(ICONS, {
+  call_off: '<path d="M6 6l12 12M18 6L6 18"/>',
   meeting: '<path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6"/>',
   expert: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
   agent: '<path d="M3 11h18M6 11l2-6h8l2 6"/><circle cx="8" cy="16" r="3"/><circle cx="16" cy="16" r="3"/><path d="M11 16h2"/>',

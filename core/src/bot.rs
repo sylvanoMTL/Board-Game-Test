@@ -19,6 +19,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= s.hush() + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
+    // Better no meeting than a joke.
+    if me.meeting.map_or(false, |m| g.risk(p, m.0 % THEMES as u8).0 == 2) {
+        list.push(Order { a: Act::CallOff, t: 0 });
+    }
     // Only silence takes an action.
     let max = max + list.iter().filter(|o| o.a != Act::Hush).count();
     // What was prepared for this week, or approved by the candidate.
@@ -102,11 +106,14 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             add(1 + danger - me.secrets * 3, Act::Exploit, 0);
         }
         if let Some(t) = me.bet {
-            add(3 - 2 * g.level(t as usize) as i32, Act::Divert, t as usize);
+            add(3 - g.level(t as usize) as i32, Act::Divert, t as usize);
         }
         // A hall that can be filled; the big ones once well known.
-        for t in 0..3 {
-            add(if g.forecast(p, t) == 2 { 7 + 2 * t as i32 } else { -9 }, Act::Meeting, t);
+        for hall in 0..3 {
+            if let Some(&t) = me.themes.iter().max_by_key(|&&t| g.level(t as usize) as i32 - 3 * g.risk(p, t).0 as i32) {
+                let fine = g.forecast(p, hall, t) == 2;
+                add(if fine { 7 + 2 * hall as i32 - 4 * g.risk(p, t).0 as i32 } else { -9 }, Act::Meeting, hall * THEMES + t as usize);
+            }
         }
         if level > 0 {
             add(1 - me.secrets * 3, Act::Rig, p);
@@ -121,7 +128,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
         for s in 0..4 {
             let led = g.owned(p as u8, Some(s as u8));
-            add(5 + poor + led.min(3), Act::Donor, s);
+            // Not from a company that spoils the theme of the week.
+            let spoils = me.bet == Some(GIFT[s]) || me.meeting.map_or(false, |m| m.0 % THEMES as u8 == GIFT[s]);
+            add(5 + poor + led.min(3) - 5 * spoils as i32, Act::Donor, s);
             if level > 0 {
                 add(4 + poor - me.secrets * 6, Act::Kickback, s);
             }
@@ -163,13 +172,13 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
     g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && g.allowed(p, &[], o, linked)).map(|o| (o, None));
 }
 
-/// Like everybody else, bots only see if a theme is weak, medium or strong.
-fn hope(g: &Game, t: u8) -> i32 {
-    [15, 22, if g.age[t as usize] >= TIRED { 18 } else { 38 }][g.level(t as usize)]
+/// Like everybody else, bots only see the ratings from 0 to 5.
+fn hope(g: &Game, p: usize, t: u8) -> i32 {
+    if g.doubt(p, t).is_some() { -30 } else { 8 * g.level(t as usize) as i32 }
 }
 /// A free theme for `p`.
 pub fn theme(g: &Game, p: usize, level: usize, rng: &mut Rng) -> u8 {
-    (0..THEMES as u8).filter(|&t| g.free(p, t)).max_by_key(|&t| hope(g, t) + rng.below([40, 25, 15][level.min(2)]) as i32).unwrap()
+    (0..THEMES as u8).filter(|&t| g.free(p, t)).max_by_key(|&t| hope(g, p, t) + rng.below([40, 25, 15][level.min(2)]) as i32).unwrap()
 }
 
 /// The rest of the week of a bot: a theme to bet on, a plot two weeks ahead, and answers.
@@ -181,10 +190,13 @@ pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
             g.bet(p, t);
         }
         let mine = g.players[p].themes.clone();
-        g.bet(p, *mine.iter().max_by_key(|&&t| hope(g, t)).unwrap());
+        // Easy bots do not always see which one is the best.
+        let blind = [40, 12, 1][level.min(2)];
+        let best = *mine.iter().max_by_key(|&&t| hope(g, p, t) + rng.below(blind) as i32).unwrap();
+        g.bet(p, best);
         // A much better theme is worth its price.
-        let (new, old) = (theme(g, p, level, rng), mine.iter().map(|&t| hope(g, t)).min().unwrap());
-        if level > 0 && hope(g, new) > old + 15 && g.players[p].money > 8 && rng.below(2) == 0 {
+        let (new, old) = (theme(g, p, level, rng), mine.iter().map(|&t| hope(g, p, t)).min().unwrap());
+        if level > 0 && hope(g, p, new) > old + 15 && g.players[p].money > 8 && rng.below(2) == 0 {
             g.swap(p, new);
             g.bet(p, new);
         }

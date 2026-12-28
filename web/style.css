@@ -263,3 +263,7 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 #sheet .plotlist p { animation: none; opacity: 1; }
 .idea div > span:last-child { display: block; }
 @media (max-width: 380px) { #top { padding: 6px 8px; gap: 2px 7px; } .stat { font-size: 14px; gap: 3px; } .stat .keep { font-size: 11px; } #top .stat svg { width: 16px; height: 16px; } .hearts i { width: 4px; } #top button { padding: 2px 3px; } }
+.themes .doubt span { text-decoration: line-through; } .themes .doubt small { white-space: normal; color: #b3261e; font-weight: 700; } .themes .doubt i { background: #c9b8b4; }
+.f3 { color: #b3261e; } .choices .topics .on { background: #fdf0c4; outline: 2px solid var(--ink, #23202b); }
+.bones small { display: block; font-size: 11px; font-weight: 500; color: #6d6a62; } .bones em { font-style: normal; font-weight: 700; color: #b3261e; }
+#sheet > .go:disabled { opacity: 1; background: #eab9b4; }

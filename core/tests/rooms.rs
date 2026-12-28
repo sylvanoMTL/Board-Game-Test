@@ -176,7 +176,7 @@ fn deputies_gain_experience() {
     panic!("no deputy ever won");
 }
 
-/// Two themes each, one at a time, and never three candidates on the same one.
+/// Three themes each, one at a time, and never three candidates on the same one.
 #[test]
 fn themes_are_chosen_in_turn() {
     for (people, bots, secs) in [(2, 0, 60), (3, 5, 60), (2, 6, 0)] {
@@ -200,7 +200,7 @@ fn themes_are_chosen_in_turn() {
                 if let (Some(c), 0) = (who, secs) {
                     let taken = |t: u64| g["players"].as_array().unwrap().iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count();
                     let mine = g["players"][now as usize]["themes"].clone();
-                    let t = (0..12).find(|&t| taken(t) < 2 && !mine.as_array().unwrap().contains(&json!(t))).unwrap();
+                    let t = (0..16).find(|&t| taken(t) < 2 && !mine.as_array().unwrap().contains(&json!(t))).unwrap();
                     n.wait(60_000);
                     assert_eq!(n.last[&c]["table"]["game"]["draft"][0], now, "no timer: we wait for people");
                     n.send(c, json!({"m":"themes","list":[t]}));
@@ -209,12 +209,12 @@ fn themes_are_chosen_in_turn() {
                 }
             }
         }
-        let back: Vec<_> = turns[all..].iter().rev().cloned().collect();
-        assert_eq!((turns.len(), &turns[..all]), (2 * all, &back[..]), "one each, then the other way round");
+        let back: Vec<_> = turns[all..2 * all].iter().rev().cloned().collect();
+        assert_eq!((turns.len(), &turns[..all]), (3 * all, &back[..]), "one each, then the other way round, and once more");
         let players = n.last[&1]["table"]["game"]["players"].as_array().unwrap().clone();
-        for t in 0..12 {
+        for t in 0..16 {
             assert!(players.iter().filter(|p| p["themes"].as_array().unwrap().contains(&json!(t))).count() <= 2);
         }
-        assert!(players.iter().all(|p| p["themes"].as_array().unwrap().len() == 2 && p["themes"][0] != p["themes"][1]));
+        assert!(players.iter().all(|p| p["themes"].as_array().unwrap().len() == 3));
     }
 }
