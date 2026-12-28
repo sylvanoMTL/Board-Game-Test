@@ -294,15 +294,17 @@ fn betting_on_themes() {
     g.boom = Some(2);
     assert_eq!(g.view(1, false)["boom"], 2);
     assert_eq!(g.view(1, false)["trend"].as_array().unwrap().len(), THEMES);
-    // The gift of a company is public: theme 1 sounds like a joke, then people forget.
     g.boom = None;
     (g.debate[1], g.aim[1], g.players[0].themes) = (90, 90, vec![1, 7, 8]);
     g.bet(0, 1);
-    g.set_orders(0, &[Order { a: Act::Donor, t: 1 }], false);
+    // The big donors of a housing district are public: theme 1 sounds like a joke, then people forget.
+    let d = g.districts.iter().position(|d| d.sector == HOUSING).unwrap();
+    (g.districts[d].owner, g.districts[d].level) = (Some(0), 2);
+    g.set_orders(0, &[Order { a: Act::Donor, t: d as u8 }], false);
     g.resolve();
     assert_eq!(won(&g, 0), 0, "nobody believes them");
     for week in 1..=DOUBT + 1 {
-        assert_eq!(g.doubt(0, 1), if week <= DOUBT { Some("firm1") } else { None });
+        assert_eq!(g.doubt(0, 1), if week <= DOUBT { Some("big_gift") } else { None });
         g.city = 10;
         g.resolve();
     }
@@ -361,22 +363,24 @@ fn meetings_are_booked_in_advance() {
         g.players[0].bones = vec![1];
     };
     assert!(!g.allowed(0, &[], hall(0, 5), false), "only on a theme of one's own");
-    // A full theatre, an empty one, and somebody found guilty who speaks about security.
-    for (crew, guilty, result, echo) in [(12, false, 15, 1), (0, false, -5, -1), (12, true, -8, -1)] {
+    // A full theatre, an empty stadium, and somebody found guilty who speaks about security.
+    for (size, crew, guilty, result, echo) in [(1, 12, false, 15, 1), (2, 0, false, -7, -1), (1, 12, true, -8, -1)] {
         let mut g = g.clone();
         g.players[0].money = 20;
-        g.districts.iter_mut().for_each(|d| (d.inf, d.share) = (vec![0, 0], vec![0, 0, 0]));
+        g.districts.iter_mut().for_each(|d| (d.inf, d.share, d.owner) = (vec![0, 0], vec![0, 0, 0], None));
         (0..4).for_each(|d| g.districts[d].inf[0] = crew);
         let heat = if crew > 0 { 85 } else { 5 };
         calm(&mut g, heat);
-        g.set_orders(0, &[hall(1, 4)], false);
+        g.set_orders(0, &[hall(size, 4)], false);
         g.resolve();
         assert!(!g.allowed(0, &[], hall(0, 6), false), "one at a time");
         if guilty { g.players[0].doubts = vec![(4, 9, "guilty".into())] }
         assert_eq!(g.view(0, false)["players"][0]["meeting"][2] == 3, guilty);
-        calm(&mut g, heat);
-        g.resolve();
-        assert_eq!(gain(&g), 0);
+        for _ in 0..size {
+            calm(&mut g, heat);
+            g.resolve();
+            assert_eq!(gain(&g), 0);
+        }
         calm(&mut g, heat);
         let mut same = g.clone();
         same.players[0].meeting = None;
@@ -542,7 +546,7 @@ fn normal(g: &Game, p: usize, dirty: bool, build: bool, rng: &mut Rng) -> Vec<Or
     let size = g.districts.len();
     if g.need() > 0 { add(Act::Serve, 0); }
     if dirty && g.round > 2 {
-        (0..4).any(|s| add(Act::Donor, (s + g.round as usize) % 4));
+        (0..size).any(|d| add(Act::Donor, d));
         if g.players[p].secrets == 0 && rng.below(3) == 0 { add([Act::Deal, Act::Foreign, Act::Propaganda][rng.below(3)], 0); }
     }
     if g.players[p].money < 9 { add(Act::Fund, 0); }
@@ -849,24 +853,59 @@ fn scandals_warn_before_they_strike() {
     g.deck = vec![Event::Boom; 12];
     (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1), ("deal", 2)]);
     g.set_orders(0, &[o(Act::Probe, 1), o(Act::Smear, 2)], false);
-    g.resolve();
+    // Secrets are found more often when there are many, never when there are none.
+    let hits = |n: i32| (0..300).filter(|&seed| {
+        let mut t = g.clone();
+        (t.rng, t.players[1].secrets, t.players[1].dirt) = (Rng(seed), n, vec![("deal", 1); n as usize]);
+        t.resolve();
+        t.players[1].case.is_some()
+    }).count();
+    let (none, one, three) = (hits(0), hits(1), hits(3));
+    println!("secrets found: {}% with one, {}% with three", one / 3, three / 3);
+    assert!(none == 0 && one > 60 && three > one + 60);
+    g = (0..99).map(|seed| { let mut t = g.clone(); t.rng = Rng(seed); t.resolve(); t }).find(|t| t.players[1].case.is_some()).unwrap();
     assert!(g.ledger.iter().flatten().all(|l| l.0 != "scandal"), "only a warning");
-    let story = g.players[1].story.clone().unwrap();
-    assert_eq!((story.why, story.by, story.votes, story.fake), ("probe", Some(0), 4, false));
+    let case = g.players[1].case.clone().unwrap();
+    assert_eq!((case.why, case.by, case.step, case.left), ("probe", Some(0), 1, 2));
     let loss = |g: &Game, p: usize| g.ledger[p].iter().find(|l| l.0 == "scandal").map_or((0, 0), |l| (l.1, l.2));
-    for (answer, votes, money, secrets) in [(None, -4, 0, 0), (Some(Act::Sorry), -2, 0, 0), (Some(Act::Deny), -6, 0, 0), (Some(Act::Hush), 0, -7, 3)] {
-        let mut g = g.clone();
-        g.players[1].money = 20;
-        // Only silence uses up an action.
-        let mut list = vec![o(Act::Fund, 0); g.actions - (answer == Some(Act::Hush)) as usize];
-        list.extend(answer.map(|a| o(a, 0)));
-        g.set_orders(1, &list, false);
-        assert_eq!(g.players[1].orders.len(), list.len());
-        g.resolve();
-        assert_eq!((loss(&g, 1), g.players[1].secrets), ((votes, money), secrets), "{answer:?}");
-        assert!(g.players[1].story.is_none());
+    let court = |g: &Game| g.ledger[1].iter().find(|l| l.0 == "case").map_or((0, 0), |l| (l.1, l.2));
+    (g.players[1].money, g.players[1].votes) = (40, 100);
+    // Confess at once: three quarters of the harm. The case is over, and so are the secrets.
+    let harm = g.harm(1);
+    let mut said = g.clone();
+    let mut list = vec![o(Act::Fund, 0); g.actions];
+    list.push(o(Act::Confess, 0));
+    said.set_orders(1, &list, false);
+    assert_eq!(said.players[1].orders.len(), list.len(), "confessing is free");
+    said.resolve();
+    assert_eq!((court(&said), said.players[1].secrets, said.players[1].case.is_none()), ((-harm * 3 / 4, 0), 0, true));
+    // Pay: once is never enough, and each time everybody who knows has to be paid.
+    let mut paid = g.clone();
+    paid.set_orders(1, &[o(Act::Bribe, 0)], false);
+    paid.resolve();
+    assert_eq!(court(&paid), (0, -g.toll(1)));
+    let c = paid.players[1].case.clone().expect("never in one week");
+    assert!((c.step, c.left) == (1, 1) || (c.step, c.left) == (2, 2));
+    while paid.players[1].case.is_some() {
+        paid.players[1].money = 100;
+        (paid.city, paid.deck) = (10, vec![Event::Boom; 12]);
+        paid.set_orders(1, &[o(Act::Bribe, 0)], false);
+        paid.resolve();
     }
-    assert!(!g.allowed(1, &vec![o(Act::Fund, 0); g.actions], o(Act::Hush, 0), false));
+    assert_eq!(paid.players[1].secrets, 3, "buried, with one more secret");
+    // Say nothing: police, judge, trial. Half of the money is taken, and a career can end.
+    let mut mute = g.clone();
+    mute.players[1].secrets = 3;
+    mute.players[1].dirt.push(("deal", 2));
+    for step in [2, 3] {
+        mute.city = 10;
+        mute.resolve();
+        assert_eq!(mute.players[1].case.as_ref().unwrap().step, step);
+        assert!(court(&mute).0 < 0 && !mute.players[1].press);
+    }
+    mute.resolve();
+    assert!(mute.players[1].press && mute.log.iter().any(|l| l.k == "trial"));
+    assert!(!g.allowed(1, &vec![o(Act::Fund, 0); g.actions], o(Act::Bribe, 0), false));
     // A false rumour, denied by somebody with clean hands.
     assert!(g.players[2].story.as_ref().unwrap().fake);
     let mut court = g.clone();
@@ -940,18 +979,16 @@ fn only_the_undecided_listen() {
     full.players[1].votes = full.electors - 20;
     full.resolve();
     assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (0, 4), "few are left to convince");
-    // A company gives once, then waits. Illegal money needs power in the sector.
+    // Only the people of my districts give, more in big buildings, once in a while.
     g.districts.iter_mut().for_each(|d| d.owner = None);
-    let cash = g.players[0].money;
-    assert!(!g.allowed(0, &[], o(Act::Kickback, 0), false));
-    g.set_orders(0, &[o(Act::Donor, 0)], false);
-    g.resolve();
-    assert!(g.players[0].money >= cash + 7 && g.players[0].secrets == 0);
-    assert!(!g.allowed(0, &[], o(Act::Donor, 0), false) && g.allowed(0, &[], o(Act::Donor, 1), false));
+    assert!(!g.allowed(0, &[], o(Act::Kickback, 0), false) && !g.allowed(0, &[], o(Act::Donor, 0), false));
     (g.districts[0].owner, g.districts[0].share[0]) = (Some(0), 900);
-    g.set_orders(0, &[o(Act::Kickback, 0)], false);
+    let gifts = [0, 1, 2, 3].map(|l| { g.districts[0].level = l; g.gift(0) });
+    assert!(gifts.windows(2).all(|w| w[0] < w[1]), "{gifts:?}");
+    g.set_orders(0, &[o(Act::Donor, 0), o(Act::Kickback, 0)], false);
     g.resolve();
-    assert_eq!(g.players[0].secrets, 2);
+    assert!(gain(&g, "donors") == 0 && g.players[0].secrets == 2);
+    assert!(!g.allowed(0, &[], o(Act::Donor, 0), false) && !g.allowed(0, &[], o(Act::Kickback, 0), false), "not every week");
 }
 
 /// Skeletons bring money at the start, and cost votes once dug up.
@@ -1055,7 +1092,8 @@ fn money_and_buildings() {
                         row[1] += g.price(p, Order { a: Act::Build, t: d as u8 }) as f32;
                         for w in 0..6 {
                             for x in [&mut a, &mut b] {
-                                x.set_orders(p, &[], false);
+                                // The donors of the district give more to a bigger one.
+                                x.set_orders(p, &[Order { a: Act::Donor, t: d as u8 }], false);
                                 x.resolve();
                             }
                             if w == 3 { row[2] += (b.players[p].money - a.players[p].money) as f32 }
@@ -1183,4 +1221,91 @@ fn the_first_round_matters() {
         }
         println!("first round, {n} players: the leader wins {}%, a comfortable leader {}% ({big} games)", won / 3, 100 * easy / big.max(1));
     }
+}
+
+/// Ways to raise money when short of it, played by somebody otherwise like the bots around: is crime worth it?
+#[test]
+fn money_and_risk() {
+    let games = 400;
+    let (mut wins, mut ends) = (vec![], vec![]);
+    for name in ["honest", "one secret at most", "greedy, pays", "greedy, confesses", "greedy, silent", "dirty, then clean"] {
+        let (mut won, mut total, mut ruined, mut cases, mut paid, mut all) = (0, 0, 0, 0, 0, vec![]);
+        for seed in 0..games {
+            let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+            let mut rng = Rng(seed);
+            while g.outcome.is_none() {
+                for p in 0..4 {
+                    let mut o = bot::orders(&g, p, false, if p == 0 { 2 } else { 1 }, &mut rng);
+                    if p == 0 && !g.players[0].press {
+                        let q = &g.players[0];
+                        o.retain(|x| !matches!(x.a, Act::Deal | Act::Kickback | Act::Foreign | Act::Propaganda | Act::Smear | Act::Frame | Act::Rig | Act::Twist
+                            | Act::Exploit | Act::Clean | Act::Donor | Act::Fund | Act::Pact | Act::Bribe | Act::Confess) && !x.a.answer());
+                        let able = |a: Act, t: usize| g.allowed(0, &[], Order { a, t: t as u8 }, false).then_some(Order { a, t: t as u8 });
+                        let gift = (0..g.districts.len()).filter(|&d| able(Act::Donor, d).is_some()).max_by_key(|&d| g.gift(d));
+                        let legal = gift.map(|d| Order { a: Act::Donor, t: d as u8 }).or(able(Act::Fund, 0));
+                        let dirty = (0..4).find_map(|s| able(Act::Kickback, s)).or(able(Act::Deal, 0));
+                        let raise = match name {
+                            "honest" => legal,
+                            "one secret at most" if q.secrets > 0 => legal,
+                            "one secret at most" => able(Act::Deal, 0),
+                            "dirty, then clean" if q.secrets > 1 => able(Act::Clean, 0),
+                            _ => dirty,
+                        };
+                        if q.money < 14 || name == "dirty, then clean" && q.secrets > 1 { o.splice(0..0, raise); }
+                        if q.case.is_some() && name != "greedy, silent" {
+                            let pay = q.money >= g.toll(0) && name != "greedy, confesses";
+                            paid += if pay { g.toll(0) } else { 0 };
+                            o.insert(0, Order { a: if pay { Act::Bribe } else { Act::Confess }, t: 0 });
+                        }
+                        if let Some(s) = &q.story { o.insert(0, Order { a: if s.fake { Act::Deny } else { Act::Sorry }, t: 0 }) }
+                    }
+                    g.set_orders(p, &o, false);
+                    bot::answer(&mut g, p, 1, &mut rng);
+                }
+                let (before, was) = (g.players[0].case.is_some(), g.players[0].press);
+                g.resolve();
+                cases += (!before && g.players[0].case.is_some()) as i32;
+                ruined += (!was && g.log.iter().any(|l| l.k == "resign" && l.p == Some(0))) as i32;
+            }
+            total += g.players[0].votes;
+            all.push(g.players[0].votes);
+            won += (g.outcome.as_ref().unwrap().winners.first() == Some(&0)) as i32;
+        }
+        all.sort();
+        let n = games as i32;
+        wins.push(100 * won / n);
+        ends.push(100 * ruined / n);
+        println!("raising money, {name}: wins {}%, {} votes ({} to {}), career ended {}%, {:.1} cases, {:.1} paid", 100 * won / n, total / n, all[40], all[360], 100 * ruined / n, cases as f32 / n as f32, paid as f32 / n as f32);
+    }
+    // Nobody finds a sure way to win, honest or not. Hoping that nobody notices is the worst idea.
+    let honest = wins[0];
+    assert!(wins.iter().all(|w| *w < honest + 9) && honest < wins[1] + 12 && honest < wins[3] + 9, "{wins:?}");
+    assert!(wins[4] + 6 < honest && ends[4] > 2 && ends[..4].iter().all(|e| *e == 0), "{wins:?} {ends:?}");
+}
+
+/// Without Meridian, the candidates are alone in the city, and the campaign keeps its rhythm.
+#[test]
+fn the_city_without_meridian() {
+    let mut open = [0; 2];
+    for seed in 0..200 {
+        for (k, with) in [true, false].into_iter().enumerate() {
+            let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+            if !with { g.no_corp() }
+            let mut rng = Rng(seed);
+            while g.outcome.is_none() {
+                (0..4).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+                (0..4).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+                g.resolve();
+                if !with {
+                    assert!(g.corp_votes == 0 && g.corp_targets.is_empty() && g.log.iter().all(|l| !l.k.starts_with("corp")));
+                    assert!(g.districts.iter().all(|d| d.owner != Some(CORP) && d.corp == 0 && *d.share.last().unwrap() == 0));
+                }
+            }
+            open[k] += 100 * g.undecided() / g.electors;
+        }
+    }
+    println!("undecided at the end: {}% with Meridian, {}% without", open[0] / 200, open[1] / 200);
+    assert!(open[1] / 200 < 30);
 }

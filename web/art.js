@@ -76,6 +76,8 @@ Object.assign(ICONS, {
   dig: '<path d="M7 7a2.500 2.500 0 10-3 3l10 10a2.500 2.500 0 103-3zM17 3v6M14 6h6"/>',
 });
 Object.assign(ICONS, {
+  bribe: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.500 10h4a1.500 1.500 0 010 3h-3a1.500 1.500 0 000 3h4"/>',
+  confess: '<path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/>',
   call_off: '<path d="M6 6l12 12M18 6L6 18"/>',
   meeting: '<path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4M9 21h6"/>',
   expert: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',

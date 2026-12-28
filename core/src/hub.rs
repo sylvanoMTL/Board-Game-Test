@@ -48,6 +48,21 @@ struct Settings {
     actions: usize, // 0 = automatic
     #[serde(default)]
     level: usize, // of the bots: 0 easy, 1 normal, 2 hard
+    #[serde(default = "one")]
+    corp: usize, // 1 with Meridian, 0 without
+}
+fn one() -> usize {
+    1
+}
+impl Settings {
+    fn game(&self, names: &[(String, u32)], mode: Mode, seed: u64) -> Game {
+        let mut g = Game::new(names, mode, self.rounds, self.size, self.actions, seed);
+        // Together, Meridian is the opponent.
+        if self.corp == 0 && mode != Mode::Coop {
+            g.no_corp();
+        }
+        g
+    }
 }
 
 struct Member {
@@ -259,7 +274,7 @@ impl Hub {
             while code.is_empty() || self.rooms.contains_key(&code) {
                 code = (0..4).map(|_| letters[self.rng.below(letters.len())] as char).collect();
             }
-            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0 };
+            let set = Settings { mode: Mode::Rivals, rounds: 12, secs: 60, bots: 3, tables: 0, size: 0, actions: 0, level: 0, corp: 1 };
             self.rooms.insert(code.clone(), Room { members: vec![], set, tables: vec![], is_final: false, empty_since: None });
         }
         let Some(room) = self.rooms.get_mut(&code) else { return error("unknown") };
@@ -486,7 +501,7 @@ impl Room {
         self.tables = names
             .iter()
             .enumerate()
-            .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], Game::new(n, self.set.mode, self.set.rounds, self.set.size, self.set.actions, rng.next()), now, &self.set))
+            .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], self.set.game(n, self.set.mode, rng.next()), now, &self.set))
             .collect();
         for m in &self.members {
             if let Some((t, p)) = m.seat {
@@ -511,7 +526,7 @@ impl Room {
                 names.push((table.game.players[p].name.clone(), table.game.players[p].look));
             }
         }
-        let mut game = Game::new(&names, Mode::Rivals, self.set.rounds, self.set.size, self.set.actions, rng.next());
+        let mut game = self.set.game(&names, Mode::Rivals, rng.next());
         for m in &mut self.members {
             let old = m.seat;
             let p = old.and_then(|s| moved.get(&s).copied()).unwrap_or_else(|| game.add_press(m.name.clone(), m.look));

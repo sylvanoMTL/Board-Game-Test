@@ -19,6 +19,13 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= s.hush() + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
+    // A case: pay as long as it is worth it, or else confess before it gets worse.
+    if let Some(c) = &me.case {
+        let rich = me.money >= g.toll(p) * c.left.min(2);
+        let pay = Order { a: Act::Bribe, t: 0 };
+        let able = rich && level > 0 && c.step < 3 && g.allowed(p, &list, pay, linked);
+        list.push(if able { pay } else { Order { a: Act::Confess, t: 0 } });
+    }
     // Better no meeting than a joke.
     if me.meeting.map_or(false, |m| g.risk(p, m.0 % THEMES as u8).0 == 2) {
         list.push(Order { a: Act::CallOff, t: 0 });
@@ -83,7 +90,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             }
             if me.boss.is_some() && !me.asks && level > 0 {
                 // With no career left to lose, a deputy goes for the strongest rival.
-                add(10 + ahead, Act::Smear, i);
+                add(12 + ahead, Act::Smear, i);
                 add(ahead, Act::Frame, i);
                 add(14 + ahead, Act::Fan, i);
             } else if me.boss.is_none() && level > 0 {
@@ -94,7 +101,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
         let poor = if cash < 4 { 6 } else if cash < 8 { 2 } else { -3 } - last as i32 * 6;
         add(4 + poor, Act::Fund, 0);
-        add(5 + poor - me.secrets * 2 - (g.event() == Event::Audit) as i32 * 8, Act::Deal, 0);
+// Dirty money pays better, but the danger grows fast.
+        let fear = g.danger(p) / 2 + me.secrets * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
+        add(6 + poor - fear, Act::Deal, 0);
         add(me.secrets * 3 + (g.event() == Event::Audit && me.secrets > 0) as i32 * 6, Act::Clean, 0);
         let danger = 10 - g.city;
         // Even easy bots care about the city.
@@ -126,13 +135,15 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         for size in 0..3 {
             add(open - 3 + (cash > 14) as i32 * size as i32 * 2 - (cash < 10) as i32 * 4, Act::Posters, size);
         }
-        for s in 0..4 {
-            let led = g.owned(p as u8, Some(s as u8));
+        for (i, d) in g.districts.iter().enumerate() {
             // Not from a company that spoils the theme of the week.
-            let spoils = me.bet == Some(GIFT[s]) || me.meeting.map_or(false, |m| m.0 % THEMES as u8 == GIFT[s]);
-            add(5 + poor + led.min(3) - 5 * spoils as i32, Act::Donor, s);
+            let theme = GIFT[d.sector as usize];
+            let spoils = d.level >= 2 && (me.bet == Some(theme) || me.meeting.map_or(false, |m| m.0 % THEMES as u8 == theme));
+            add(3 + poor + g.gift(i) / 3 - 5 * spoils as i32, Act::Donor, i);
+        }
+        for s in 0..4 {
             if level > 0 {
-                add(4 + poor - me.secrets * 6, Act::Kickback, s);
+                add(7 + poor - 2 * fear, Act::Kickback, s);
             }
         }
         if level > 0 {
