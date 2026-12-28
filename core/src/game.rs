@@ -6,10 +6,12 @@ use serde_json::{json, Value};
 
 mod backers;
 mod files;
+mod finals;
 mod justice;
 mod talks;
 pub use backers::*;
 pub use files::*;
+pub use finals::*;
 pub use justice::*;
 pub use talks::*;
 
@@ -389,6 +391,7 @@ pub struct Player {
     pub files: Vec<File>, // what they found about the others
     pub scars: Vec<Scar>,
     pub donors: [u32; SECTORS], // week when each company can give again
+    pub carry: Option<Carry>, // in a grand final: where they come from
     pub orders: Vec<Order>,
 }
 
@@ -682,7 +685,7 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
-                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS],
+                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
                 orders: vec![],
             })
             .collect();
@@ -801,7 +804,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -1219,7 +1222,7 @@ impl Game {
         l.sort();
         l.dedup();
         let q = &mut self.players[p];
-        if self.round == 1 && q.bones.is_empty() && !q.press && l.len() == 3 && l.iter().all(|&b| (b as usize) < BONES) {
+        if self.round == 1 && q.bones.is_empty() && q.carry.is_none() && !q.press && l.len() == 3 && l.iter().all(|&b| (b as usize) < BONES) {
             q.money += l.iter().map(|&b| BONE[b as usize / 5].0).sum::<i32>();
             q.bones = l;
         }
@@ -1732,7 +1735,7 @@ impl Game {
             }
             self.players[p].swapped = false;
             self.players[p].informed = false;
-            if self.round == 1 && self.players[p].bones.is_empty() {
+            if self.round == 1 && self.players[p].bones.is_empty() && self.players[p].carry.is_none() {
                 let mut l: Vec<u8> = (0..BONES as u8).collect();
                 self.rng.shuffle(&mut l);
                 self.set_bones(p, &l[..3]);
@@ -2898,7 +2901,7 @@ impl Game {
                     "jail": p.jail, "struck": p.struck, "record": p.record, "fickle": p.fickle, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
                     "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "advice": self.advice(me, i),
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
-                    "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(),
+                    "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
                 });
                 if self.side(i) == self.side(me) {
                     v["money"] = p.money.into();

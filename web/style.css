@@ -350,3 +350,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 @media (max-width: 760px), (max-height: 520px) { .head.page > .tile { display: none; } .dots { max-width: none; flex-wrap: nowrap; } .dots i { width: 8px; height: 8px; } .pagetop { overflow: clip; overflow-clip-margin: 6px; } }
 @media (max-width: 420px) { .head.page p { display: none; } }
 .card3 .best { background: #fdf0c4; color: #6d4d00; }
+.prizes { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: #fdf0c4; } .prizes p { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; } .prizes p > span:last-child { margin-left: auto; white-space: nowrap; } .prizes .icon { width: 14px; height: 14px; vertical-align: -2px; }

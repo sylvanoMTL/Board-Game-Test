@@ -226,7 +226,7 @@ function drawGame() {
     const p = g.players[i], info = [i === g.me ? T('you') : t.human[i] ? '' : T('bot'), p.boss !== null ? T('deputy', { p: esc(pname(p.boss)) }) : p.struck ? T('struck') : p.jail ? T('jail') : p.press ? T('press') : '', p.hot ? T('hot') : '', p.deputies.length ? `${icon('pact')} ${p.deputies.map(d => esc(pname(d))).join(', ')}` : '', p.team != null ? T('team_n', { n: p.team + 1 }) : ''].filter(Boolean).join(' · ');
     return `<button class="pl ${t.ready[i] && t.phase === 'plan' ? 'done' : ''}" data-do="p:${i}">${portrait(p.look, i, p.press)}<span class="txt"><b>${p.hot ? icon('fan') : ''}${esc(p.name)}</b><span>${info}</span></span>${p.press ? '' : `<span class="v">${p.exact ? '' : '<small>≈</small>'}${p.votes}${p.crew == null ? '' : `<em title="${T('crew_n', { n: p.crew })}">${icon('crew')}${p.crew}</em>`}</span>`}</button>`;
   }).join('') + (g.corp.on ? `<button class="pl corp" data-do="corp"><span class="m">M</span><span class="txt"><b>Meridian</b><span>${T('corp_led', { n: g.corp.led })}</span></span><span class="v">${g.corp.votes}</span></button>` : '')
-    + (S.tables.length > 1 ? `<div class="card cities"><b>${T('other_cities')}</b>${S.tables.map((x, i) => i === t.id ? '' : `<div><span>${esc(x.city)}</span><span>${x.top ? esc(x.top[1]) + ' ' + x.top[0] : ''}</span></div>`).join('')}</div>` : ''));
+    + (S.tables.length > 1 ? `<div class="card cities"><b title="${T('cities_x')}">${T('other_cities')}</b>${S.tables.map((x, i) => i === t.id ? '' : `<div><span>${esc(x.city)}</span><span>${x.top ? esc(x.top[1]) + ' ' + x.top[0] : ''}</span></div>`).join('')}</div>` : ''));
 
   const plan = t.phase === 'plan';
   put('acts', pages().map(k => `<button data-do="page:${k}" class="f-${k} ${open?.page === k ? 'on' : ''}" ${plan ? '' : 'disabled'}>${tile(PAGES[k].pic, k)}<span>${T('page_' + k)}</span>${calls(g, k) ? '<s></s>' : ''}</button>`).join(''));
@@ -256,7 +256,7 @@ const debate = (g, bet, act, list = g.debate.map((_, i) => i), ok = () => true) 
   return `<button ${act && ok(i) ? `data-do="${act}:${i}"` : `disabled data-off="${act}"`} class="${l >= 4 ? 'top' : ''} ${bet === i ? 'mine' : ''} ${no ? 'doubt' : ''}" style="${hues(g, i)}"><span>${bet !== i ? '' : /swap|pick/.test(act) ? '✓ ' : '★ '}${g.shone.includes(i) ? '✦ ' : ''}${T('theme' + i)}</span><small>${S.table.phase === 'draft' ? T('sure', { n: g.guess[i][1] }) : no ? `${T('doubted')} ${T('doubt_until', { n: no[1] })}` : `+${l} ${T('votes')}`}${more ? ` · ${more}` : ''}${holders(g, i).map(k => `<em style="background:${color(k)}" title="${esc(pname(k))}"></em><u>${esc(pname(k))}</u>`).join('')}</small><b>${l}/5</b><i style="width:${20 * l}%"></i></button>`;
 }).join('')}</div>`;
 // What I know about somebody, then what to do with it, the best first.
-const found = (g, f) => (f.week ? f.dirt.length ? `<p>${T('found_dirt', { n: f.week })}</p>${dirtList(f.dirt)}` : `<p>${T('found_none', { n: f.week })}</p>` : '')
+const found = (g, f) => (f.dirt.length ? `<p>${f.week ? T('found_dirt', { n: f.week }) : T('found_before')}</p>${dirtList(f.dirt)}` : f.week ? `<p>${T('found_none', { n: f.week })}</p>` : '')
   + f.bones.map(b => `<p>${T('bone_found')} : <b>${T('bone' + b)}</b>. <span class="soft">${f.quiet.includes(b) ? T('found_quiet') : T('found_bone', { x: g.clash[b].map(x => T('theme' + x)).join(', ') })}</span></p>`).join('');
 const adviceLine = ([a, why]) => `<li>${a ? `<b>${icon(a)} ${T(a)}</b> : ` : ''}${T('adv_' + why)}</li>`;
 // How far their case is.
@@ -544,7 +544,7 @@ function teamReport(g) {
 }
 // The programme, then the skeletons, are chosen at the very beginning.
 let picked = [];
-const picking = () => S.table.phase === 'plan' && G().round === 1 && !G().players[G().me].press && !G().players[G().me].bones.length && open?.say === undefined;
+const picking = () => S.table.phase === 'plan' && G().round === 1 && !G().players[G().me].press && !G().players[G().me].bones.length && !G().players[G().me].carry && open?.say === undefined;
 // A story about you: the window stays until you have chosen.
 let quietly = '';      // the story you chose to ignore
 const storyId = () => `${S.table.id}:${G().round}`;
@@ -614,7 +614,7 @@ function caseSheet(g) {
 const truceLine = (g, p) => { const t = g.desk.truce, mine = g.players[p].ally === g.me; return `<p class="cityline nice">${icon('pact')} ${mine ? T(t.lead === g.me ? 'truce_to_me' : 'truce_by_me', { p: who(p), w: t.due }) : T('truce_other', { p: who(g.players[p].ally) })}</p>`; };
 const dirtList = list => {
   const kinds = [...new Set(list.map(d => d[0]))];
-  return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${T('round', { n: w.join(', ') })})</span></li>`; }).join('')}</ul>` : '';
+  return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${w.filter(x => x).length ? T('round', { n: w.map(x => x || T('before')).join(', ') }) : T('before')})</span></li>`; }).join('')}</ul>` : '';
 };
 function storySheet(g) {
   const s = g.players[g.me].story, said = g.orders.find(o => ANSWERS.includes(o.a))?.a;
@@ -683,7 +683,7 @@ function drawSheet(t, g) {
   } else if (t.phase === 'draft' && !open?.say) {
     const turn = g.draft[0], my = turn === g.me, mine = g.players[g.me].themes, free = i => my && !mine.includes(i) && holders(g, i).length < g.share;
     picked = picked.filter(free);
-    html = `<div class="head"><div><h2>${T('draft_title')}</h2><p class="soft">${T('draft_x')}</p></div></div>
+    html = `<div class="head"><div><h2>${T('draft_title')}</h2><p class="soft">${T('draft_x')}</p></div></div>${arrivals(g)}
       <div class="turns">${g.draft.map((p, k) => `<span class="${k ? '' : 'on'}">${portrait(g.players[p].look, p)}</span>`).join('')}</div>
       <p class="cityline ${my ? 'nice' : ''}"><b>${my ? T('draft_you', { n: mine.length + 1 }) : T('draft_wait', { p: who(turn) })}</b></p>${debate(g, picked.at(-1) ?? null, 'pick', undefined, free)}${my ? btn('pickok', T('pick_ok'), 'go', !picked.length) : ''}`;
   } else if (picking()) {
@@ -764,6 +764,10 @@ function reportSheet(t, g) {
     return `<p class="${HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : ''}" style="animation-delay:${Math.min(i, 14) * .18}s">${T('r_' + l.k + (l.k === 'twist' && l.p === null ? '0' : ''), v)}</p>`;
   }).join('')}</div></div>${btn('next', t.ready[g.me] ? '✓' : T('go_on'), 'go', t.ready[g.me])}`;
 }
+// From the cities to the final: what each rank brings.
+const gifts = l => l.map((n, k) => n ? `<b class="up">+${n}${k > 2 ? ' %' : ''}</b> ${k > 2 ? T('faith') : icon(['votes', 'money', 'recruit'][k])}` : '').join(' ') || '–';
+const arrivals = g => g.players.some(p => p.carry) ? `<details class="prizes"><summary>${icon('win')} ${T('final_from')}</summary>${g.players.map((p, i) => [p, i]).filter(([p]) => p.carry).sort((a, b) => a[0].carry.rank - b[0].carry.rank).map(([p, i]) => `<p>${who(i)} <span class="soft">${T('final_rank', { n: p.carry.rank + 1, c: esc(p.carry.city) })}</span><span>${gifts(p.carry.prize)}</span></p>`).join('')}<p class="soft">${T('final_past')}</p></details>` : '';
+const prizes = (g, o) => S.tables.length < 2 ? '' : `<div class="prizes"><h3>${icon('win')} ${T('final_in')}</h3>${[...o.rows].sort((a, b) => o.firsts.includes(b.p) - o.firsts.includes(a.p)).slice(0, S.prize.length).map((r, k) => `<p>${who(r.p)}<span>${gifts(S.prize[k])}</span></p>`).join('')}<p class="soft">${T('final_past')}</p></div>`;
 function endSheet(t, g) {
   const o = g.outcome, w = o.winners, first = w[0], host = S.host === S.you;
   const names = (o.kind === 'player' ? o.firsts : w.filter(i => !g.players[i].press)).map(i => esc(pname(i))).join(', ');
@@ -775,6 +779,7 @@ function endSheet(t, g) {
     ${g.corp.on ? `<tr><td>Meridian</td><td colspan="4"></td><td>${g.corp.votes}</td></tr>` : ''}</table>
     ${o.deputies.length ? `<div><h3>${T('new_team', { p: who(o.mayor) })}</h3>${o.deputies.map(d => `<p>${who(d.p)} : ${T('deputy_win')} <span class="soft">(${T('deputy_' + d.why)})</span></p>`).join('')}${o.broken === null ? '' : `<p class="cityline hot">${T('seat_broken', { p: who(o.mayor), t: who(o.broken) })}</p>`}</div>` : ''}
     ${o.mayor === g.me && g.eligible.length > 1 ? `<div><h3>${T('choose_deputy')}</h3><p class="soft">${T('choose_deputy_x')}</p><div class="chips">${g.eligible.map(i => btn(`seat:${i}`, `${who(i)} ${g.players[i].favours.find(f => f[0] === g.me)?.[1] ?? 0}`, o.deputies.some(d => d.p === i) ? 'on' : '')).join('')}</div></div>` : ''}
+    ${prizes(g, o)}
     ${!S.all_over ? `<p>${T('wait_tables')}</p>` : host ? (S.can_final ? btn('final', T('final'), 'go') : '') + btn('lobby', T('again'), S.can_final ? '' : 'go') : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}${logBox()}`;
 }
 // Everything that happened, to understand a game or to improve it.

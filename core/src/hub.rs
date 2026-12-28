@@ -512,7 +512,7 @@ impl Hub {
             });
             let state = json!({
                 "version": VERSION, "code": code, "you": i, "host": room.host(), "members": members, "set": room.set,
-                "tables": tables, "table": table, "is_final": room.is_final, "can_final": room.can_final(), "all_over": room.over(),
+                "tables": tables, "table": table, "is_final": room.is_final, "prize": (0..room.each()).map(|k| prize(k, room.set.rounds)).collect::<Vec<_>>(), "can_final": room.can_final(), "all_over": room.over(),
             });
             self.out.push((conn, state.to_string()));
         }
@@ -531,6 +531,10 @@ impl Room {
     }
     fn can_final(&self) -> bool {
         self.linked() && self.over()
+    }
+    /// How many players of each table go to the final.
+    fn each(&self) -> usize {
+        (TABLE / self.tables.len().max(1)).clamp(1, 4)
     }
     fn quit(&mut self, i: usize) {
         if self.tables.is_empty() {
@@ -584,22 +588,35 @@ impl Room {
 
     /// Best players of every table meet; everybody else covers the final as press.
     fn start_final(&mut self, now: u64, rng: &mut Rng) {
-        let each = (TABLE / self.tables.len()).clamp(1, 4);
+        let each = self.each();
         let mut names = vec![];
         let mut moved: HashMap<(usize, usize), usize> = HashMap::new();
         for (t, table) in self.tables.iter().enumerate() {
-            let rows = &table.game.outcome.as_ref().unwrap().rows;
-            for r in rows.iter().take(each) {
-                let p = r.p as usize;
+            for p in table.game.ranking().into_iter().take(each) {
                 moved.insert((t, p), names.len());
                 names.push((table.game.players[p].name.clone(), table.game.players[p].look));
             }
         }
         let mut game = self.set.game(&names, Mode::Rivals, rng.next());
+        let mut came: Vec<((usize, usize), usize)> = moved.iter().map(|(&s, &p)| (s, p)).collect();
         for m in &mut self.members {
             let old = m.seat;
-            let p = old.and_then(|s| moved.get(&s).copied()).unwrap_or_else(|| game.add_press(m.name.clone(), m.look));
+            let p = old.and_then(|s| moved.get(&s).copied()).unwrap_or_else(|| {
+                let p = game.add_press(m.name.clone(), m.look);
+                came.extend(old.map(|s| (s, p)));
+                p
+            });
             m.seat = Some((0, p));
+        }
+        // First the past of everybody, then what they know of each other.
+        for (t, table) in self.tables.iter().enumerate() {
+            for (rank, p) in table.game.ranking().into_iter().take(each).enumerate() {
+                game.carry(moved[&(t, p)], &table.game.players[p], &table.city, rank);
+            }
+        }
+        came.sort();
+        for ((t, p), new) in came {
+            game.remember(new, &self.tables[t].game.players[p], |x| moved.get(&(t, x as usize)).copied());
         }
         self.tables = vec![Table::new("Grand Final", game, now, &self.set)];
         self.is_final = true;
