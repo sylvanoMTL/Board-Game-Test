@@ -676,7 +676,7 @@ fn places_have_powers() {
     give(&mut g, HOSPITAL, 0);
     assert!(!g.allowed(0, &[], raid(1), false), "no proof, no police");
     (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
-    g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1)], bones: vec![] });
+    g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1)], bones: vec![], quiet: vec![] });
     assert!(g.allowed(0, &[], raid(1), false) && price(&g, "raid") == 4);
     let seized = |g: &Game| {
         let mut g = g.clone();
@@ -1048,7 +1048,7 @@ fn skeletons_in_the_closet() {
     assert!(g.players.iter().all(|p| p.bones.len() == 3));
     assert!(!g.allowed(0, &[], o(Act::Dig, 1), false), "the start is quiet");
     g.round = 4;
-    for (answer, lost, left) in [(None, 3, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 3)] {
+    for (answer, lost, left) in [(None, 3, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 2)] {
         let mut g = g.clone();
         g.players[1].money = 20;
         g.set_orders(0, &[o(Act::Dig, 1)], false);
@@ -1060,8 +1060,33 @@ fn skeletons_in_the_closet() {
         let loss = g.ledger[1].iter().find(|l| l.0 == "scandal").map_or(0, |l| -l.1);
         assert_eq!((loss, g.players[1].bones.len()), (lost, left), "{answer:?}");
         // Its name is in the papers, unless silence was bought.
-        assert_eq!(g.log.iter().any(|l| l.k == "skeleton"), left == 2);
+        let quiet = answer == Some(Act::Hush);
+        assert_eq!((g.log.iter().any(|l| l.k == "skeleton"), g.players[0].files[0].quiet.len()), (!quiet, quiet as usize));
     }
+}
+
+/// The same skeleton is never dug up twice, whatever people answer.
+#[test]
+fn a_skeleton_is_dug_up_once() {
+    let mut hushed = 0;
+    for seed in 0..60 {
+        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+        let (mut g, mut rng, mut dug) = (Game::new(&names, Mode::Rivals, 24, 44, 6, seed), Rng(seed), [0; 5]);
+        while g.outcome.is_none() {
+            for p in 0..5 { let list = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &list, false); }
+            g.resolve();
+            for l in g.log.iter().filter(|l| l.k == "dig") { dug[l.t.unwrap() as usize] += 1 }
+        }
+        assert!(dug.iter().all(|&n| n <= 3), "{dug:?}");
+        for f in g.players.iter().flat_map(|p| &p.files) {
+            let mut b = f.bones.clone();
+            b.sort();
+            b.dedup();
+            assert_eq!(b.len(), f.bones.len());
+            hushed += f.quiet.len();
+        }
+    }
+    assert!(hushed > 0, "somebody paid for silence");
 }
 
 /// Whoever leads a district is the strongest there, or equal to the strongest.

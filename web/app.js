@@ -259,7 +259,7 @@ const debate = (g, bet, act, list = g.debate.map((_, i) => i), ok = () => true) 
 }).join('')}</div>`;
 // What I know about somebody, then what to do with it, the best first.
 const found = (g, f) => (f.week ? f.dirt.length ? `<p>${T('found_dirt', { n: f.week })}</p>${dirtList(f.dirt)}` : `<p>${T('found_none', { n: f.week })}</p>` : '')
-  + f.bones.map(b => `<p>${T('bone_found')} : <b>${T('bone' + b)}</b>. <span class="soft">${T('found_bone', { x: g.clash[b].map(x => T('theme' + x)).join(', ') })}</span></p>`).join('');
+  + f.bones.map(b => `<p>${T('bone_found')} : <b>${T('bone' + b)}</b>. <span class="soft">${f.quiet.includes(b) ? T('found_quiet') : T('found_bone', { x: g.clash[b].map(x => T('theme' + x)).join(', ') })}</span></p>`).join('');
 const adviceLine = ([a, why]) => `<li>${a ? `<b>${icon(a)} ${T(a)}</b> : ` : ''}${T('adv_' + why)}</li>`;
 function dossier(g, i) {
   const p = g.players[i], f = p.file;

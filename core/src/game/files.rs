@@ -8,6 +8,7 @@ pub struct File {
     pub week: u32,                        // last look, 0 = never
     pub dirt: Vec<(&'static str, u32)>,   // secrets found then; empty = nothing
     pub bones: Vec<u8>,                   // skeletons dug up
+    pub quiet: Vec<u8>,                   // those that a bribe kept out of the papers
 }
 
 impl Game {
@@ -26,9 +27,17 @@ impl Game {
         to.dedup();
         for q in to {
             let f = self.file(q, t);
-            f.bones.extend(bone.filter(|b| !f.bones.contains(b)));
+            f.bones.extend(bone);
             if let Some(d) = &dirt {
                 (f.week, f.dirt) = (week, d.clone());
+            }
+        }
+    }
+    /// The papers were paid to say nothing about this skeleton of `t`.
+    pub(super) fn silence(&mut self, t: usize, bone: u8) {
+        for f in self.players.iter_mut().flat_map(|p| &mut p.files) {
+            if f.p as usize == t && f.bones.contains(&bone) {
+                f.quiet.push(bone);
             }
         }
     }

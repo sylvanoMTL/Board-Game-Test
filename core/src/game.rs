@@ -1351,9 +1351,8 @@ impl Game {
             }
             for &b in &s.bones {
                 if answer == Some(Act::Hush) {
-                    // Back in the closet.
-                    self.players[p].bones.push(b);
-                    self.players[p].bones.sort();
+                    // Never printed, and nobody can dig it up again. The bribe is a new secret.
+                    self.silence(p, b);
                 } else {
                     self.say("skeleton", Some(p), None, b as i32);
                     self.stain("skeleton", 1);
