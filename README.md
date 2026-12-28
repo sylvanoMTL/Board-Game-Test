@@ -52,6 +52,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny (no votes lost today, but lies become secrets) or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a secret ruins them. The city’s health drops with failed crises, skeletons made public and corruption cases; it only heals when people help in a quiet week.
 - **Credibility**: every candidate has it, from 0 to 100%. Scandals, skeletons, trials and broken words lower it, and then campaigns and themes work less well. A barometer shows popularity against credibility.
+- **Money**: bribes cost more to the rich, and beyond 10 money per action, a quarter of the rest is spent every week. Invest it.
 - **Storms**: each other kind of attack on the same person in the same week doubles the damage, up to a quarter of their votes. An apology calms it.
 - **Step by step**: an action that needs another one first is greyed out and says so, for example the police need a proof. Planning is live, first come first served: two skeletons in a closet, two players can dig.
 - Events are announced one week ahead, so you can plan for them.

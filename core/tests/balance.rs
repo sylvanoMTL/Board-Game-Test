@@ -2094,3 +2094,44 @@ fn allies_build_together() {
     g.truces.clear();
     assert_eq!(g.rents(0), [(1, all)]);
 }
+
+/// The rich pay more for silence, and money that sleeps melts.
+#[test]
+fn the_rich_pay_more() {
+    let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
+    let mut price = |money: i32| {
+        g.players[0].money = money;
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None });
+        (g.toll(0), g.habits(0))
+    };
+    let (poor, rich) = (price(20), price(720));
+    assert_eq!((poor.1, rich.0 - poor.0), (0, 3 * 105));
+    assert!(rich.1 > 150, "{rich:?}");
+}
+
+/// Money must matter until the end: nobody should pay without thinking.
+#[test]
+fn money_matters_until_the_end() {
+    for (size, seats) in [(44, 4), (66, 4), (66, 8)] {
+        let mut rich = vec![vec![]; 25];
+        for seed in 0..60 {
+            let names: Vec<_> = (0..seats).map(|i| (format!("P{i}"), 0)).collect();
+            let mut g = Game::new(&names, Mode::Rivals, 24, size, 6, seed);
+            g.players[0].style = Some((2, 4));
+            let mut rng = Rng(seed);
+            while g.outcome.is_none() {
+                (0..seats).for_each(|p| { let o = bot::orders(&g, p, false, if p == 0 { 2 } else { 0 }, &mut rng); g.set_orders(p, &o, false); });
+                (0..seats).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+                let q = g.active().into_iter().map(|p| (g.players[p].money, g.crew(p), g.players[p].votes, g.budget(p).iter().map(|b| b.1).sum::<i32>())).max();
+                rich[g.round as usize].extend(q);
+                g.resolve();
+            }
+        }
+        for week in [6, 12, 18, 23] {
+            rich[week].sort();
+            let l = &rich[week];
+            assert!(l[l.len() / 2].0 < 260, "too much money to care");
+            println!("city {size}, {seats} seats, week {week}: richest has (money, crew, votes, income) median {:?}, top {:?}", l[l.len() / 2], l[l.len() - 1]);
+        }
+    }
+}

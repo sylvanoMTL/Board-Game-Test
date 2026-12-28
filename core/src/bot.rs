@@ -28,7 +28,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let mut list = vec![];
     // A story about me: deny what is false, buy silence if rich, or else apologise.
     if let Some(s) = &me.story {
-        let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= s.hush() + 6 && level > 0 { Act::Hush } else { Act::Sorry };
+        let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= g.hush(p) + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
     // A case: pay as long as it is worth it, or else confess before it gets worse.

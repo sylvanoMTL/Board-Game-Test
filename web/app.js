@@ -48,11 +48,15 @@ let logTo = 'save';
 function keepLog(log) {
   const text = JSON.stringify(log);
   if (logTo === 'copy') return navigator.clipboard.writeText(text).then(() => toast(T('log_copied')), () => toast(T('log_no')));
+  const name = `coalition-${log.version.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/\W/g, '')}.json`;
+  const done = () => toast(T('log_saved', { f: name }));
+  // Inside Claude, the page has to ask; elsewhere, a link is enough.
+  if (window.claude?.use) return claude.use('downloads').then(d => d.save({ filename: name, data: text })).then(done, () => toast(T('log_no')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = `coalition-${log.version.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/\W/g, '')}.json`;
+  a.download = name;
   a.click();
-  toast(T('log_saved', { f: a.download }));
+  done();
 }
 function receive(text) {
   const m = JSON.parse(text);
@@ -603,7 +607,7 @@ function drawSheet(t, g) {
       + `<dl>${T(g.mode === 'coop' ? 'corp_coop' : 'corp_role').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b.replace('{n}', g.freed)}</dd></div>`).join('')}</dl>`
       + `<p>${T('corp_led', { n: g.corp.led })} / ${g.districts.length}. ${T('corp_next')} <b>${g.corp.targets.map(place).join(', ')}</b></p>`;
   } else if (open?.cash) {
-    html = head(icon('cash'), T('cash'), '') + `<p class="cityline nice">${T('budget')} <b>${plus(g.budget.reduce((s, b) => s + b[1], 0))}</b><br>${g.budget.filter(b => b[1]).map(([k, n]) => `${T('w_' + k)} ${plus(n)}`).join(', ')}</p>` + `<h3>${T('legal')}</h3>` + action('fund', 0) + (g.districts.some(d => d.owner === g.me) ? choices('donor', g.districts.map((d, i) => i).filter(i => g.districts[i].owner === g.me).sort((a, b) => can('donor', b) - can('donor', a) || g.gifts[b] - g.gifts[a])) : `<p class="cityline">${T('no_donor')}</p>`)
+    html = head(icon('cash'), T('cash'), '') + `<p class="cityline nice">${T('budget')} <b>${plus(g.budget.reduce((s, b) => s + b[1], 0))}</b><br>${g.budget.filter(b => b[1]).map(([k, n]) => `${T('w_' + k)} ${plus(n)}`).join(', ')}</p>` + `<p class="soft">${T('habits_x', { n: g.reserve, k: g.idle })}</p>` + `<h3>${T('legal')}</h3>` + action('fund', 0) + (g.districts.some(d => d.owner === g.me) ? choices('donor', g.districts.map((d, i) => i).filter(i => g.districts[i].owner === g.me).sort((a, b) => can('donor', b) - can('donor', a) || g.gifts[b] - g.gifts[a])) : `<p class="cityline">${T('no_donor')}</p>`)
       + `<div><h3>${T('dirty_money')}</h3><p class="soft">${T('dirty_money_x')}</p></div>` + danger(g) + action('deal', 0) + action('foreign', 0) + choices('kickback', Array.from({ length: g.districts.length / g.cols }, (_, i) => i));
   } else if (open?.win) {
     const crew = g.players[g.me].crew, why = {}, m = g.players[g.me].meeting;

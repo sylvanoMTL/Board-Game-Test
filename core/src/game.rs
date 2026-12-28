@@ -260,6 +260,11 @@ const FORGET: i32 = 30;
 const WEAR: i32 = 200;
 /// Activists paid with 1 money a week.
 const PER_PAY: i32 = 7;
+/// Silence costs more to the rich: each one who knows asks for a part, in percent, of their money above this.
+const GREED: (i32, i32) = (15, 20);
+/// Money kept for each action of the week without any cost, then the part of the rest spent every week.
+const RESERVE: i32 = 10;
+const IDLE: i32 = 25;
 const NEAR: i32 = 120;
 const CITY: i32 = 40;
 /// Meridian campaigns too: people sent each time, then like a candidate, but less.
@@ -891,7 +896,7 @@ impl Game {
             Act::Raid if self.has(self.side(p), POLICE) => base,
             Act::Sue => -3,
             Act::Bribe => -self.toll(p),
-            Act::Hush => -self.players[p].story.as_ref().map_or(0, |s| s.hush()),
+            Act::Hush => -self.hush(p),
             _ => 0,
         };
         (base - off).max(0)
@@ -1061,7 +1066,7 @@ impl Game {
     fn stars(&mut self) -> Vec<u8> {
         let mut list = vec![];
         while list.len() < STARS {
-            let tickets: Vec<u8> = (0..THEMES as u8).filter(|t| !list.contains(t)).flat_map(|t| vec![t; (self.level(t as usize) + 1).pow(2)]).collect();
+            let tickets: Vec<u8> = (0..THEMES as u8).filter(|t| !list.contains(t)).flat_map(|t| vec![t; (self.level(t as usize) + 1).pow(3)]).collect();
             list.push(tickets[self.rng.below(tickets.len())]);
         }
         list
@@ -1364,7 +1369,7 @@ impl Game {
                 fallen.push(p);
             }
             if line == "hush" {
-                self.players[p].money -= s.hush();
+                self.players[p].money -= s.hush() + self.greed(p);
                 bought.push((p, s));
             }
         }
@@ -1503,9 +1508,21 @@ impl Game {
     fn commission(&self, p: usize, sector: usize) -> i32 {
         COMMISSION.0 + COMMISSION.1 * self.owned(p as u8, Some(sector as u8)).min(3)
     }
+    /// What each witness asks, on top, to somebody rich.
+    fn greed(&self, p: usize) -> i32 {
+        (self.players[p].money - GREED.1).max(0) * GREED.0 / 100
+    }
+    /// The price of silence in the papers.
+    pub fn hush(&self, p: usize) -> i32 {
+        self.players[p].story.as_ref().map_or(0, |s| s.hush() + self.greed(p))
+    }
+    /// A rich campaign has expensive habits: offices, cars, advisers.
+    pub fn habits(&self, p: usize) -> i32 {
+        (self.players[p].money - RESERVE * self.actions as i32).max(0) * IDLE / 100
+    }
     /// The price of silence this week: everybody who knows has to be paid.
     pub fn toll(&self, p: usize) -> i32 {
-        self.players[p].case.as_ref().map_or(0, |c| c.step * (3 + 2 * self.players[p].real()) * if self.has(p, COURTHOUSE) { 2 } else { 3 } / 3)
+        self.players[p].case.as_ref().map_or(0, |c| c.step * (3 + 2 * self.players[p].real() + self.greed(p)) * if self.has(p, COURTHOUSE) { 2 } else { 3 } / 3)
     }
     /// Votes lost if the case goes to trial. The higher you are, the harder you fall.
     pub fn harm(&self, p: usize) -> i32 {
@@ -2554,6 +2571,10 @@ impl Game {
             self.players[p].money -= pay;
         }
         self.book("wages");
+        for &p in &active {
+            self.players[p].money -= self.habits(p);
+        }
+        self.book("habits");
         self.settle();
         self.book("churn");
         // Everybody is warned when the health of the city falls under half, then to 20%.
@@ -2618,11 +2639,11 @@ impl Game {
         }
     }
     /// What `p` gets and pays each week without doing anything, if nothing changes.
-    pub fn budget(&self, p: usize) -> [(&'static str, i32); 4] {
+    pub fn budget(&self, p: usize) -> [(&'static str, i32); 5] {
         let all = 0..self.districts.len();
         let share: i32 = all.clone().map(|d| self.districts[d].share[p] * self.pays(d).1).sum();
         let rent = all.flat_map(|d| self.rents(d)).filter(|r| r.0 == p).map(|r| r.1).sum();
-        [("allowance", self.actions as i32), ("districts", (share + 500) / 1000), ("rent", rent), ("wages", -self.crew(p) / PER_PAY)]
+        [("allowance", self.actions as i32), ("districts", (share + 500) / 1000), ("rent", rent), ("wages", -self.crew(p) / PER_PAY), ("habits", -self.habits(p))]
     }
 
     /// Strength lost by the campaigns of `p`, in percent.
@@ -2860,7 +2881,7 @@ impl Game {
                     v["bones"] = json!(p.bones);
                     v["story"] = p.story.as_ref().map_or(Value::Null, |s| json!({
                         "why": s.why, "by": s.by, "votes": s.votes, "storm": s.storm, "base": s.base, "fake": s.fake, "dirt": s.dirt, "bones": s.bones,
-                        "ruin": s.secrets >= RESIGN_AT, "price": s.hush(), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "shame": SHAME, "doubt": DOUBT,
+                        "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "shame": SHAME, "doubt": DOUBT,
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
                         "step": c.step, "left": c.left, "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),
@@ -2924,7 +2945,7 @@ impl Game {
             "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
-            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "leader": LEADER / 10, "crew_why": self.crew_why[me],
+            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
             "desk": self.desk(me),
             "rates": (0..self.players.len()).map(|t| self.transfer(me, t)).collect::<Vec<_>>(),
