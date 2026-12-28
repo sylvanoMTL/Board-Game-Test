@@ -4,13 +4,14 @@ use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod backers;
 mod justice;
 mod talks;
+pub use backers::*;
 pub use justice::*;
 pub use talks::*;
 
 pub const CORP: u8 = 255; // Meridian, the automatic rival
-pub const PRESS_ORDERS: usize = 2; // actions per round for the press
 pub const COMEBACK: i32 = 5; // credibility needed to run again
 pub const RESIGN_AT: i32 = 3; // secrets that end a career when exposed
 pub const MAX_CITY: i32 = 10;
@@ -117,6 +118,7 @@ pub enum Act {
     // press only
     Check,
     Endorse,
+    Donate, // the press gives money to a candidate
     Spotlight,
     Comeback,
 }
@@ -140,7 +142,8 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 46] = [
+const ALL_ACTS: [Act; 47] = [
+    Act::Donate,
     Act::Cover, Act::Accuse,
     Act::Promise, Act::Trust,
     Act::CallOff, Act::Bribe, Act::Confess,
@@ -344,6 +347,9 @@ pub struct Player {
     pub informed: bool,  // paid for a real poll
     pub cred: i32,
     pub endorsed: Option<u8>,
+    pub favours: Vec<(u8, i32)>, // out of the race: help given to each candidate
+    pub seat: Option<u8>,        // to whom this candidate promises to be deputy
+    pub first: i32,              // votes when they left the race
     pub served: i32,
     pub pacts: i32,         // weeks with a deputy
     pub boss: Option<u8>,   // the candidate this deputy works for
@@ -496,6 +502,10 @@ pub enum Ripple {
 pub struct Outcome {
     pub kind: &'static str, // player, team, coop, corp, collapse
     pub winners: Vec<u8>,
+    pub firsts: Vec<u8>,
+    pub mayor: Option<u8>,
+    pub deputies: Vec<Deputy>,
+    pub broken: Option<u8>, // the mayor had promised them a seat
     pub rows: Vec<Row>,
 }
 #[derive(Clone, Serialize)]
@@ -610,7 +620,7 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
-                heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], scars: vec![], donors: [0; SECTORS],
+                favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], scars: vec![], donors: [0; SECTORS],
                 orders: vec![],
             })
             .collect();
@@ -725,7 +735,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, covered: 0, record: 0, jail: false, struck: false, revenge: None, helped: vec![], scars: vec![], donors: [0; SECTORS], orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -810,6 +820,7 @@ impl Game {
             Act::Meeting => HALLS[(o.t as usize / THEMES).min(2)].0,
             Act::Posters => POSTERS[(o.t as usize).min(2)].0,
             Act::Propaganda | Act::Dig | Act::Agent => 4,
+            Act::Donate => DONATE.0,
             Act::Raid => 4,
             Act::Rally => if self.event() == Festival { 2 } else { 4 },
             _ => 0,
@@ -840,7 +851,7 @@ impl Game {
     /// Actions of `p` this week.
     pub fn max(&self, p: usize) -> usize {
         let q = &self.players[p];
-        if q.struck { 0 } else if q.jail { 1 } else if q.press { PRESS_ORDERS } else { self.actions - (q.busy == self.round) as usize }
+        if q.struck { 0 } else if q.jail { 1 } else if q.press { ((self.actions + 1) / 2).max(2) } else { self.actions - (q.busy == self.round) as usize }
     }
     pub fn allowed(&self, p: usize, list: &[Order], o: Order, linked: bool) -> bool {
         let me = &self.players[p];
@@ -881,7 +892,7 @@ impl Game {
         if attack && self.round <= quiet(self.rounds) || digs && self.round < quiet(self.rounds) {
             return false;
         }
-        let press_act = matches!(o.a, Act::Check | Act::Endorse | Act::Spotlight | Act::Comeback);
+        let press_act = matches!(o.a, Act::Check | Act::Endorse | Act::Donate | Act::Spotlight | Act::Comeback);
         // A deputy campaigns, pays and works for the candidate.
         if me.boss.is_some() {
             return match o.a {
@@ -936,6 +947,7 @@ impl Game {
             Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
             Act::Check => person && same == 0 && self.mode != Mode::Coop,
             Act::Endorse => person && !twice,
+            Act::Donate => person && same == 0 && self.mode != Mode::Coop,
             Act::Spotlight => district && same == 0,
             Act::Comeback => !twice && me.cred >= COMEBACK && self.first_vote().map_or(true, |v| self.round <= v),
             Act::Fund | Act::Deal | Act::Serve => true,
@@ -1158,6 +1170,7 @@ impl Game {
                 }
             }
             let q = &mut self.players[p];
+            q.first = q.votes;
             q.retire();
             (q.press, q.pool, q.votes, q.money, q.cred, q.endorsed) = (true, q.votes / 2, 0, q.money / 2, 0, None);
         }
@@ -1322,6 +1335,11 @@ impl Game {
             }
         }
         self.help(p, t);
+        // Those who helped the one who stands down helped the new one.
+        for i in 0..self.players.len() {
+            let n = self.owes(p, i);
+            self.favour(i, t, n);
+        }
         self.crew_why[t].push(("join", moved));
         self.update_owners();
         let q = &mut self.players[p];
@@ -2058,9 +2076,19 @@ impl Game {
             lit[d] = 2;
             self.players[p].cred += 1;
             self.say("spotlight", Some(p), Some(d), 0);
+            if let Some(t) = self.districts[d].owner.filter(|&t| t != CORP) {
+                self.favour(p, t as usize, 1);
+            }
+        }
+        for (p, t) in with(Act::Donate) {
+            self.help(p, t);
+            self.favour(p, t, DONATE.1);
+            self.players[t].money += DONATE.0;
+            self.say("donate", Some(p), Some(t), DONATE.0);
         }
         for (p, t) in with(Act::Endorse) {
             self.help(p, t);
+            self.favour(p, t, 2);
             self.players[t].votes += 1;
             self.players[p].cred += 1;
             self.players[p].endorsed = Some(t as u8);
@@ -2275,6 +2303,7 @@ impl Game {
             self.dismiss(p);
             let q = &mut self.players[p];
             q.press = true;
+            q.first = q.votes;
             q.retire();
             q.votes = 0;
             q.cred = 0;
@@ -2534,17 +2563,10 @@ impl Game {
             let t = (of(1) > of(0)) as u8;
             ("team", (0..self.players.len() as u8).filter(|&p| self.players[p as usize].team == t && !self.players[p as usize].jail).collect())
         } else {
-            // A journalist who backed the winner shares the victory.
-            let first: Vec<u8> = rows.iter().filter(|r| r.total == best).map(|r| r.p).collect();
-            let mut w = first.clone();
-            for (i, q) in self.players.iter().enumerate() {
-                if q.press && q.endorsed.map_or(false, |e| first.contains(&e)) {
-                    w.push(i as u8);
-                }
-            }
-            ("player", w)
+            ("player", rows.iter().filter(|r| r.total == best).map(|r| r.p).collect())
         };
-        self.outcome = Some(Outcome { kind, winners, rows });
+        self.outcome = Some(Outcome { kind, firsts: winners.clone(), winners, mayor: None, deputies: vec![], broken: None, rows });
+        self.crown();
     }
 
     fn receive(&mut self, r: Ripple) {
@@ -2578,7 +2600,7 @@ impl Game {
                     "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot, "guarded": self.has(i, POLICE),
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
-                    "jail": p.jail, "struck": p.struck, "record": p.record, "smell": if self.players[me].jail || self.has(me, PRISON) || self.round <= self.players[me].agent { Some(self.smell(i)) } else { None },
+                    "jail": p.jail, "struck": p.struck, "record": p.record, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": if self.players[me].jail || self.has(me, PRISON) || self.round <= self.players[me].agent { Some(self.smell(i)) } else { None },
                     "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(),
                 });
                 if self.side(i) == self.side(me) {
@@ -2614,7 +2636,9 @@ impl Game {
         let mut can = vec![];
         for a in ALL_ACTS {
             for t in 0..if a == Act::Meeting { 3 * THEMES } else { self.districts.len().max(self.players.len()).max(THEMES) } {
-                let single = !matches!(a, Act::Dig | Act::Meeting | Act::Posters | Act::Donor | Act::Kickback | Act::Recruit | Act::Campaign | Act::Build | Act::Block | Act::Spotlight | Act::Twist | Act::Invite | Act::Promise | Act::Trust | Act::Rig | Act::Divert | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Probe | Act::Pact | Act::Check | Act::Endorse);
+                // These need no target; every other action can be aimed at anything.
+                let single = matches!(a, Act::CallOff | Act::Bribe | Act::Confess | Act::Cover | Act::Foreign | Act::Expert | Act::Agent | Act::Propaganda | Act::Hush | Act::Sorry | Act::Deny | Act::Sue
+                    | Act::Poll | Act::Exploit | Act::Rally | Act::Fund | Act::Deal | Act::Clean | Act::Serve | Act::Export | Act::Comeback);
                 if !(single && t > 0) && self.allowed(me, orders, Order { a, t: t as u8 }, linked) {
                     can.push(json!([a, t]));
                 }
@@ -2672,7 +2696,7 @@ impl Game {
             "corp": {"on": self.corp, "votes": self.corp_votes, "targets": self.corp_targets, "led": self.owned(CORP, None)},
             "event": self.event(), "next": self.next_event().map(|e| if e == Accident { json!("surprise") } else { json!(e) }), "struck": self.struck, "abroad": ABROAD / 10, "need": self.need(),
             "free_probe": self.free_probe, "linked": linked, "log": self.log,
-            "orders": self.players[me].orders, "outcome": self.outcome,
+            "orders": self.players[me].orders, "outcome": self.outcome, "eligible": self.eligible(), "earn": EARN,
         })
     }
 }

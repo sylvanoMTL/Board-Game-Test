@@ -87,7 +87,9 @@ Object.assign(ICONS, {
   expert: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
   agent: '<path d="M3 11h18M6 11l2-6h8l2 6"/><circle cx="8" cy="16" r="3"/><circle cx="16" cy="16" r="3"/><path d="M11 16h2"/>',
 });
-Object.assign(ICONS, { cash: ICONS.money, win: ICONS.recruit, propaganda: ICONS.campaign, foreign: ICONS.export ?? ICONS.deal, kickback: ICONS.deal, hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, invite: ICONS.pact, sue: ICONS.check ?? ICONS.probe, rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
+// People: the number of activists.
+ICONS.crew = '<circle cx="8.500" cy="8" r="3.500"/><path d="M2 20v-2q0-4 6.500-4t6.500 4v2M15 4.800a3.500 3.500 0 010 6.400M18 14.500q4 1 4 4V20"/>';
+Object.assign(ICONS, { cash: ICONS.money, win: ICONS.recruit, propaganda: ICONS.campaign, foreign: ICONS.export ?? ICONS.deal, kickback: ICONS.deal, hush: ICONS.secrets, sorry: ICONS.pact, deny: ICONS.clean, ignore: ICONS.more, invite: ICONS.pact, sue: ICONS.check ?? ICONS.probe, rig: ICONS.poll + '<path d="M3 3l18 18"/>', check: ICONS.probe, endorse: ICONS.votes, donate: ICONS.money, spotlight: ICONS.twist, comeback: ICONS.campaign, mute: ICONS.sound + '<path d="M3 3l18 18"/>' });
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 // ---- The city, in isometric view ----

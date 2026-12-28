@@ -31,6 +31,8 @@ enum Msg {
     Answer { from: u8, yes: bool, theme: Option<u8> },
     Choose { p: usize, theme: u8 },
     Keep { yes: bool },
+    /// The free seat of deputy: a promise during the campaign, a decision at the end.
+    Seat { p: usize },
     Visit { yes: bool },
     Next,
     Say { k: u8, t: Option<u8> },
@@ -145,7 +147,7 @@ impl Hub {
                 for m in &mut room.members {
                     let Some((t, p)) = m.seat else { continue };
                     let game = &room.tables[t].game;
-                    if game.players[p].boss.is_some() && game.outcome.as_ref().map_or(false, |o| o.winners.contains(&(p as u8))) {
+                    if game.outcome.as_ref().map_or(false, |o| o.deputies.iter().any(|d| d.p as usize == p)) {
                         m.stars = (m.stars + 1).min(3);
                     }
                 }
@@ -204,6 +206,11 @@ impl Hub {
                     Msg::Visit { yes } => game.receive_visit(p, yes),
                     _ => {}
                 }
+            }
+            Msg::Seat { p: other } => {
+                let Some((t, p)) = room.members[me].seat else { return };
+                let game = &mut room.tables[t].game;
+                if game.outcome.is_some() { game.appoint(p, other) } else { game.promise(p, other) }
             }
             Msg::Next => {
                 if let Some((t, p)) = room.members[me].seat {

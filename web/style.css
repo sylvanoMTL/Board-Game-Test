@@ -281,3 +281,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 #plan.many { flex-basis: 640px; } #plan.many .slot { min-width: 0; font-size: 11px; padding: 2px; overflow: hidden; } #plan.many .slot.full { padding-right: 10px; } #plan.many .slot.full::after { top: 1px; right: 3px; } #plan.many .go { flex-basis: 96px; }
 @media (max-width: 760px) { #plan.many .slot { flex-basis: 18%; min-height: 42px; font-size: 11px; padding: 2px; } #plan.many .slot.full { padding-right: 12px; } }
 @media (max-width: 760px) { #ground { height: auto; overflow-x: auto; scrollbar-width: none; } }
+.pl .v { text-align: right; } .pl .v em { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; font-style: normal; font-weight: 600; color: var(--soft); } .pl .v .ico { width: 14px; height: 14px; }

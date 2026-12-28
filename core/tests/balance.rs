@@ -263,20 +263,23 @@ fn themes_are_shared_by_two() {
     g.swap(0, None, 8);
     g.swap(0, None, 9);
     assert_eq!((g.players[0].themes.clone(), g.players[0].money), (vec![8, 7, 6], 18), "once a week");
-    let mut rng = Rng(5);
-    let mut swaps = 0;
-    while g.outcome.is_none() {
-        let old: Vec<_> = g.players.iter().map(|p| p.themes.clone()).collect();
-        (0..8).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
-        (0..8).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
-        swaps += (0..8).filter(|&p| old[p].len() == HOLD && old[p] != g.players[p].themes).count();
-        g.resolve();
-        for t in 0..THEMES as u8 {
-            assert!(g.active().iter().filter(|&&p| g.players[p].themes.contains(&t)).count() <= SHARE);
+    let (start, mut swaps) = (g, 0);
+    for seed in 5..9 {
+        let (mut g, mut rng) = (start.clone(), Rng(seed));
+        g.rng = Rng(seed);
+        while g.outcome.is_none() {
+            let old: Vec<_> = g.players.iter().map(|p| p.themes.clone()).collect();
+            (0..8).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+            (0..8).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+            swaps += (0..8).filter(|&p| old[p].len() == HOLD && old[p] != g.players[p].themes).count();
+            g.resolve();
+            for t in 0..THEMES as u8 {
+                assert!(g.active().iter().filter(|&&p| g.players[p].themes.contains(&t)).count() <= SHARE);
+            }
+            assert!(g.active().iter().all(|&p| g.players[p].meeting.map_or(true, |m| g.players[p].themes.contains(&(m.0 % THEMES as u8)))));
         }
-        assert!(g.active().iter().all(|&p| g.players[p].meeting.map_or(true, |m| g.players[p].themes.contains(&(m.0 % THEMES as u8)))));
     }
-    assert!(swaps > 5, "{swaps}");
+    assert!(swaps > 5 * 4, "{swaps}");
 }
 
 /// A theme brings as many votes as its rating, an explosion is a jackpot, and doubt brings nothing.
@@ -764,7 +767,7 @@ fn standing_down_moves_voters() {
     g.round = 12;
     g.players[0].votes = 900;
     g.resolve();
-    assert_eq!(g.outcome.unwrap().winners, vec![0, 1]);
+    assert_eq!(g.outcome.unwrap().winners[..2], [0, 1]);
 }
 
 /// Every vote belongs to somebody; at first nearly everybody is undecided.
@@ -1500,4 +1503,64 @@ fn first_ratings_are_polls() {
     }
     println!("first ratings: right {}% of the time, {}% announced", right / all, said / all);
     assert!((right / all).abs_diff(said / all) < 4);
+}
+
+/// Out of the race: help a finalist, and become a deputy, by right or by the choice of the mayor.
+#[test]
+fn out_of_the_race_but_not_of_the_game() {
+    let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+    let o = |a: Act, t: usize| Order { a, t: t as u8 };
+    let mut g = Game::new(&names, Mode::Rivals, 12, 0, 8, 7);
+    (g.round, g.deck) = (12, vec![Event::Boom; 12]);
+    for p in 0..5 { (g.players[p].votes, g.players[p].money, g.players[p].themes) = (100 - 10 * p as i32, 20, vec![p as u8]) }
+    for p in 2..5 { (g.players[p].press, g.players[p].votes, g.players[p].first) = (true, 0, 50 - p as i32) }
+    g.players[0].votes = 300;
+    assert_eq!((g.max(0), g.max(3)), (8, 4), "half of the actions");
+    // The page offers these to everybody, whoever the target is.
+    let offered = |g: &Game, me: usize, a: &str| g.view(me, false)["can"].as_array().unwrap().iter().filter(|c| c[0] == a).map(|c| c[1].as_u64().unwrap()).collect::<Vec<_>>();
+    assert_eq!((offered(&g, 3, "donate"), offered(&g, 3, "endorse")), (vec![0, 1], vec![0, 1]));
+    let mut jail = g.clone();
+    jail.players[2].jail = true;
+    assert_eq!(offered(&jail, 2, "accuse"), vec![0, 1, 3, 4]);
+    // 3 helps 0 the most. 0 promises the free seat to 4, and 2 did nothing.
+    g.set_orders(3, &[o(Act::Endorse, 0), o(Act::Donate, 0), o(Act::Donate, 1)], false);
+    g.promise(0, 4);
+    g.promise(0, 1);
+    assert_eq!(g.players[0].seat, Some(4), "not to a rival still in the race");
+    g.resolve();
+    assert_eq!((g.owes(0, 3), g.owes(1, 3)), (4, 2));
+    let team = |g: &Game| g.outcome.as_ref().unwrap().deputies.iter().map(|d| (d.p, d.why)).collect::<Vec<_>>();
+    assert_eq!((g.outcome.as_ref().unwrap().mayor, team(&g)), (Some(0), vec![(3, "helped"), (4, "chosen")]));
+    // The mayor can change their mind, only for the free seat, and nobody else can.
+    g.appoint(1, 2);
+    g.appoint(0, 3);
+    assert_eq!(team(&g).len(), 2);
+    g.appoint(0, 1);
+    let out = g.outcome.as_ref().unwrap();
+    assert_eq!((out.winners.clone(), out.broken), (vec![0, 3, 1], Some(4)));
+}
+
+/// How often do those out at the first vote end up deputies?
+#[test]
+fn seats_for_the_eliminated() {
+    let (mut outs, mut seats, mut why, mut third) = (0, 0, std::collections::BTreeMap::new(), 0);
+    for seed in 0..200 {
+        let names: Vec<_> = (0..5).map(|i| (format!("P{i}"), 0)).collect();
+        let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
+        let mut rng = Rng(seed);
+        while g.outcome.is_none() {
+            (0..5).for_each(|p| { let o = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &o, false); });
+            (0..5).for_each(|p| bot::answer(&mut g, p, 1, &mut rng));
+            g.resolve();
+        }
+        let out = g.outcome.as_ref().unwrap();
+        let gone: Vec<usize> = (0..5).filter(|&p| g.players[p].press).collect();
+        outs += gone.len();
+        seats += gone.iter().filter(|&&p| out.winners.contains(&(p as u8))).count();
+        let best = gone.iter().copied().max_by_key(|&p| g.players[p].first);
+        third += best.map_or(false, |p| out.winners.contains(&(p as u8))) as i32;
+        out.deputies.iter().for_each(|d| *why.entry(d.why).or_insert(0) += 1);
+    }
+    println!("eliminated: {}% become deputies, {}% of the best placed; {why:?} in 200 games", 100 * seats / outs, third / 2);
+    assert!(seats * 100 / outs > 40);
 }

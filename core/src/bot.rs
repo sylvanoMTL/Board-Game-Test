@@ -10,7 +10,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let lead = g.side(p);
     let level = if me.boss.is_some() && (me.asks || g.players[lead].guest) { 2 } else { level };
     let rest = [1 + rng.below(2), rng.below(2), 0][level.min(2)];
-    let max = if me.press { PRESS_ORDERS } else { g.max(p).saturating_sub(rest).max(1) };
+    let max = if me.press && me.boss.is_none() { g.max(p) } else { g.max(p).saturating_sub(rest).max(1) };
     let noise = [900, 560, 50][level.min(2)];
     let mood = rng.below(2) == 0;
     let mut list = vec![];
@@ -107,7 +107,10 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             // In jail, only accuse somebody who smells bad.
             add(if g.smell(i) > 1 { 9 } else { -90 }, Act::Accuse, i);
             add(4 + g.rumour, Act::Check, i);
-            add(4 + ahead + (me.endorsed == Some(i as u8)) as i32 * 2, Act::Endorse, i);
+            // Loyal to those already helped, or who promised something.
+            let loyal = (g.owes(i, p) / 2).min(4) + (g.players[i].seat == Some(p as u8)) as i32 * 4;
+            add(4 + ahead + loyal, Act::Endorse, i);
+            add(ahead + loyal + (cash > 9) as i32 * 3, Act::Donate, i);
         }
         let poor = if cash < 4 { 6 } else if cash < 8 { 2 } else { -3 } - last as i32 * 6;
         add(4 + poor, Act::Fund, 0);
@@ -216,6 +219,14 @@ pub fn theme(g: &Game, p: usize, level: usize, rng: &mut Rng) -> u8 {
 /// The rest of the week of a bot: a theme to bet on, a plot two weeks ahead, and answers.
 /// Bots welcome a deputy, and stand down for somebody who is clearly ahead.
 pub fn answer(g: &mut Game, p: usize, level: usize, rng: &mut Rng) {
+    // A finalist promises the free seat of deputy to somebody useful, whom nobody courts yet.
+    if g.first_vote().map_or(false, |v| g.round > v) && g.players[p].seat.is_none() {
+        let courted = |t: usize| g.players.iter().filter(|q| q.seat == Some(t as u8)).count() as i32;
+        let best = (0..g.players.len()).filter(|&t| g.can_promise(p, t)).max_by_key(|&t| 3 * g.owes(p, t) + g.players[t].first / 20 - 8 * courted(t));
+        if let Some(t) = best {
+            g.promise(p, t);
+        }
+    }
     if !g.players[p].press {
         while g.players[p].themes.len() < HOLD {
             let t = theme(g, p, level, rng);

@@ -35,6 +35,7 @@ Do it once, and everybody uses the same web address, with nothing to download.
 - **Suspicion** grows every week with your secrets, and always ends in a case. You can slow it down, not stop it. Each conviction makes the next one worse; then a trial means **jail**.
 - **Vendetta**: whoever looks into your affairs gives you one extra action to look into theirs.
 - **Jail**: no votes, no money, no influence, and those you helped lose votes. You can still accuse others before the judge; one false accusation and you are silent for good.
+- **Out of the race**, you keep half of the actions. Support or money for a finalist earns favours: the best helper of the new mayor becomes deputy, and the mayor freely picks one more, promise or not.
 - **Rumours** leave a mark, true or false, until their author goes to jail.
 - **Cities** go from 3 × 3 to 6 × 6 districts, with 2 to 8 actions a week. Big ones add Nature (votes while it is wild) and Institutions (less suspicion).
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
