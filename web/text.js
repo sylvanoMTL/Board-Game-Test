@@ -70,7 +70,7 @@ const TEXT = {
   next: ['Next week', 'Semaine suivante'],
   need: ['Together, choose “Help the city” about {k} times ({n} points).', 'Ensemble, choisissez « Aider la ville » environ {k} fois ({n} points).'],
   ambition: ['Your secret ambition', 'Votre ambition secrète'],
-  plan_left: ['Finish early ({n} left)', 'Finir ({n} non utilisées)'],
+  plan_left: ['Finish early ({n} left)', 'Finir ({n} non utilisée(s))'],
   
   ready: ['I’m ready', 'Je suis prêt·e'],
   waiting: ['Waiting for the others. Tap to change your plan', 'On attend les autres. Touchez pour modifier'],
@@ -80,7 +80,13 @@ const TEXT = {
   ally_land: ['You cooperate: no recruiting and no campaign here, but you can build', 'Vous coopérez : ni recrutement ni campagne ici, mais vous pouvez construire'],
   ally_here: ['{p} leads here and you cooperate: neither of you campaigns in the districts of the other. If you build here, the opening gives votes to both, then you share the money.', '{p} dirige ce quartier et vous coopérez : chacun évite de faire campagne chez l’autre. Si vous construisez ici, l’inauguration donne des voix aux deux, puis vous partagez l’argent.'],
   rent_shared: ['shared by {p} and {t}', 'partagé entre {p} et {t}'],
-  must_lead: ['First: lead this district', 'D’abord : dirigez ce quartier'],
+  must_lead: ['First: lead this district, or campaign here this week', 'D’abord : dirigez ce quartier, ou faites-y campagne cette semaine'],
+  no_heat: ['Nobody suspects you for now', 'Personne ne vous soupçonne pour l’instant'],
+  no_next: ['No event next week', 'Pas d’événement la semaine prochaine'], next_already: ['Already planned for next week', 'Déjà prévu la semaine prochaine'],
+  quiet_two: ['Too early: attacks come later', 'Trop tôt : les attaques viennent plus tard'],
+  need_cred: ['You need 5 audience first', 'Il faut d’abord 5 d’audience'], too_late_run: ['Too late: the first round is over', 'Trop tard : le premier tour est passé'],
+  clean_max: ['3 times a week at most', '3 fois par semaine au plus'], clean_none: ['Your closet is empty', 'Votre placard est vide'],
+  built_max: ['Everything is built here: 3 out of 3', 'Tout est déjà construit ici : 3 sur 3'],
   need_team: ['Recruit first: you need {n} activists here', 'Recrutez d’abord : il faut {n} militants ici'],
   cannot: ['Not possible now', 'Impossible pour l’instant'],
   too_poor: ['Not enough money', 'Pas assez d’argent'],
@@ -412,7 +418,7 @@ const TEXT = {
   g_probe: ['Look for fresh skeletons', 'Chercher ses squelettes récents'], g_dig: ['Secret. Always finds one, to keep for later', 'Discret. En trouve toujours un, à garder pour plus tard'], g_raid: ['Seize half of their money, $10 at most', 'Saisir la moitié de son argent, 10$ au plus'], g_fan: ['Make the scandal worse', 'Aggraver le scandale'], g_check: ['Bring a fresh skeleton out', 'Faire éclater un squelette récent'], g_endorse: ['+1 vote for them, favours for you', '+1 voix pour la personne, des faveurs pour vous'], g_donate: ['$4 for them, favours for you', '4$ pour la personne, des faveurs pour vous'], g_accuse: ['Only once, if you are wrong', 'Une seule fois, si c’est faux'],
   g_smear: ['Hurts most if they hide fresh skeletons', 'Fait surtout mal s’il y a des squelettes récents'], g_frame: ['Comes out on its own the week after', 'Éclate tout seul la semaine d’après'], g_rig: ['A poll 30% lower, and voters who leave', 'Un sondage 30 % plus bas, et des électeurs qui partent'],
   g_serve: ['Solve the crisis together: +3 votes', 'Résoudre la crise ensemble : +3 voix'], g_serve_y: ['The city heals, +2 votes', 'La ville va mieux, +2 voix'], g_relief: ['Repair a lot at once', 'Réparer beaucoup d’un coup'], g_exploit: ['+4 votes if the crisis wins, −2 if not', '+4 voix si la crise gagne, −2 sinon'], g_twist: ['Choose next week’s event', 'Choisir l’événement de la semaine prochaine'], g_export: ['+2 votes, worse crisis next door', '+2 voix, crise aggravée chez les voisins'],
-  g_clean: ['Give back ${n} per fresh skeleton, {k} at most', 'Rendre {n}$ par squelette récent, {k} au plus'], g_cover: ['Suspicion −40', 'Soupçons −40'], g_poll: ['Everybody’s real votes', 'Les vraies voix de chacun'], g_expert: ['Which themes will rise', 'Les thèmes qui vont monter'], g_agent: ['Who prepares what', 'Qui prépare quoi'],
+  g_clean: ['Removes one skeleton, up to {k} times a week', 'Élimine un squelette, {k} fois par semaine au plus'], clean_goes: ['Gone:', 'Éliminé :'], clean_next: ['Next:', 'Ensuite :'], g_cover: ['Suspicion −40', 'Soupçons −40'], g_poll: ['Everybody’s real votes', 'Les vraies voix de chacun'], g_expert: ['Which themes will rise', 'Les thèmes qui vont monter'], g_agent: ['Who prepares what', 'Qui prépare quoi'],
   firm0: ['Business bank', 'Banque d’affaires'], firm1: ['Property developer', 'Promoteur immobilier'], firm2: ['TV channel', 'Chaîne de télé'], firm3: ['Construction group', 'Travaux publics'],
   donor: ['Donors of your districts', 'Donateurs de vos quartiers'],
   donor_x: ['Only the districts you lead. Build to attract bigger donors. They give once every 5 weeks.', 'Seulement dans les quartiers que vous dirigez. Construisez pour attirer de plus gros donateurs. Ils donnent une fois toutes les 5 semaines.'],
@@ -441,7 +447,7 @@ const TEXT = {
   deal: ['Shady deal', 'Affaire louche'],
   deal_x: ['The more you take, the more traces you leave: one fresh skeleton for every $7.', 'Plus vous prenez, plus vous laissez de traces : un squelette récent par tranche de 7$.'], deal0: ['A favour', 'Un petit service'], deal1: ['An arrangement', 'Un arrangement'], deal2: ['The big scheme', 'La grosse combine'],
   clean: ['Come clean', 'Jouer franc jeu'],
-  clean_x: ['Give the money back with interest: ${n} for each fresh skeleton, {k} at most, and they are forgotten. +1 vote, and people believe you again on all your themes.', 'Rendez l’argent avec intérêts : {n}$ par squelette récent, {k} au plus, et ils sont oubliés. +1 voix, et on vous croit de nouveau sur tous vos thèmes.'],
+  clean_x: ['Each time, one skeleton disappears for good, up to {k} times a week. First the fresh ones: ${n} each. Then the old ones, the biggest first: as much money as the votes it could cost you. +1 vote a week, and people believe you again on all your themes.', 'Chaque fois, un squelette disparaît pour de bon, {k} fois par semaine au plus. D’abord les récents : {n}$ chacun. Puis les vieux, le plus gros d’abord : autant d’argent que les voix qu’il pourrait vous coûter. +1 voix par semaine, et on vous croit de nouveau sur tous vos thèmes.'],
   serve: ['Help the city', 'Aider la ville'],
   serve_x: ['Pay to solve the crisis together. If enough players do: +3 votes for you.', 'Payez pour résoudre la crise ensemble. Si assez de joueurs le font : +3 voix pour vous.'],
   relief: ['A big gift to the city', 'Un grand don à la ville'], relief_x: ['Everybody will know it. You win votes and credibility for what your gift really repairs.', 'Tout le monde le saura. Vous gagnez des voix et de la crédibilité selon ce que votre don répare vraiment.'],
@@ -865,5 +871,5 @@ function T(key, v = {}) {
   const x = typeof s === 'string' ? s.replace(/\{(\w)\}/g, (_, k) => v[k] ?? '').replace(/[+−]0(?![\d.,])/g, '0').replace(ONE, (_, a, w, b) => `${a}1 ${w}${b || ''}`).replace(/\(s\)/g, (v.n ?? v.x) > 1 || !lang && (v.n ?? v.x) !== 1 ? 's' : '') : s;
   // In French, a number and its %, a word and its « » stay on the same line.
   // French: « d’Alma », « qu’Oscar », not « de Alma », « que Oscar ».
-  return lang && typeof x === 'string' ? x.replace(/(^|[\s(«])([Dd]|[Qq]u)e (?=(?:<[^>]*>)*[AEIOUÉ][a-zé])/g, '$1$2’').replace(/ (?=[%»])/g, '\u00A0').replace(/« /g, '«\u00A0') : x;
+  return lang && typeof x === 'string' ? x.replace(/(^|[\s(«])([Dd]|[Qq]u)e (?=(?:<[^>]*>)*[AEIOUÉ][a-zé])/g, '$1$2’').replace(/ (?=[%»:;!?])/g, '\u00A0').replace(/« /g, '«\u00A0') : x;
 }

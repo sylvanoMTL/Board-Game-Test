@@ -537,8 +537,9 @@ pub fn traces(money: i32) -> i32 {
 const HIDDEN: usize = 6;
 /// Points lost at the end for each secret.
 const SPOT: i32 = 3;
-/// Coming clean means giving the money back with interest: this much for each secret, and how many at most.
-const PAY_BACK: (i32, usize) = (9, 4);
+/// Coming clean means giving the money back with interest: this much for a fresh skeleton, and how many times a week.
+/// An old one costs in money what it would cost in votes.
+pub const PAY_BACK: (i32, usize) = (9, 3);
 
 /// Real secrets become a case: the press first, then the police, then a judge, then the trial.
 #[derive(Clone, Serialize, Debug)]
@@ -967,12 +968,28 @@ impl Game {
         (base - off).max(0)
     }
 
-    /// Can player `p` add order `o` to `list`?
+    /// The skeletons of `p` in the order they go when coming clean, with their price:
+    /// what others planted, then the fresh ones, then the old ones, the biggest first.
+    pub fn closet(&self, p: usize) -> Vec<(i32, Option<(&'static str, u32)>, Option<u16>)> {
+        let me = &self.players[p];
+        let mut dirt = me.dirt.clone();
+        dirt.sort_by_key(|d| d.0 != "planted");
+        let mut old = me.bones.clone();
+        old.sort_by_key(|&b| std::cmp::Reverse(bulk(b)));
+        dirt.into_iter().map(|d| (if d.0 == "planted" { 0 } else { PAY_BACK.0 }, Some(d), None)).chain(old.into_iter().map(|b| (BONE[bulk(b)].1, None, Some(b)))).collect()
+    }
+    /// Money that these orders cost all together.
+    pub fn spent(&self, p: usize, list: &[Order]) -> i32 {
+        let times = list.iter().filter(|o| o.a == Act::Clean).count();
+        list.iter().map(|o| self.price(p, *o)).sum::<i32>() + if times > 0 { self.closet(p).iter().take(times).map(|c| c.0).sum() } else { 0 }
+    }
+
     /// Actions of `p` this week.
     pub fn max(&self, p: usize) -> usize {
         let q = &self.players[p];
         if q.struck { 0 } else if q.jail { 1 } else if q.press { ((self.actions + 1) / 2).max(2) } else { self.actions - (q.busy == self.round) as usize }
     }
+    /// Can player `p` add order `o` to `list`?
     pub fn allowed(&self, p: usize, list: &[Order], o: Order, linked: bool) -> bool {
         let me = &self.players[p];
         let t = o.t as usize;
@@ -983,7 +1000,7 @@ impl Game {
         if list.iter().filter(|x| !x.a.free()).count() >= if o.a.free() { 99 } else { self.max(p) + self.avenge(p).len() } {
             return false;
         }
-        if list.iter().map(|x| self.price(p, *x)).sum::<i32>() + self.price(p, o) > me.money {
+        if self.spent(p, list) + if o.a == Act::Clean { self.spent(p, &vec![o; same + 1]) - self.spent(p, &vec![o; same]) } else { self.price(p, o) } > me.money {
             return false;
         }
         if o.a.answer() {
@@ -1091,7 +1108,8 @@ impl Game {
             Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
                 && self.possible(&Letter { from: p as u8, to: o.t, kind: o.a, yes: None, void: "" }),
             // Too late once there is a case.
-            Act::Clean => !twice && me.case.is_none(),
+            // Once even with nothing to hide, then once for each skeleton.
+            Act::Clean => me.case.is_none() && same < PAY_BACK.1 && (same == 0 || same < self.closet(p).len()),
             Act::Poll | Act::Rally | Act::Export => !twice && (o.a != Act::Export || linked),
             Act::Check => person && same == 0 && self.mode != Mode::Coop,
             Act::Endorse => person && !twice,
@@ -2139,17 +2157,18 @@ impl Game {
         // 5. Coming clean protects you this round.
         let mut shield = vec![false; self.players.len()];
         for (p, _) in with(Act::Clean) {
-            shield[p] = true;
+            // The money goes back, one skeleton each time.
+            let next = self.closet(p).into_iter().next();
             let q = &mut self.players[p];
-            // The money goes back. What others planted costs nothing.
-            q.dirt.sort_by_key(|d| d.0 != "planted");
-            for _ in 0..q.dirt.len().min(PAY_BACK.1) {
-                let price = if q.dirt[0].0 == "planted" { 0 } else { PAY_BACK.0 };
-                if q.money < price { break }
+            if let Some((price, dirt, bone)) = next.filter(|c| c.0 <= q.money) {
                 q.money -= price;
-                q.dirt.remove(0);
+                if let Some(i) = q.dirt.iter().position(|d| Some(*d) == dirt) { q.dirt.remove(i); }
+                q.bones.retain(|b| Some(*b) != bone);
+                q.secrets = q.dirt.len() as i32;
             }
-            q.secrets = q.dirt.len() as i32;
+            // Honesty impresses once a week.
+            if shield[p] { continue }
+            shield[p] = true;
             q.doubts.clear();
             q.votes += 1;
             self.believe(p, BLOW);
@@ -3277,16 +3296,16 @@ impl Game {
             "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
-            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
+            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS + self.has(self.side(me), GARDENS) as i32, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
             "desk": self.desk(me),
             "rates": (0..self.players.len()).map(|t| self.transfer(me, t)).collect::<Vec<_>>(),
             "aid": self.aid.iter().filter(|a| self.side(a.p as usize) == team).collect::<Vec<_>>(), "help": HELP,
             "electors": self.electors, "undecided": self.undecided(),
             "bonus": self.agenda_bonus(), "block": self.block(me as u8),
-            "cash": self.players[me].money - orders.iter().map(|o| self.price(me, *o)).sum::<i32>(),
+            "cash": self.players[me].money - self.spent(me, orders), "closet": self.closet(me),
             "price": {"dig": price(Act::Dig), "expert": price(Act::Expert), "agent": price(Act::Agent), "meeting": HALLS.map(|h| h.0), "propaganda": price(Act::Propaganda), "foreign": price(Act::Foreign), "posters": POSTERS.map(|x| x.0), "campaign": price(Act::Campaign), "recruit": price(Act::Recruit), "block": price(Act::Block), "probe": price(Act::Probe),
-                "serve": price(Act::Serve), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": build,
+                "serve": price(Act::Serve), "clean": self.closet(me).get(orders.iter().filter(|o| o.a == Act::Clean).count()).map_or(0, |c| c.0), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": build,
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "lean": price(Act::Lean), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.crew(me) / PER_VOTE)},
             "bone": BONE, "gifts": gifts, "next_gifts": GIFTS, "big": BIG, "firms": firms, "deals": DEALS, "stain": justice::STAIN.0, "sins": sins, "resign": RESIGN_AT, "pay_back": PAY_BACK, "donors": self.players[me].donors,

@@ -392,3 +392,27 @@ fn voters_go_to_the_best_reputation() {
         assert!(good > bad && bad > 0, "{good} {bad}");
     }
 }
+
+/// Coming clean removes one skeleton each time, three times a week: the fresh ones, then the old ones.
+#[test]
+fn coming_clean_empties_the_closet() {
+    let week = |times: usize| {
+        let mut g = game(4, Mode::Rivals, 6);
+        (g.players[0].secrets, g.players[0].dirt) = (1, vec![("deal", 1)]);
+        (g.players[0].bones, g.players[0].money) = (vec![0, 160, 320], 100);
+        g.set_orders(0, &vec![o(Act::Clean, 0); times], false);
+        let (n, spent) = (g.players[0].orders.len(), g.spent(0, &g.players[0].orders));
+        g.resolve();
+        (n, spent, g.players[0].secrets, g.players[0].bones.clone())
+    };
+    assert_eq!(week(1), (1, 9, 0, vec![0, 160, 320]));
+    assert_eq!(week(2), (2, 9 + 16, 0, vec![0, 160]));
+    assert_eq!(week(5), (3, 9 + 16 + 10, 0, vec![0]), "three times at most");
+    // With nothing to hide, once is enough. Without money, nothing disappears.
+    let mut g = game(4, Mode::Rivals, 6);
+    g.players[0].bones.clear();
+    g.set_orders(0, &[o(Act::Clean, 0); 3], false);
+    assert_eq!(g.players[0].orders.len(), 1);
+    (g.players[1].money, g.players[1].bones) = (12, vec![320]);
+    assert!(!g.allowed(1, &[], o(Act::Clean, 0), false));
+}
