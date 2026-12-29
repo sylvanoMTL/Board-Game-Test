@@ -60,7 +60,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again: some faithful activists come back too. Latecomers start there too.
-- With **several cities**, scandals and crises spill over, and the best players meet in a grand final where all the others are the press. A better rank brings more votes, money, activists and credibility; skeletons and what the others found follow too.
+- With **several cities**, scandals and crises spill over, and a grand final brings together the mayor of each city, one deputy, then the next places; all the others are the press. So an ally can go before the runner-up. A better rank brings more votes, money, activists and credibility; skeletons and what the others found follow too.
 
 ## Jouer (français)
 

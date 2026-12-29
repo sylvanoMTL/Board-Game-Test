@@ -59,3 +59,19 @@ fn the_past_follows_to_the_final() {
     g.set_bones(2, &[0, 1, 2]);
     assert_eq!(g.players[2].bones, [3]);
 }
+/// The mayor goes first with one deputy, then the next places, then those who left the race.
+#[test]
+fn a_deputy_goes_before_the_runner_up() {
+    let mut g = city(6, 3);
+    // The last week. 2 leads, 3 follows; 4 stood down for 2, 5 brought more, 0 fell alone and 1 is in jail.
+    (g.round, g.deck) = (24, vec![Event::Boom; 24]);
+    for (p, votes) in [(2, 900), (3, 500)] { g.players[p].votes = votes }
+    for (p, boss, brought, first) in [(4, Some(2), 30, 0), (5, Some(2), 60, 0), (0, None, 0, 90), (1, None, 0, 99)] {
+        let q = &mut g.players[p];
+        (q.press, q.votes, q.boss, q.brought, q.first, q.jail) = (true, 0, boss, brought, first, p == 1);
+    }
+    g.resolve();
+    let o = g.outcome.as_ref().unwrap();
+    assert_eq!((o.mayor, g.second()), (Some(2), Some(5)));
+    assert_eq!(g.ranking(), [2, 5, 3, 0, 4]);
+}

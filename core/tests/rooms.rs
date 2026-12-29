@@ -94,6 +94,24 @@ fn reconnecting_gives_the_seat_back_and_latecomers_are_press() {
     assert_eq!(n.last[&30]["error"], "unknown");
 }
 
+/// One person and a city of bots: once the person has finished, the final comes soon.
+#[test]
+fn nobody_waits_for_a_city_of_bots() {
+    let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":9,"tables":2}));
+    n.start();
+    for _ in 0..200 {
+        match n.last[&1]["table"]["phase"].as_str() {
+            Some("over") => break,
+            Some("report") => n.send(1, json!({"m":"next"})),
+            _ => n.send(1, json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true})),
+        }
+        n.wait(500);
+    }
+    assert_eq!((&n.last[&1]["table"]["phase"], &n.last[&1]["all_over"]), (&json!("over"), &json!(false)));
+    for _ in 0..40 { n.wait(500) }
+    assert_eq!(n.last[&1]["can_final"], true);
+}
+
 #[test]
 fn twenty_people_play_linked_tables_then_a_final() {
     let (mut n, _) = net(20, json!({"mode":"rivals","rounds":8,"secs":30,"bots":0,"tables":0}));

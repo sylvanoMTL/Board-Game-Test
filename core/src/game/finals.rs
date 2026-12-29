@@ -19,11 +19,23 @@ pub struct Carry {
 }
 
 impl Game {
-    /// The order of arrival: the winner, then the others by points.
+    /// The deputy who goes to the final with the mayor: who stood down and brought the most votes,
+    /// or else who helped the most, or else the choice of the mayor.
+    pub fn second(&self) -> Option<usize> {
+        let o = self.outcome.as_ref()?;
+        o.deputies.iter().filter(|d| !self.players[d.p as usize].jail)
+            .min_by_key(|d| (["joined", "helped", "chosen"].iter().position(|w| *w == d.why), -self.players[d.p as usize].brought)).map(|d| d.p as usize)
+    }
+    /// Who goes to the final first: the mayor, one deputy, the other candidates by points,
+    /// then those who left the race, by votes. Nobody comes out of jail for it.
     pub fn ranking(&self) -> Vec<usize> {
-        let o = self.outcome.as_ref();
-        let mut l: Vec<usize> = o.iter().flat_map(|o| &o.rows).map(|r| r.p as usize).collect();
-        l.sort_by_key(|&p| !o.unwrap().firsts.contains(&(p as u8)));
+        let Some(o) = &self.outcome else { return vec![] };
+        let mut out: Vec<usize> = (0..self.starters).filter(|&p| self.players[p].press && !self.players[p].jail).collect();
+        out.sort_by_key(|&p| -self.players[p].first.max(self.players[p].brought));
+        let mut l: Vec<usize> = vec![];
+        for p in o.firsts.iter().map(|&p| p as usize).chain(self.second()).chain(o.rows.iter().map(|r| r.p as usize)).chain(out) {
+            if !l.contains(&p) { l.push(p) }
+        }
         l
     }
     /// `p` was `old` in another city: same past, and a prize for the rank there.

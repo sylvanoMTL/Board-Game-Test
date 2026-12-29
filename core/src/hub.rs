@@ -367,6 +367,9 @@ impl Hub {
         let Some(room) = self.rooms.get_mut(code) else { return false };
         let linked = room.linked();
         let mut changed = false;
+        // Everybody has finished: the cities of bots hurry up, or people would wait for the final.
+        let mut seats = room.members.iter().filter(|m| m.conn.is_some()).filter_map(|m| m.seat).peekable();
+        let waiting = seats.peek().is_some() && seats.all(|s| room.tables[s.0].phase == Phase::Over);
         for t in 0..room.tables.len() {
             let humans: Vec<usize> =
                 room.members.iter().filter(|m| m.conn.is_some()).filter_map(|m| m.seat).filter(|s| s.0 == t).map(|s| s.1).collect();
@@ -411,7 +414,7 @@ impl Hub {
             let late = table.deadline.map_or(false, |d| now >= d);
             let all_ready = all_ready && !hold;
             // A table of bots only keeps a visible pace for its neighbours.
-            let done = late || if humans.is_empty() { linked && now >= table.started + 8000 } else { all_ready };
+            let done = late || if humans.is_empty() { linked && (waiting || now >= table.started + 8000) } else { all_ready };
             if !done || table.phase == Phase::Over {
                 continue;
             }
@@ -597,7 +600,7 @@ impl Room {
         }
     }
 
-    /// Best players of every table meet; everybody else covers the final as press.
+    /// The mayor of every table, a deputy, then the next places meet; everybody else covers the final as press.
     fn start_final(&mut self, now: u64, rng: &mut Rng) {
         let each = self.each();
         let mut names = vec![];

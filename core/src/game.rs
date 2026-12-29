@@ -3318,7 +3318,7 @@ impl Game {
             "corp": {"on": self.corp, "votes": self.corp_votes, "targets": self.corp_targets, "led": self.owned(CORP, None)},
             "event": self.event(), "next": self.next_event().map(|e| if e == Accident { json!("surprise") } else { json!(e) }), "struck": self.struck, "abroad": ABROAD / 10, "need": self.need(),
             "free_probe": self.free_probe, "linked": linked, "log": self.log.iter().filter(|l| over || !l.quiet() || l.p.map_or(false, |p| self.side(p as usize) == self.side(me))).collect::<Vec<_>>(),
-            "orders": self.players[me].orders, "outcome": self.outcome, "eligible": self.eligible(), "earn": EARN,
+            "orders": self.players[me].orders, "outcome": self.outcome, "eligible": self.eligible(), "ranking": self.ranking(), "second": self.second(), "earn": EARN,
         })
     }
 }
