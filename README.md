@@ -22,7 +22,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 
 - Everyone secretly chooses **their actions at the same time** (4 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
 - Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
-- **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead (each floor brings its leader 2 money a week), **block** your rivals.
+- **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead (each floor brings its leader $2 a week), **block** your rivals.
 - **Influence is alive**: it spreads to the neighbouring districts and a little to the whole city, and people forget, above all whoever has the most. Every week, each district gives votes and money to everybody, by influence.
 - **Bonus votes** each week for a full line of districts, for districts of 4 different colours, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.
@@ -42,7 +42,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Cities** go from 3 × 3 to 6 × 6 districts, with 2 to 8 actions a week. Big ones add Nature (votes while it is wild) and Institutions (less suspicion).
 - **Several ways to win**: activists, themes, money, dirty tricks, alliances or helping the city have about the same chances. Visits every week tire people, and whoever brings a scandal out wins the voters lost, so adapt.
 - **Fights**: one place shows who attacked you, what you already did to your target, and the best next blow.
-- **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win 2 money.
+- **Against the clock**: the week ends when everybody is ready, never before 15 seconds. Finish in the first half of the time to win $2.
 - **Before each week**, settle one by one what waits for you: a visitor with an honest gift, an envelope or a petition, and the proposals of the others.
 - **Alliances** need a common theme; if there is none, the one who stays chooses it and the other follows, for one action each. You can also cooperate and promise to stand down later, and lie. Two people who cooperate do not campaign in each other's districts, but can build there: both win votes and share the money. A refusal costs votes to the one who asked. Cooperation and teams can be **broken** for free, but it costs 5% of your votes, or half of what a deputy brought, and 12 points of credibility, and the other one gets a vendetta. No open attack against somebody you cooperate with.
 - **Skeletons in the closet**: everybody starts with three old stories that brought them money. Each dirty trick adds a fresh one. Whoever digs finds an old one, which costs votes, or a fresh one, which opens a case.
@@ -52,11 +52,11 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - **Scandals never strike without warning**: you see who found what, then pay for silence, apologise, deny (no votes lost today, but lies become fresh skeletons) or say nothing. A false story costs nothing, and you can find its author. The first weeks are free of attacks.
 - Each week, a table explains why your votes, your money and the city's health changed. **Investigating** someone who hides a fresh skeleton ruins them. The city’s health drops with failed crises, skeletons made public and corruption cases; it only heals when people help in a quiet week.
 - **Credibility**: every candidate has it, from 0 to 100%. Scandals, skeletons, trials and broken words lower it, and then campaigns and themes work less well. A barometer shows popularity against credibility.
-- **Money**: bribes cost more to the rich, and beyond 10 money per action, a quarter of the rest is spent every week. Invest it.
+- **Money**: bribes cost more to the rich, and beyond $10 per action, a quarter of the rest is spent every week. Invest it.
 - **Storms**: each other kind of attack on the same person in the same week doubles the damage, up to a quarter of their votes. An apology calms it.
 - **Step by step**: an action that needs another one first is greyed out and says so, for example the police need a proof. Planning is live, first come first served: two skeletons in a closet, two players can dig.
 - Events are announced one week ahead, so you can plan for them.
-- **A gift to the city**: 10, 20 or 30 money repair up to everything, and bring votes and credibility.
+- **A gift to the city**: $10, $20 or $30 repair up to everything, and bring votes and credibility.
 - In a **crisis**, enough players must choose “Help the city” or everyone suffers. All help is added together.
 - **Meridian**, an automatic company, buys districts. Take one back to win votes. If it leads half of them, the city declines; if it finishes first, everybody loses. You can also play without it.
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again: some faithful activists come back too. Latecomers start there too.
