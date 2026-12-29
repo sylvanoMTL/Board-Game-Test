@@ -92,6 +92,7 @@ async fn main() {
     let router = Router::new()
         .route("/", file("text/html; charset=utf-8", include_str!("../../web/index.html")))
         .route("/style.css", file("text/css", include_str!("../../web/style.css")))
+        .route("/bones.js", file("text/javascript", include_str!("../../web/bones.js")))
         .route("/text.js", file("text/javascript", include_str!("../../web/text.js")))
         .route("/art.js", file("text/javascript", include_str!("../../web/art.js")))
         .route("/app.js", file("text/javascript", include_str!("../../web/app.js")))

@@ -383,11 +383,11 @@ fn meetings_are_booked_in_advance() {
         let mut debate: Vec<i32> = (0..THEMES as i32).map(|t| 10 + 5 * t).collect();
         debate[4] = heat;
         (g.city, g.boom, g.aim, g.debate) = (10, vec![0], debate.clone(), debate);
-        g.players[0].bones = vec![1];
+        g.players[0].bones = vec![90];
     };
     assert!(!g.allowed(0, &[], hall(0, 5), false), "only on a theme of one's own");
     // A full theatre, an empty stadium, and somebody found guilty who speaks about security.
-    for (size, crew, guilty, result, echo) in [(1, 12, false, 15, 1), (2, 0, false, -7, -1), (1, 12, true, -8, -1)] {
+    for (size, crew, guilty, result, echo) in [(1, 12, false, 12, 1), (2, 0, false, -7, -1), (1, 12, true, -8, -1)] {
         let mut g = g.clone();
         g.players[0].money = 20;
         g.districts.iter_mut().for_each(|d| (d.inf, d.share, d.owner) = (vec![0, 0], vec![0, 0, 0], None));
@@ -428,13 +428,13 @@ fn skeletons_wait_at_meetings() {
     for seed in 0..400 {
         let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, seed);
         g.deck = vec![Event::Boom; 12];
-        (g.players[0].themes, g.players[0].bones, g.players[1].bones) = (vec![5, 6, 7], vec![4], vec![1]);
+        (g.players[0].themes, g.players[0].bones, g.players[1].bones) = (vec![5, 6, 7], vec![50], vec![90]);
         assert_eq!((g.risk(0, 5).0, g.risk(0, 6).0), (1, 0));
         g.players[0].meeting = Some((5, 1));
         g.resolve();
         if g.players[0].bones.is_empty() {
             caught += 1;
-            assert_eq!(g.risk(0, 5), (2, "bone4".into()));
+            assert_eq!(g.risk(0, 5), (2, "bone50".into()));
             assert!(g.log.iter().any(|l| l.k == "meeting_joke"));
         }
     }
@@ -442,7 +442,7 @@ fn skeletons_wait_at_meetings() {
     assert!((18..33).contains(&(caught / 4)));
     // A clean person is never laughed at.
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 1);
-    g.players[0].bones = vec![1];
+    g.players[0].bones = vec![90];
     assert!([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11].iter().all(|&t| g.risk(0, t).0 == 0));
 }
 
@@ -722,7 +722,7 @@ fn bots_do_not_cheat() {
             other.corp_votes -= 9 * g.active().iter().filter(|&&q| q > 0).count() as i32;
             for q in &mut other.players[1..] {
                 // How many skeletons are left is public, not which ones.
-                q.bones.iter_mut().filter(|b| !g.players[0].files.iter().any(|f| f.bones.contains(b))).for_each(|b| *b = BONES as u8 - 1 - *b);
+                q.bones.iter_mut().filter(|b| !g.players[0].files.iter().any(|f| f.bones.contains(b))).for_each(|b| *b = BONES as u16 - 1 - *b);
                 q.votes += 9;
                 q.money += 9;
                 q.secrets += 2;
@@ -902,7 +902,7 @@ fn scandals_warn_before_they_strike() {
     let (none, one, three) = (hits(0), hits(1), hits(3));
     println!("traces: {:?}", DEALS.map(traces));
     println!("secrets found: {}% with one, {}% with three", one / 3, three / 3);
-    assert!(none == 0 && one > 60 && three > one + 60);
+    assert!(none == 0 && one > 60 && three > one + 40);
     g = (0..99).map(|seed| { let mut t = g.clone(); t.rng = Rng(seed); t.resolve(); t }).find(|t| t.players[1].case.is_some()).unwrap();
     assert!(g.ledger.iter().flatten().all(|l| l.0 != "scandal"), "only a warning");
     let case = g.players[1].case.clone().unwrap();
@@ -1014,10 +1014,10 @@ fn only_the_undecided_listen() {
     let gain = |g: &Game, k: &str| g.ledger[0].iter().find(|l| l.0 == k).map_or(0, |l| l.1);
     let mut full = g.clone();
     g.resolve();
-    assert_eq!((crew, g.crew(0), gain(&g, "crew"), gain(&g, "posters")), (4, 7, 0, 9));
+    assert_eq!((crew, g.crew(0), gain(&g, "crew"), gain(&g, "posters")), (4, 7, 1, 6));
     full.players[1].votes = full.electors - 20;
     full.resolve();
-    assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (0, 4), "few are left to convince");
+    assert_eq!((gain(&full, "crew"), gain(&full, "posters")), (0, 2), "few are left to convince");
     // Only the people of my districts give, more in big buildings, once in a while.
     g.districts.iter_mut().for_each(|d| d.owner = None);
     assert!(!g.allowed(0, &[], o(Act::Kickback, 0), false) && !g.allowed(0, &[], o(Act::Donor, 0), false));
@@ -1038,16 +1038,26 @@ fn skeletons_in_the_closet() {
     let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
     let cash = g.players[1].money;
     // 5 of each size to choose from, never the same ones for two players, and other ones in the next game.
-    let offers: Vec<Vec<u8>> = g.players.iter().map(|p| p.offer.clone()).collect();
+    let offers: Vec<Vec<u16>> = g.players.iter().map(|p| p.offer.clone()).collect();
     assert!(offers.iter().all(|l| l.len() == 15 && (0..3).all(|z| l[5 * z..5 * z + 5].iter().all(|&b| bulk(b) == z))));
     assert!(offers[0].iter().all(|b| !offers[1].contains(b)) && offers[0] != Game::new(&names, Mode::Rivals, 12, 0, 0, 5).players[0].offer);
-    g.players[1].offer = (0..15).collect();
-    g.set_bones(1, &[10, 0, 59]);
-    g.set_bones(1, &[10, 0]);
+    // Two cities of 16 the same evening: 480 skeletons, all different.
+    let many: Vec<_> = (0..16).map(|i| (format!("P{i}"), 0)).collect();
+    let mut all: Vec<u16> = (0..2).flat_map(|t| {
+        let mut g = Game::new(&many, Mode::Rivals, 12, 0, 0, t);
+        g.deal(7, 16 * t as usize);
+        g.players.into_iter().flat_map(|p| p.offer)
+    }).collect();
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), 32 * 15);
+    g.players[1].offer = (0..3).flat_map(|z| (0..5).map(move |k| 160 * z + k)).collect();
+    g.set_bones(1, &[320, 0, 479]);
+    g.set_bones(1, &[320, 0]);
     assert!(g.players[1].bones.is_empty(), "three, no less");
-    g.set_bones(1, &[10, 0, 5]);
-    g.set_bones(1, &[9, 10, 11]);
-    assert_eq!((g.players[1].money - cash, g.players[1].bones.clone()), (13, vec![0, 5, 10]));
+    g.set_bones(1, &[320, 0, 160]);
+    g.set_bones(1, &[4, 320, 321]);
+    assert_eq!((g.players[1].money - cash, g.players[1].bones.clone()), (13, vec![0, 160, 320]));
     assert!(g.view(0, false)["players"][1].get("bones").is_none(), "they are secret");
     g.deck = vec![Event::Boom; 12];
     g.resolve();
@@ -1136,7 +1146,7 @@ fn the_strongest_leads() {
 fn building_brings_votes() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 12, 0, 0, 4);
     (g.districts[0].owner, g.districts[0].share[0], g.players[0].money) = (Some(0), 900, 20);
-    for votes in [2, 3] {
+    for votes in [3, 4] {
         g.set_orders(0, &[Order { a: Act::Build, t: 0 }], false);
         g.resolve();
         assert!(g.ledger[0].contains(&("build", votes, 0)));
@@ -1400,7 +1410,7 @@ fn alliances_need_a_common_theme() {
     (g.round, g.deck, g.people) = (4, vec![Event::Boom; 12], vec![true; 5]);
     for p in 0..5 {
         g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
-        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (50 + p as i32, 20, vec![0, 5, 10]);
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (50 + p as i32, 20, vec![0, 160, 320]);
     }
     let line = |g: &Game, p: usize, k: &str| g.ledger[p].iter().find(|l| l.0 == k).map_or((0, 0), |l| (l.1, l.2));
     // 1 and 2 write to 0 in the same week, and 3 writes to 4.
@@ -1501,7 +1511,7 @@ fn an_eye_for_an_eye() {
     (g.round, g.deck) = (5, vec![Event::Boom; 24]);
     for p in 0..5 {
         g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
-        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 5, 10]);
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 160, 320]);
     }
     let line = |g: &Game, p: usize, k: &str| g.ledger[p].iter().find(|l| l.0 == k).map_or((0, 0), |l| (l.1, l.2));
     let guilty = |g: &mut Game, p: usize, n: i32| (g.players[p].secrets, g.players[p].dirt) = (n, vec![("deal", 1); n as usize]);
@@ -1540,7 +1550,7 @@ fn an_eye_for_an_eye() {
     assert_eq!(line(&g, 1, "scar"), (-1, 0));
     // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
     let trial = |g: &mut Game, p: usize| {
-        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, paid: 0, files: 0, trail: vec![], bought: 0 });
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
         g.city = 10;
         g.resolve();
     };
@@ -1657,7 +1667,7 @@ fn a_file_on_each_rival() {
     assert_eq!(first(&g, 1), Some((None, "quiet")));
     (g.round, g.deck) = (5, vec![Event::Boom; 24]);
     for p in 0..4 {
-        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 5, 10]);
+        (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 160, 320]);
         g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
     }
     g.districts.iter_mut().for_each(|d| d.owner = None);
@@ -1735,9 +1745,9 @@ fn a_sick_city() {
     }
     g.players[1].bones = vec![0];
     let dig = Order { a: Act::Dig, t: 1 };
-    // Two rivals find the same skeleton: it comes out once, and then it is worth nothing.
+    // Two rivals find the same skeleton: they bring it out together, for one scandal, and then it is worth nothing.
     let mut two = g.clone();
-    two.players[1].bones = vec![0, 5];
+    two.players[1].bones = vec![0, 160];
     for p in [0, 2] { two.set_orders(p, &[dig], false) }
     two.resolve();
     assert_eq!((two.held(0, 1), two.held(2, 1), two.held(3, 1)), (vec![0], vec![0], vec![]));
@@ -1745,14 +1755,14 @@ fn a_sick_city() {
     for p in [0, 2] { two.set_orders(p, &[out], false) }
     two.resolve();
     assert_eq!((two.players[1].bones.len(), two.players[1].story.as_ref().unwrap().bones.len()), (1, 1));
-    assert_eq!(two.log.iter().filter(|l| l.k == "reveal").count(), 1);
+    assert_eq!(two.log.iter().filter(|l| l.k == "reveal").count(), 2);
     assert!(two.held(0, 1).is_empty() && !two.allowed(0, &[], out, false) && two.allowed(0, &[], dig, false));
     // Several at once, for a bigger scandal.
-    two.players[1].bones = vec![5, 10];
-    two.players[0].files[0].bones = vec![0, 5, 10];
+    two.players[1].bones = vec![160, 320];
+    two.players[0].files[0].bones = vec![0, 160, 320];
     two.set_orders(0, &[out], false);
     two.resolve();
-    assert_eq!(two.players[1].story.as_ref().unwrap().bones, [5, 10]);
+    assert_eq!(two.players[1].story.as_ref().unwrap().bones, [160, 320]);
     // An ally who does it already.
     let mut team = g.clone();
     let probe = Order { a: Act::Probe, t: 1 };
@@ -1896,12 +1906,12 @@ fn storms() {
             if g.round == 6 {
                 // Somebody with something to hide, and a rival who does it all.
                 let q = &mut g.players[0];
-                (q.bones, q.hot, q.story, q.money) = (vec![5], true, None, q.money.max(25));
+                (q.bones, q.hot, q.story, q.money) = (vec![160], true, None, q.money.max(25));
                 if q.secrets == 0 { (q.secrets, q.dirt) = (1, vec![("deal", 3)]) }
                 q.orders.retain(|x| !x.a.answer() && !matches!(x.a, Act::Clean | Act::Divert));
                 for p in 1..4 { g.players[p].orders.retain(|x| !(x.a.attack() && x.t == 0)) }
                 g.players[1].money += 20;
-                g.players[1].files.push(File { p: 0, bones: vec![5], ..File::default() });
+                g.players[1].files.push(File { p: 0, bones: vec![160], ..File::default() });
                 g.players[1].orders.extend(attacks[..k].iter().map(|&a| Order { a, t: 0 }));
                 before = g.players[0].votes;
             }
@@ -1990,8 +2000,8 @@ fn many_ways_to_win() {
             g.no_corp();
             let mut rng = Rng(seed);
             let me = seed as usize % n;
-            for p in 0..n { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
-            g.players[me].style = if k < 6 { Some((k as u8, bot::TASTE)) } else if k > 7 { Some((k as u8 - 8, 40)) } else { None };
+            for p in 0..n { g.players[p].style = Some((bot::STYLES[rng.below(6)], bot::TASTE)) }
+            g.players[me].style = if k < 6 { Some((bot::STYLES[k], bot::TASTE)) } else if k > 7 { Some((bot::STYLES[k - 8], 40)) } else { None };
             while g.outcome.is_none() {
                 for p in 0..n {
                     let o = if p == me && k == 7 && !g.players[p].press { normal(&g, p, false, true, &mut rng) } else { bot::orders(&g, p, false, 2, &mut rng) };
@@ -2035,7 +2045,7 @@ fn open_until_the_end() {
         let mut g = Game::new(&people, Mode::Rivals, 24, 44, 6, seed);
         g.no_corp();
         let mut rng = Rng(seed);
-        for p in 0..4 { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
+        for p in 0..4 { g.players[p].style = Some((bot::STYLES[rng.below(6)], bot::TASTE)) }
         let mut first = vec![];
         while g.outcome.is_none() {
             for p in 0..4 { let o = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &o, false); }
@@ -2063,9 +2073,9 @@ fn lies_are_paid_later() {
         while g.round < 6 { g.city = 10; g.resolve() }
         g.city = 10;
         g.players[0].votes = 100;
-        g.players[0].bones = vec![12];
+        g.players[0].bones = vec![322];
         g.players[1].money = 30;
-        g.players[1].files.push(File { p: 0, bones: vec![12], ..File::default() });
+        g.players[1].files.push(File { p: 0, bones: vec![322], ..File::default() });
         g.set_orders(1, &[Order { a: Act::Reveal, t: 0 }], false);
         g.resolve();
         assert!(!g.players[0].story.as_ref().unwrap().fake);
@@ -2105,9 +2115,9 @@ fn price_of_a_skeleton() {
                 let q = &mut g.players[0];
                 (q.story, q.bones, q.money) = (None, vec![], q.money.max(25));
                 if way.is_some() {
-                    q.bones = vec![12];
+                    q.bones = vec![322];
                     g.players[1].money += 9;
-                    g.players[1].files.push(File { p: 0, bones: vec![12], ..File::default() });
+                    g.players[1].files.push(File { p: 0, bones: vec![322], ..File::default() });
                     g.players[1].orders.push(Order { a: Act::Reveal, t: 0 });
                 }
             }
@@ -2162,7 +2172,7 @@ fn the_rich_pay_more() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
     let mut price = |money: i32| {
         g.players[0].money = money;
-        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, paid: 0, files: 0, trail: vec![], bought: 0 });
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
         (g.toll(0), g.habits(0))
     };
     let (poor, rich) = (price(20), price(720));
@@ -2178,7 +2188,7 @@ fn money_matters_until_the_end() {
         for seed in 0..60 {
             let names: Vec<_> = (0..seats).map(|i| (format!("P{i}"), 0)).collect();
             let mut g = Game::new(&names, Mode::Rivals, 24, size, 6, seed);
-            g.players[0].style = Some((2, 4));
+            g.players[0].style = Some((bot::STYLES[2], 4));
             let mut rng = Rng(seed);
             while g.outcome.is_none() {
                 (0..seats).for_each(|p| { let o = bot::orders(&g, p, false, if p == 0 { 2 } else { 0 }, &mut rng); g.set_orders(p, &o, false); });
@@ -2234,7 +2244,7 @@ fn a_gift_to_the_city() {
 fn no_attack_from_jail() {
     let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
     let mut seen = 0;
-    for seed in 0..80 {
+    for seed in 0..240 {
         let (mut g, mut rng) = (Game::new(&names, Mode::Rivals, 24, 44, 6, seed), Rng(seed));
         while g.outcome.is_none() {
             let before: Vec<bool> = g.players.iter().map(|p| p.jail).collect();

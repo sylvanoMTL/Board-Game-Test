@@ -29,7 +29,7 @@ enum Msg {
     Swap { old: Option<u8>, t: u8 },
     /// Yes or no to what deputy `p` suggests.
     Idea { p: usize, yes: bool },
-    Bones { list: Vec<u8> },
+    Bones { list: Vec<u16> },
     /// Before the week: the answer to a proposal (the one who leads chooses a common theme if there is none),
     /// that choice alone, a promise to keep or not, and the visitor.
     Answer { from: u8, yes: bool, theme: Option<u8> },
@@ -78,7 +78,7 @@ impl Settings {
         g.qualify = self.qualify.clamp(5, 25);
         // Bots do not all play the same way.
         for (p, q) in g.players.iter_mut().enumerate() {
-            q.style = Some((((seed >> 8) as usize % 6 + 5 * p) as u8 % 6, bot::TASTE));
+            q.style = Some((bot::STYLES[((seed >> 8) as usize % 6 + 5 * p) % 6], bot::TASTE));
         }
         if self.corp == 0 && mode != Mode::Coop {
             g.no_corp();
@@ -581,6 +581,12 @@ impl Room {
             .enumerate()
             .map(|(i, n)| Table::new(CITIES[i % CITIES.len()], self.set.game(n, self.set.mode, rng.next()), now, &self.set))
             .collect();
+        // Nobody reads the skeleton of somebody else, in any city.
+        let (cards, mut served) = (rng.next(), 0);
+        for t in &mut self.tables {
+            t.game.deal(cards, served);
+            served += t.game.players.len();
+        }
         for m in &self.members {
             if let Some((t, p)) = m.seat {
                 let q = &mut self.tables[t].game.players[p];

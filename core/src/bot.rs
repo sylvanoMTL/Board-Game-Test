@@ -82,7 +82,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let o = Order { a, t: t as u8 };
             // Not what the candidate refused.
             if me.idea != Some((o, Some(false))) && g.allowed(p, &list, o, linked) {
-                let taste = me.style.map_or(0, |(s, taste)| STYLES[s as usize].contains(&a) as i32 * taste);
+                let taste = me.style.map_or(0, |(s, taste)| s.contains(&a) as i32 * taste);
                 options.push((score + taste, o));
             }
         };
@@ -202,8 +202,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         if level > 0 {
             add(1 - dirt * 3, Act::Rig, p);
         }
-        let known = g.districts.iter().filter(|d| d.inf[p] > 0).count() as i32;
-        add(known * 2 - 2, Act::Rally, 0);
+        // A tour helps the small teams, not the big ones.
+        let small = g.districts.iter().filter(|d| (1..5).contains(&d.inf[p])).count() as i32;
+        add(small + 1, Act::Rally, 0);
         add(if me.press { 3 } else { -dirt * 3 }, Act::Twist, rng.below(STRINGS.len()));
         add(20, Act::Comeback, 0);
         let open = 10 * g.undecided() / g.electors.max(1);

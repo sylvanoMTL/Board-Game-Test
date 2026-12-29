@@ -313,7 +313,9 @@ impl Game {
                 self.say("talk_void", Some(l.from as usize), Some(l.to as usize), 0);
             } else if l.yes == Some(true) { self.seal(&l) } else { self.refuse(&l) }
         }
-        let list = self.asks();
+        // In any order: the first ones around the table have no advantage.
+        let mut list = self.asks();
+        self.rng.shuffle(&mut list);
         for (i, l) in list.iter().enumerate() {
             let same = |x: &Letter| (x.from, x.to) == (l.to, l.from) && x.sides() == l.sides() && x.later() == l.later();
             // Both proposed the same thing: once is enough.

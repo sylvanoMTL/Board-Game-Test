@@ -11,8 +11,8 @@ pub struct File {
     pub p: u8,
     pub week: u32,                        // last look, 0 = never
     pub dirt: Vec<(&'static str, u32)>,   // secrets found then; empty = nothing
-    pub bones: Vec<u8>,                   // skeletons dug up
-    pub quiet: Vec<u8>,                   // those that a bribe kept out of the papers
+    pub bones: Vec<u16>,                  // skeletons dug up
+    pub quiet: Vec<u16>,                  // those that a bribe kept out of the papers
 }
 
 impl Game {
@@ -25,7 +25,7 @@ impl Game {
         &mut list[i]
     }
     /// Write down what a look into the affairs of `t` found. A deputy tells the candidate.
-    pub(super) fn note(&mut self, p: usize, t: usize, dirt: Option<Vec<(&'static str, u32)>>, bone: Option<u8>) {
+    pub(super) fn note(&mut self, p: usize, t: usize, dirt: Option<Vec<(&'static str, u32)>>, bone: Option<u16>) {
         let week = self.round;
         let mut to = vec![p, self.side(p)];
         to.dedup();
@@ -38,7 +38,7 @@ impl Game {
         }
     }
     /// The papers were paid to say nothing about this skeleton of `t`.
-    pub(super) fn silence(&mut self, t: usize, bone: u8) {
+    pub(super) fn silence(&mut self, t: usize, bone: u16) {
         for f in self.players.iter_mut().flat_map(|p| &mut p.files) {
             if f.p as usize == t && f.bones.contains(&bone) {
                 f.quiet.push(bone);
@@ -57,8 +57,8 @@ impl Game {
     }
 
     /// Old skeletons of `t` that `p` or their candidate keeps for later: found, and not out yet.
-    pub fn held(&self, p: usize, t: usize) -> Vec<u8> {
-        let known = |b: &u8| [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.bones.contains(b)));
+    pub fn held(&self, p: usize, t: usize) -> Vec<u16> {
+        let known = |b: &u16| [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.bones.contains(b)));
         self.players[t].bones.iter().copied().filter(known).collect()
     }
     /// Old skeletons of `t` that `p` has not found yet. Everybody knows how many are left.
@@ -73,24 +73,47 @@ impl Game {
         self.fresh(p, t) || !self.held(p, t).is_empty()
     }
     /// Has somebody found this skeleton of `p`? The agent also tells who.
-    pub(super) fn finders(&self, p: usize, bone: u8) -> Option<Vec<usize>> {
+    pub(super) fn finders(&self, p: usize, bone: u16) -> Option<Vec<usize>> {
         let who: Vec<usize> = (0..self.players.len()).filter(|&q| self.side(q) == q && self.held(q, p).contains(&bone)).collect();
         if who.is_empty() { None } else if self.round <= self.players[p].agent { Some(who) } else { Some(vec![]) }
     }
     /// How far a scandal about `t` goes, in percent, and why: a person who is believed, popular and strong
     /// in the media is well protected. Only from what everybody can see.
     pub fn echo(&self, t: usize, by: Option<u8>) -> (i32, [(&'static str, i32); 3]) {
-        let list = self.active();
-        let mean = (list.iter().map(|&p| self.polls[p]).sum::<i32>() / list.len().max(1) as i32).max(1);
-        let media: Vec<&District> = self.districts.iter().filter(|d| d.sector == MEDIA).collect();
-        let air = |p: usize| media.iter().map(|d| d.share[p]).sum::<i32>() / 10 / media.len().max(1) as i32;
-        let theirs = by.map_or(0, |b| air(self.side(b as usize)));
+        let theirs = by.map_or(0, |b| self.air(self.side(b as usize)));
         let why = [
             ("faith", -((self.players[t].faith - 40) / 2).clamp(0, 30)),
-            ("polls", -(10 * self.polls[t] / mean).clamp(0, 20)),
-            ("media", (theirs - air(t)).clamp(-30, 30)),
+            ("polls", -(10 * self.polls[t] / self.mean()).clamp(0, 20)),
+            ("media", (theirs - self.air(t)).clamp(-30, 30)),
         ];
         ((100 + why.iter().map(|w| w.1).sum::<i32>()).clamp(QUIETEST, 100), why)
+    }
+
+    /// The mean of the polls.
+    fn mean(&self) -> i32 {
+        let list = self.active();
+        (list.iter().map(|&p| self.polls[p]).sum::<i32>() / list.len().max(1) as i32).max(1)
+    }
+    /// Weight of `p` in the media: the people who follow them there, in percent.
+    fn air(&self, p: usize) -> i32 {
+        let list: Vec<i32> = self.districts.iter().filter(|d| d.sector == MEDIA).map(|d| d.share[p]).collect();
+        list.iter().sum::<i32>() / 10 / list.len().max(1) as i32
+    }
+    /// How honest `p` looks: only from what everybody knows. Hidden skeletons do not count, yet.
+    pub fn honesty(&self, p: usize) -> i32 {
+        let q = &self.players[p];
+        let case = q.case.as_ref().map_or(0, |c| if c.step > 1 { 30 } else { 15 });
+        (100 - 25 * q.record - case - 10 * q.fickle as i32 - 10 * q.hot as i32).max(0)
+    }
+    /// The part of the voters lost in a scandal that `p` wins by bringing it out, in percent, and why.
+    pub fn voice(&self, p: usize) -> (i32, [(&'static str, i32); 4]) {
+        let why = [
+            ("faith", self.players[p].faith * 3 / 10),
+            ("polls", (25 * self.polls[p] / self.mean()).clamp(0, 45)),
+            ("media", self.air(p).min(25)),
+            ("honesty", (self.honesty(p) - 40) / 2),
+        ];
+        (why.iter().map(|w| w.1).sum::<i32>().clamp(QUIETEST, 100), why)
     }
 
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.

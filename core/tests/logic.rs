@@ -219,7 +219,8 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
 
 fn play(seed: u64, all: &mut Notes) -> u32 {
     let mut rng = Rng(seed);
-    let n = 2 + seed as usize % 7;
+    // One game in 11 on a big map, with up to 16 players.
+    let n = if seed % 11 == 0 { 9 + seed as usize % 8 } else { 2 + seed as usize % 7 };
     let mode = match seed % 10 { 8 => Mode::Teams, 9 => Mode::Coop, _ => Mode::Rivals };
     let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
     // Every length, size of the city and number of actions of the menu.

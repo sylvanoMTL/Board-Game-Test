@@ -9,7 +9,7 @@ wasm = base64.b64encode(open("target/wasm32-unknown-unknown/release/coalition_wa
 read = lambda f: open("web/" + f, encoding="utf-8").read()
 page = read("index.html").replace('<link rel="stylesheet" href="style.css">', "<style>" + read("style.css") + "</style>")
 page = page.replace('<script src="text.js"></script>', f'<script>window.WASM="{wasm}"</script><script src="text.js"></script>')
-for f in ("text.js", "art.js", "app.js"):
+for f in ("bones.js", "text.js", "art.js", "app.js"):
     page = page.replace(f'<script src="{f}"></script>', "<script>" + read(f) + "</script>")
 os.makedirs("dist", exist_ok=True)
 open("dist/index.html", "w", encoding="utf-8").write(page)

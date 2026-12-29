@@ -11,7 +11,7 @@ fn run(hold: Option<usize>, mode: &str, c: u64, games: u64) -> [i32; 5] {
         g.no_corp();
         let mut rng = Rng(seed);
         let me = (seed / 4) as usize % n;
-        for p in 0..n { let s = rng.below(6) as u8; g.players[p].style = Some((if mode == "tricks" && p != me || mode == "hunter" && p == me { 3 } else { s }, bot::TASTE)) }
+        for p in 0..n { let s = rng.below(6); g.players[p].style = Some((bot::STYLES[if mode == "tricks" && p != me || mode == "hunter" && p == me { 3 } else { s }], bot::TASTE)) }
         let holder = if mode == "rival" { (me + 1) % n } else { me };
         while g.outcome.is_none() {
             if let Some(d) = hold {
@@ -66,7 +66,7 @@ fn apologies() {
                 let mut g = Game::new(&people, Mode::Rivals, 24, 44, 6, seed);
                 g.no_corp();
                 let mut rng = Rng(seed);
-                for p in 0..4 { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
+                for p in 0..4 { g.players[p].style = Some((bot::STYLES[rng.below(6)], bot::TASTE)) }
                 while g.outcome.is_none() {
                     for p in 0..4 {
                         let mut o = bot::orders(&g, p, false, if p == 0 { 2 } else { rivals }, &mut rng);

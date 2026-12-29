@@ -8,7 +8,7 @@ fn city(n: usize, seed: u64) -> Game {
 }
 fn play(g: &mut Game, rng: &mut Rng) {
     let n = g.players.len();
-    for p in 0..n { g.players[p].style = Some((rng.below(6) as u8, bot::TASTE)) }
+    for p in 0..n { g.players[p].style = Some((bot::STYLES[rng.below(6)], bot::TASTE)) }
     while g.outcome.is_none() {
         for p in 0..n { let o = bot::orders(g, p, false, 1, rng); g.set_orders(p, &o, false); }
         (0..n).for_each(|p| bot::answer(g, p, 1, rng));
