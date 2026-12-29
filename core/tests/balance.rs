@@ -1888,12 +1888,12 @@ fn storms() {
     let cases: Vec<(usize, usize)> = std::iter::once((0, 0)).chain((1..5).flat_map(|k| (0..4).map(move |w| (k, w)))).collect();
     let mut wins = std::collections::BTreeMap::new();
     for &(k, way) in &cases {
-        let parts: Vec<_> = (0..4u64).map(|c| std::thread::spawn(move || (0..125).map(|i| play(k, way, 4 * i + c)).fold((0, 0), |a, r| (a.0 + r.0 as i32, a.1 + r.1)))).collect();
+        let parts: Vec<_> = (0..4u64).map(|c| std::thread::spawn(move || (0..500).map(|i| play(k, way, 4 * i + c)).fold((0, 0), |a, r| (a.0 + r.0 as i32, a.1 + r.1)))).collect();
         let (won, loss) = parts.into_iter().map(|h| h.join().unwrap()).fold((0, 0), |a, r| (a.0 + r.0, a.1 + r.1));
-        wins.insert((k, way), (won / 5, loss / 500));
+        wins.insert((k, way), (won / 20, loss / 2000));
     }
     let time = start.elapsed().as_secs_f32();
-    println!("storm: {} campaigns of 16 weeks in {time:.1} s ({:.1} s for 500)", 500 * cases.len(), time / cases.len() as f32);
+    println!("storm: {} campaigns of 16 weeks in {time:.1} s ({:.1} s for 500)", 2000 * cases.len(), time / cases.len() as f32 / 4.0);
     println!("storm: nobody attacks: wins {}%, votes {:+}% in two weeks", wins[&(0, 0)].0, wins[&(0, 0)].1);
     for k in 1..5 {
         println!("storm: {k} attacks: {}", (0..4).map(|w| format!("{} wins {}% votes {:+}%", ways[w], wins[&(k, w)].0, wins[&(k, w)].1)).collect::<Vec<_>>().join("; "));

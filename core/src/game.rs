@@ -2488,13 +2488,13 @@ impl Game {
         self.book("lines");
         // Posters, lies and activists only move the undecided. Everybody counts the same ones.
         let mut won = vec![];
-        for (p, t) in with(Act::Posters).into_iter().map(|(p, t)| (self.side(p), t)).collect::<Vec<_>>() {
+        for (p, t) in with(Act::Posters).into_iter().map(|(p, t)| (self.side(p), t)).filter(|x| !self.players[x.0].press).collect::<Vec<_>>() {
             let v = self.reach(POSTERS[t].1) + 2 * self.has(p, STUDIOS) as i32;
             won.push((p, v));
             self.famous(p, SEEN[t]);
             self.say("posters", Some(p), None, v);
         }
-        for p in lies.iter().map(|x| self.side(x.0)).collect::<Vec<_>>() {
+        for p in lies.iter().map(|x| self.side(x.0)).filter(|&p| !self.players[p].press).collect::<Vec<_>>() {
             won.push((p, self.reach(PROPAGANDA)));
             self.famous(p, SEEN[2]);
         }
@@ -2657,6 +2657,7 @@ impl Game {
             self.ripples.push(Ripple::Scandal);
             self.say("resign", Some(p), None, 0);
         }
+        self.book("career");
         // The week was still played together: those who break up do it at the end.
         for (p, t) in with(Act::Break) {
             self.part(p, t);
@@ -2670,10 +2671,11 @@ impl Game {
         let crew = active.iter().map(|&p| self.crew(p)).sum::<i32>() / active.len().max(1) as i32;
         for (p, _) in with(Act::Comeback) {
             // Their old themes may be taken: two free ones come back next week.
-            if self.players[p].jail { continue }
+            // Whoever has just joined somebody stays there.
+            if self.players[p].jail || self.players[p].boss.is_some() { continue }
             let q = &mut self.players[p];
             (q.themes, q.bet) = (vec![], None);
-            q.press = false;
+            (q.press, q.pool) = (false, 0);
             q.votes = (mean * RETURN.0 / 100).max(5);
             q.money = 10;
             q.cred = 0;
