@@ -59,9 +59,13 @@ impl Game {
     pub fn fine(&self, p: usize) -> i32 {
         (FINE.0 + FINE.1 * self.players[p].record).min(100)
     }
-    /// Would a trial mean jail? Not for a first small case.
+    /// The prison takes one person in four on a big map.
+    pub fn full(&self) -> bool {
+        self.starters > 8 && self.players.iter().filter(|q| q.jail).count() * 4 >= self.starters
+    }
+    /// Would a trial mean jail? Not for a first small case, nor when the prison is full.
     pub fn at_stake(&self, p: usize) -> bool {
-        (self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT) && (self.players[p].press || self.crowded())
+        !self.full() && (self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT) && (self.players[p].press || self.crowded())
     }
 
     /// Suspicion of the week. Returns those whose secrets come out.

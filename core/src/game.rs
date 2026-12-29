@@ -740,9 +740,9 @@ impl Game {
             .collect();
         // From 3 x 3 to 6 x 6 districts: two digits, sectors then districts of each. One digit: 4 sectors. 0 = automatic
         let size = match size { 0 => if n <= 4 { 43 } else { 44 }, 1..=9 => 40 + size, _ => size };
-        // Two districts each at least.
-        let size = if n > 12 { 66 } else if n > 8 { size.max(55) } else { size };
-        let (sectors, columns) = ((size / 10).clamp(3, SECTORS), (size % 10).clamp(3, 6));
+        // Two districts each, or nearly.
+        let size = if n > 24 { 69 } else if n > 16 { 68 } else if n > 12 { 66 } else if n > 8 { size.max(55) } else { size };
+        let (sectors, columns) = ((size / 10).clamp(3, SECTORS), (size % 10).clamp(3, 9));
         // A bigger city gives more actions.
         let tiles = sectors * columns;
         let auto = [(12, 4), (16, 5), (20, 6), (25, 7)].iter().find(|x| tiles <= x.0).map_or(8, |x| x.1);
@@ -1196,9 +1196,9 @@ impl Game {
         let holders = self.active().into_iter().filter(|&q| self.players[q].themes.contains(&t)).count();
         (t as usize) < THEMES && !self.players[p].press && !self.players[p].themes.contains(&t) && holders < self.share()
     }
-    /// Candidates on the same theme, at most: one more on a big map.
+    /// Candidates on the same theme, at most: more on a big map, so that everybody finds three.
     pub fn share(&self) -> usize {
-        SHARE + (self.starters > 8) as usize
+        (SHARE + (self.starters > 8) as usize).max(3 * self.starters / THEMES + 1)
     }
     fn take(&mut self, p: usize, t: u8) -> bool {
         let ok = self.free(p, t) && self.players[p].themes.len() < HOLD;
@@ -1801,7 +1801,7 @@ impl Game {
             q.money -= q.money.max(0) * fine / 100;
             // Confessing saves nobody the third time.
             let candidate = !self.players[p].press;
-            if (trial && stake || self.players[p].record > 2) && (!candidate || self.crowded()) {
+            if (trial && stake || self.players[p].record > 2 && !self.full()) && (!candidate || self.crowded()) {
                 self.doomed += candidate as usize;
                 ruined.push(p);
             }
@@ -3259,7 +3259,7 @@ impl Game {
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
                         "step": c.step, "left": c.left, "bought": c.bought, "files": c.files, "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),
-                        "sorry": self.harm(i) * (c.step + 2).min(4) / 4, "next": self.harm(i) / 5, "ruin": self.at_stake(i), "last": p.record >= 2, "talk": LEAK,
+                        "sorry": self.harm(i) * (c.step + 2).min(4) / 4, "next": self.harm(i) / 5, "ruin": self.at_stake(i), "last": p.record >= 2 && !self.full(), "talk": LEAK,
                     }));
                     v["stakes"] = json!([self.harm(i), self.fine(i), self.at_stake(i)]);
                     v["heat"] = json!([p.heat, self.pace(i), self.cover_price(i)]);

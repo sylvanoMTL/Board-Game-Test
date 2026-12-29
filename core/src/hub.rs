@@ -11,11 +11,12 @@ const MAX_MEMBERS: usize = 64;
 const MAX_ROOMS: usize = 500;
 const TABLE: usize = 8;
 /// When the host chooses the number of cities.
-const BIG_TABLE: usize = 16;
+const BIG_TABLE: usize = 32;
 const KEEP_EMPTY_MS: u64 = 10 * 60 * 1000;
 const CITIES: [&str; 8] = ["Port-Clair", "Valmont", "Northgate", "Belleroche", "Eastbrook", "Rivemont", "Halden", "Marlow"];
-const BOTS: [&str; 24] = ["Alma", "Hugo", "Nadia", "Oscar", "Ines", "Felix", "Mei", "Samir", "Clara", "Kofi", "Zoe", "Emil",
-    "Lena", "Tariq", "Rosa", "Ivan", "Aiko", "Paul", "Fatou", "Luis", "Greta", "Omar", "Linh", "Noah"];
+const BOTS: [&str; 40] = ["Alma", "Hugo", "Nadia", "Oscar", "Ines", "Felix", "Mei", "Samir", "Clara", "Kofi", "Zoe", "Emil",
+    "Lena", "Tariq", "Rosa", "Ivan", "Aiko", "Paul", "Fatou", "Luis", "Greta", "Omar", "Linh", "Noah",
+    "Nora", "Diego", "Yuki", "Leon", "Amara", "Victor", "Selma", "Ravi", "Elsa", "Bruno", "Maya", "Jonas", "Salma", "Anton", "Chiara", "Idris"];
 
 #[derive(Deserialize)]
 #[serde(tag = "m", rename_all = "snake_case")]
@@ -395,7 +396,7 @@ impl Hub {
             }
             table.game.people = (0..table.game.players.len()).map(|p| humans.contains(&p)).collect();
             // Bots choose after a moment, people have 20 seconds. Half of it, or less, in a crowd.
-            let (think, wait) = if table.game.players.len() > TABLE { (10_000, 200) } else { (20_000, 700) };
+            let (think, wait) = match table.game.players.len() { 0..=TABLE => (20_000, 700), 9..=16 => (10_000, 200), _ => (6_000, 50) };
             while let (Phase::Draft, Some(p)) = (table.phase, table.game.draft.first().map(|&p| p as usize)) {
                 let human = humans.contains(&p);
                 if human && table.deadline.is_none() && room.set.secs > 0 {
@@ -578,7 +579,7 @@ impl Room {
     fn can_log(&self, t: usize) -> bool {
         self.over() || self.tables[t].game.outcome.is_some() && !self.linked() || self.members.len() == 1
     }
-    /// Share humans and bots between tables of 2 to 8, or up to 16 when the host asks for fewer cities.
+    /// Share humans and bots between tables of 2 to 8, or up to 32 when the host asks for fewer cities.
     fn start(&mut self, now: u64, rng: &mut Rng) {
         self.members.retain(|m| m.conn.is_some());
         let humans = self.members.len();

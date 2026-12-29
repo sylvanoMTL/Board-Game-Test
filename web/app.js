@@ -200,7 +200,7 @@ function drawLobby() {
     <p class="soft">${T(wifi ? 'invite_wifi' : 'invite_link')}</p><div class="row"><input id="link" readonly value="${esc(link)}">${btn('copy', T('copy'))}</div>${lans.length > 1 ? `<p class="soft">${T('invite_other')}</p><div class="choice">${lans.map((u, i) => btn('lan:' + i, u.split('/')[2].split(':')[0], i === lan ? 'on' : '')).join('')}</div>` : ''}`}
     <h3>${T('players_n', { n: total })}</h3><div class="people">${S.members.map((m, i) => `<div class="${m.on ? '' : 'off'}">${portrait(m.look, i)}${esc(m.name)}${m.stars ? ` <span title="${T('stars')}">${'★'.repeat(m.stars)}</span>` : ''}${i === S.host ? `<span class="soft">${T('host')}</span>` : ''}</div>`).join('')}</div></div>
     <div class="card panel"><h2>${T('mode')}</h2><div class="choice">${['rivals', 'teams', 'coop'].map(m => btn('mode:' + m, T(m), s.mode === m ? 'on' : '', !host)).join('')}</div>
-    <div class="two"><label>${T('bots')}${pickOne('bots', Array.from({ length: 17 }, (_, i) => [i, i]))}</label>
+    <div class="two"><label>${T('bots')}${pickOne('bots', Array.from({ length: 32 }, (_, i) => [i, i]))}</label>
     <label>${T('secs')}${pickOne('secs', [[30, '30 s'], [45, '45 s'], [60, '60 s'], [90, '90 s'], [0, T('no_limit')]])}</label>
     <label>${T('length')}${pickOne('rounds', [8, 12, 16, 20, 24].map(n => [n, T('n_rounds', { n })]))}</label>
     <label>${T('size')}${pickOne('size', [[0, T('auto')], ...[33, 43, 44, 45, 55, 66].map(n => [n, T('size_n', { a: n / 10 | 0, b: n % 10, n: (n / 10 | 0) * (n % 10) })])])}</label>
@@ -273,10 +273,12 @@ function drawGame() {
 // Themes, the most popular first, rated from 0 to 5; an expert adds what comes next.
 const holders = (g, i) => g.players.map((p, k) => k).filter(k => !g.players[k].press && g.players[k].themes.includes(i));
 const tint = k => `color-mix(in srgb, ${color(k)} 30%, #f6f2e6)`;
+// A few of them, then how many more. All their names while choosing.
+const dots = (g, i) => { const l = holders(g, i), n = l.length > 4 && S.table.phase !== 'draft' ? 3 : l.length; return l.slice(0, n).map(k => `<em style="background:${color(k)}" title="${esc(pname(k))}"></em><u>${esc(pname(k))}</u>`).join('') + (l.length > n ? ` +${l.length - n}` : ''); };
 const hues = (g, i) => { const l = holders(g, i); return l.length ? `background:linear-gradient(90deg, ${l.map((k, n) => `${tint(k)} ${100 * n / l.length}% ${100 * (n + 1) / l.length}%`).join(', ')})` : ''; };
 const debate = (g, bet, act, list = g.debate.map((_, i) => i), ok = () => true) => `<div class="themes">${[...list].sort((a, b) => g.debate[b] - g.debate[a]).map(i => {
   const l = g.debate[i], more = g.boom === i ? T('will_boom') : g.trend[i] > 0 ? '▲' : g.trend[i] < 0 ? '▼' : '', no = act && g.players[g.me].doubts.find(d => d[0] === i);
-  return `<button ${act && ok(i) ? `data-do="${act}:${i}"` : `disabled data-off="${act}"`} class="${l >= 4 ? 'top' : ''} ${bet === i ? 'mine' : ''} ${no ? 'doubt' : ''}" style="${hues(g, i)}"><span>${bet !== i ? '' : /swap|pick/.test(act) ? '✓ ' : '★ '}${g.shone.includes(i) ? '✦ ' : ''}${T('theme' + i)}</span><small>${S.table.phase === 'draft' ? T('sure', { n: g.guess[i][1] }) : no ? `${T('doubted')} ${T('doubt_until', { n: no[1] })}` : `${l ? '+' : ''}${l} ${T(l === 1 ? 'vote' : 'votes')}`}${more ? ` · ${more}` : ''}${holders(g, i).map(k => `<em style="background:${color(k)}" title="${esc(pname(k))}"></em><u>${esc(pname(k))}</u>`).join('')}</small><b>${l}/5</b><i style="width:${20 * l}%"></i></button>`;
+  return `<button ${act && ok(i) ? `data-do="${act}:${i}"` : `disabled data-off="${act}"`} class="${l >= 4 ? 'top' : ''} ${bet === i ? 'mine' : ''} ${no ? 'doubt' : ''}" style="${hues(g, i)}"><span>${bet !== i ? '' : /swap|pick/.test(act) ? '✓ ' : '★ '}${g.shone.includes(i) ? '✦ ' : ''}${T('theme' + i)}</span><small>${S.table.phase === 'draft' ? T('sure', { n: g.guess[i][1] }) : no ? `${T('doubted')} ${T('doubt_until', { n: no[1] })}` : `${l ? '+' : ''}${l} ${T(l === 1 ? 'vote' : 'votes')}`}${more ? ` · ${more}` : ''}${dots(g, i)}</small><b>${l}/5</b><i style="width:${20 * l}%"></i></button>`;
 }).join('')}</div>`;
 // Why a scandal goes far or not.
 // `good`: is more better for me?
@@ -500,7 +502,7 @@ const leaders = d => {
 function drawMap(g, night) {
   const cols = g.cols, rows = g.districts.length / cols, phone = innerWidth <= 760;
   // A big city: larger names on a computer, a map to slide on a phone.
-  const wide = phone && cols + rows > 8, zoom = phone ? 1 : Math.max(1, Math.min(1.3, (cols + rows) / 8.5)), side = phone ? 40 : rows > 5 ? 170 : rows > 3 ? 105 : 70;
+  const wide = phone && cols + rows > 8, zoom = phone ? 1 : Math.max(1, Math.min(1.3, (cols + rows) / 8.5)), side = phone ? 40 : cols > 6 ? 330 : rows > 5 ? 170 : rows > 3 ? 105 : 70;
   $('map').style.width = wide ? `${20 * (cols + rows)}%` : '';
   if (wide && !$('ground').dataset.seen) { $('ground').dataset.seen = 1; requestAnimationFrame(() => { $('ground').scrollLeft = ($('ground').scrollWidth - innerWidth) / 2; }); }
   $('map').setAttribute('preserveAspectRatio', phone ? 'xMidYMax' : 'xMidYMid');
@@ -537,7 +539,7 @@ function action(a, t) {
   return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a + me)}<small>${T(text, { n, k: ['promise', 'trust'].includes(a) ? g.desk.support : a === 'break' ? g.desk.word : a === 'clean' ? g.pay_back[1] : g.floor, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { n: why === 'need_team' ? g.team : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
 }
 // The donors of a district: the bigger the buildings, the bigger the donors.
-const donor = (t, l = G().districts[t].level) => (lang ? DONORS_FR : DONORS)[G().districts[t].sector][t % G().cols][Math.min(l, 2)];
+const donor = (t, l = G().districts[t].level) => (lang ? DONORS_FR : DONORS)[G().districts[t].sector][t % G().cols % 6][Math.min(l, 2)];
 const spoils = t => G().districts[t].level >= G().big && G().players[G().me].themes.includes(G().gift[G().districts[t].sector]);
 const nextDonor = t => { const l = G().districts[t].level; return l < 3 ? `<br><span class="soft">${T('next_donor', { x: l < 2 ? donor(t, l + 1) : donor(t), n: G().next_gifts[l + 1] })}</span>` : ''; };
 // One action with several choices: explained once, then one small button per choice.
@@ -710,7 +712,7 @@ function drawSheet(t, g) {
       + (g.rent[open.d] ? `<p>${T('rent')} <span class="price">${usd(g.rent[open.d], 1)}</span> (${d.level}/3)${d.with !== null && d.with !== d.owner && g.players[d.with].ally === d.owner && d.owner !== null ? ` ${T('rent_shared', { p: who(d.owner), t: who(d.with) })}` : ''}</p>` : '')
       + (friendly(open.d) ? `<p class="cityline nice">${T('ally_here', { p: who(d.owner) })}</p>` : '')
       + (g.players[g.me].press ? '' : `<p><b>${T('donors_here')}</b> ${donor(open.d)} <span class="price">${usd(g.gifts[open.d], 1)}</span>${nextDonor(open.d)}</p>`)
-      + `<p class="power"><b>${T('special')}</b> ${T(`power${d.sector}${open.d % g.cols}`)}</p>`
+      + (open.d % g.cols < 6 ? `<p class="power"><b>${T('special')}</b> ${T(`power${d.sector}${open.d % g.cols}`)}</p>` : '')
       + (tie ? `<p class="cityline hot">${d.owner === null ? T('tie_none') : T('tie', { p: who(d.owner) })}</p>` : '')
       + (d.owner === 255 && !tie ? `<p class="cityline nice">${T('corp_free', { n: g.freed })}</p>` : '')
       + (g.corp.targets.includes(open.d) ? `<p class="why">${T('corp_coming')}</p>` : '')
@@ -744,7 +746,7 @@ function drawSheet(t, g) {
     const turn = g.draft[0], my = turn === g.me, mine = g.players[g.me].themes, free = i => my && !mine.includes(i) && holders(g, i).length < g.share;
     picked = picked.filter(free);
     html = `<div class="head"><div><h2>${T('draft_title')}</h2><p class="soft">${T('draft_x', { k: g.share })}</p></div></div>${arrivals(g)}
-      <div class="turns">${g.draft.map((p, k) => `<span class="${k ? '' : 'on'}">${portrait(g.players[p].look, p)}</span>`).join('')}</div>
+      <div class="turns">${g.draft.slice(0, 24).map((p, k) => `<span class="${k ? '' : 'on'}">${portrait(g.players[p].look, p)}</span>`).join('')}${g.draft.length > 24 ? `<b>+${g.draft.length - 24}</b>` : ''}</div>
       <p class="cityline ${my ? 'nice' : ''}"><b>${my ? T('draft_you', { n: mine.length + 1 }) : T('draft_wait', { p: who(turn) })}</b></p>${debate(g, picked.at(-1) ?? null, 'pick', undefined, free)}${my ? btn('pickok', T('pick_ok'), 'go', !picked.length) : ''}`;
   } else if (picking()) {
     html = `<div class="head"><div><h2>${T('bones_title')}</h2><p class="soft">${T('bones_x')}</p></div></div>${[0, 1, 2].map(z => `<div><p class="bonesize"><b>${T('bone_size' + z)}</b> <span class="up">${usd(g.bone[z][0], 1)}</span> <span class="down">−${g.bone[z][1]}</span> ${icon('votes')}</p><div class="bones">${[0, 1, 2, 3, 4].map(k => z * 5 + k).map(i => [i, g.players[g.me].offer[i]]).map(([i, b]) => `<button data-do="pick:${i}" class="${picked.includes(i) ? 'mine' : ''}">${picked.includes(i) ? '★ ' : ''}${T('bone' + b)}<small>${clash(b).map(x => g.players[g.me].themes.includes(x) ? `<em>${T('theme' + x)}</em>` : T('theme' + x)).join(', ')}</small></button>`).join('')}</div></div>`).join('')}${btn('bonesok', T('bones_ok'), 'go', picked.length !== 3)}`;

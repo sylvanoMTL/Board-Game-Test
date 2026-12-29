@@ -43,8 +43,8 @@ const TEXT = {
   level0: ['Easy', 'Facile'], level1: ['Normal', 'Normal'], level2: ['Hard', 'Difficile'],
   tables: ['Number of cities', 'Nombre de villes'],
   auto: ['Automatic', 'Automatique'],
-  tables_note: ['With more than 8 players, several cities play side by side, affect each other, and the mayor of each city, a deputy and the next places meet in a grand final, with an advantage for the first ones. To play all together on one map, up to 16, choose 1 city: the map grows on its own.',
-    'À plus de 8 joueurs, plusieurs villes jouent côte à côte, s’influencent, et le maire de chaque ville, un adjoint et les places suivantes se retrouvent en grande finale, avec un avantage aux premiers. Pour jouer tous ensemble sur la même carte, jusqu’à 16, choisissez 1 ville : la carte s’agrandit toute seule.'],
+  tables_note: ['With more than 8 players, several cities play side by side, affect each other, and the mayor of each city, a deputy and the next places meet in a grand final, with an advantage for the first ones. To play all together on one map, up to 32, choose 1 city: the map grows on its own.',
+    'À plus de 8 joueurs, plusieurs villes jouent côte à côte, s’influencent, et le maire de chaque ville, un adjoint et les places suivantes se retrouvent en grande finale, avec un avantage aux premiers. Pour jouer tous ensemble sur la même carte, jusqu’à 32, choisissez 1 ville : la carte s’agrandit toute seule.'],
   players_n: ['{n} players', '{n} joueurs'],
   away: ['away', 'absent'],
   host: ['host', 'hôte'],
@@ -852,14 +852,14 @@ const TEXT = {
 };
 // District names, by sector
 const PLACES = [
-  ['Exchange', 'Harbour', 'Tech Park', 'Market', 'Docks', 'Airport'], ['Hillside', 'Riverside', 'Old Town', 'The Lanes', 'Parkside', 'Gardens'],
-  ['Broadcast', 'University', 'Museum', 'Theatre', 'Print Works', 'Studios'], ['Power & Water', 'Hospital', 'Police', 'Fire & Rescue', 'Station', 'Stadium'],
-  ['Farmland', 'Forest', 'Beach', 'Vineyard', 'Lake', 'Wind Farm'], ['Town Hall', 'Courthouse', 'Prison', 'Embassy', 'Ministry', 'Archives'],
+  ['Exchange', 'Harbour', 'Tech Park', 'Market', 'Docks', 'Airport', 'Craft Row', 'Arcade', 'Warehouses'], ['Hillside', 'Riverside', 'Old Town', 'The Lanes', 'Parkside', 'Gardens', 'The Terraces', 'Millside', 'North Gate'],
+  ['Broadcast', 'University', 'Museum', 'Theatre', 'Print Works', 'Studios', 'Library', 'Opera House', 'Bookshop'], ['Power & Water', 'Hospital', 'Police', 'Fire & Rescue', 'Station', 'Stadium', 'Bus Depot', 'Post Office', 'Swimming Pool'],
+  ['Farmland', 'Forest', 'Beach', 'Vineyard', 'Lake', 'Wind Farm', 'Marsh', 'Orchard', 'Cliffs'], ['Town Hall', 'Courthouse', 'Prison', 'Embassy', 'Ministry', 'Archives', 'Assembly', 'Mint', 'Customs'],
 ];
 const PLACES_FR = [
-  ['La Bourse', 'Le Port', 'Technopole', 'Les Halles', 'Les Docks', 'L’Aéroport'], ['Les Coteaux', 'Les Quais', 'Vieille Ville', 'Les Ruelles', 'Le Parc', 'Les Jardins'],
-  ['Télévision', 'L’Université', 'Le Musée', 'Le Théâtre', 'L’Imprimerie', 'Les Studios'], ['Eau et Énergie', 'L’Hôpital', 'La Police', 'Les Pompiers', 'La Gare', 'Le Stade'],
-  ['Les Champs', 'La Forêt', 'La Plage', 'Le Vignoble', 'Le Lac', 'Les Éoliennes'], ['La Mairie', 'Le Tribunal', 'La Prison', 'L’Ambassade', 'Le Ministère', 'Les Archives'],
+  ['La Bourse', 'Le Port', 'Technopole', 'Les Halles', 'Les Docks', 'L’Aéroport', 'Les Ateliers', 'La Galerie', 'Les Entrepôts'], ['Les Coteaux', 'Les Quais', 'Vieille Ville', 'Les Ruelles', 'Le Parc', 'Les Jardins', 'Les Terrasses', 'Le Moulin', 'Porte Nord'],
+  ['Télévision', 'L’Université', 'Le Musée', 'Le Théâtre', 'L’Imprimerie', 'Les Studios', 'La Bibliothèque', 'L’Opéra', 'La Librairie'], ['Eau et Énergie', 'L’Hôpital', 'La Police', 'Les Pompiers', 'La Gare', 'Le Stade', 'Le Dépôt', 'La Poste', 'La Piscine'],
+  ['Les Champs', 'La Forêt', 'La Plage', 'Le Vignoble', 'Le Lac', 'Les Éoliennes', 'Le Marais', 'Le Verger', 'Les Falaises'], ['La Mairie', 'Le Tribunal', 'La Prison', 'L’Ambassade', 'Le Ministère', 'Les Archives', 'L’Assemblée', 'La Monnaie', 'La Douane'],
 ];
 // Donors of each district: small, medium, big
 const DONORS = [

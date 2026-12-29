@@ -318,3 +318,22 @@ fn games_are_kept_without_telling_secrets() {
         assert_eq!(log["weeks"].as_array().unwrap().len(), 8);
     }
 }
+
+/// 32 people on one map: a different name each, three themes, and a campaign that never stops.
+#[test]
+fn thirty_two_on_one_map() {
+    let (mut n, _) = net(2, json!({"mode":"rivals","rounds":8,"secs":60,"bots":30,"tables":1}));
+    n.start();
+    let g = &n.last[&1]["table"]["game"];
+    let names: std::collections::HashSet<_> = g["players"].as_array().unwrap().iter().map(|p| p["name"].to_string()).collect();
+    assert_eq!((names.len(), g["districts"].as_array().unwrap().len()), (32, 54));
+    for _ in 0..400 {
+        if n.last[&1]["all_over"] == true { return }
+        for c in 1..=2 {
+            n.send(c, if n.last[&c]["table"]["phase"] == "report" { json!({"m":"next"}) } else { json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true}) });
+        }
+        n.wait(5000);
+        assert!(n.last[&1]["table"]["game"]["players"].as_array().unwrap().iter().all(|p| p["themes"].as_array().unwrap().len() == 3 || p["press"] == true));
+    }
+    panic!("the campaign never ends");
+}

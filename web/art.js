@@ -1,7 +1,9 @@
 // All pictures are drawn by code: nothing to download, sharp at any size.
 const COLORS = ['#e2483d', '#2f7de1', '#f2b01e', '#1f9d6b', '#9a55d6', '#f07f2e', '#17a5b8', '#d8508f',
-  // Up to 16 people on one map.
-  '#8fbf26', '#8a4b2a', '#1d3f8f', '#ff9c8a', '#5d6b1e', '#b79cf0', '#7d1538', '#8fd3f0'];
+  // Up to 32 people on one map.
+  '#8fbf26', '#8a4b2a', '#1d3f8f', '#ff9c8a', '#5d6b1e', '#b79cf0', '#7d1538', '#8fd3f0',
+  '#ff5fc4', '#0f5c57', '#e8d44d', '#5b2a86', '#c96a3a', '#6fe0b0', '#8c94a8', '#b01212',
+  '#3aa0ff', '#c8e06a', '#a06a8c', '#34610f', '#ffc48a', '#4b5fd6', '#c79a1e', '#d9a5c9'];
 const CORP_COLOR = '#2b2d38';
 const PRESS_COLOR = '#8a8577';
 const color = i => i === 255 ? CORP_COLOR : COLORS[i % COLORS.length];
