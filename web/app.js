@@ -145,7 +145,7 @@ function drawTop() {
   if (g) {
     const need = me.boss !== null ? `<span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span>` : me.press
       ? `<span class="stat">${icon('cred')}${me.cred}<small>${T('cred')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="box" aria-label="${T('closet')} ${closet(me)}">${icon('secrets')}${closet(me)}<small>${T('secrets')}</small></button>`
-      : `<span class="stat">${icon('votes')}${me.votes}<small>${T('votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:win" aria-label="${T('crew_n', { n: me.crew })}">${icon('crew')}${me.crew}<small>${T('crew_word')}</small></button><button class="stat city" data-do="box" aria-label="${T('closet')} ${closet(me)}">${icon('secrets')}${closet(me)}<small>${T('secrets')}</small></button>`;
+      : `<span class="stat">${icon('votes')}${me.votes}<small>${T(me.votes === 1 ? 'vote' : 'votes')}</small></span><span class="stat">${icon('money')}${g.cash}<small>${T('money')}</small></span><button class="stat city" data-do="page:win" aria-label="${T('crew_n', { n: me.crew })}">${icon('crew')}${me.crew}<small>${T('crew_word')}</small></button><button class="stat city" data-do="box" aria-label="${T('closet')} ${closet(me)}">${icon('secrets')}${closet(me)}<small>${T('secrets')}</small></button>`;
     mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
       <button class="stat city" data-do="page:city" aria-label="${T('city')} ${g.city}/10">${icon('city')}<small>${T('city_short')}</small><span class="hearts ${cityMood(g)}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span><b class="health ${cityMood(g)}">${10 * Math.max(0, g.city)}%</b></button>`;
   }
@@ -595,7 +595,7 @@ function deskSheet(g, what) {
   if (what === 'letter') {
     const l = d.letters[0], p = who(l.p), far = l.bridges.length > 0, sel = l.bridges.includes(bridge) ? bridge : null, x = g.players[l.p];
     return top(face(l.p), T('letter_' + l.kind, { p }), l.void ? '' : T(`letter_${l.kind}_x`, { p, r: l.rate, n: l.votes, m: l.money, w: d.due, k: d.support }))
-      + `<p class="soft">${x.exact ? '' : '≈'}${x.votes} ${T('votes')}, ${T('against_you', { n: g.players[g.me].votes })}</p>`
+      + `<p class="soft">${x.exact ? '' : '≈'}${x.votes} ${T(x.votes === 1 ? 'vote' : 'votes')}, ${T('against_you', { n: g.players[g.me].votes })}</p>`
       + (l.void ? '' : l.common.length ? `<div><b>${T('common')}</b>${chips(l.common)}</div>` : far ? `<div><p class="cityline"><b>${T('no_common')}</b> ${T(l.lead ? 'you_choose' : 'they_choose', { p })} ${T('one_action')}</p>${l.lead ? chips(l.bridges, sel, 'bridge') : ''}</div>` : '')
       + (l.void ? `<p class="cityline hot"><b>${T('void_' + l.void, { p })}</b> ${T(`void_${l.void}_x`, { p })}</p>` : '')
       + (l.void ? `<div class="in1">${l.void === 'withdrawn' ? btn(`answer:${l.p}:0`, `${T('expose')}<small>${T('expose_x', { p, n: d.exposed, k: d.refuse })}</small>`, 'go') : l.void === 'changed' ? btn(`answer:${l.p}:0`, T('void_ok'), 'go') : btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`
