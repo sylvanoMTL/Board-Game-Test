@@ -19,7 +19,7 @@ fn play(g: &mut Game, rng: &mut Rng) {
 /// The prize must help, but the last qualified still win sometimes.
 #[test]
 fn a_better_rank_helps_in_the_final() {
-    let games: u64 = std::env::var("GAMES").ok().and_then(|x| x.parse().ok()).unwrap_or(400);
+    let games: u64 = std::env::var("GAMES").ok().and_then(|x| x.parse().ok()).unwrap_or(1600);
     let runs: Vec<_> = (0..4).map(|c| std::thread::spawn(move || {
         let (mut won, mut there) = ([0; 4], [0; 4]);
         for seed in (0..games).filter(|s| s % 4 == c) {

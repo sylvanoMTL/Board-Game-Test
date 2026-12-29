@@ -6,7 +6,7 @@ use crate::rng::Rng;
 pub const STYLES: [&[Act]; 6] = [
     &[Act::Recruit, Act::Campaign, Act::Build, Act::Block],
     &[Act::Meeting, Act::Divert, Act::Rally, Act::Expert, Act::Posters],
-    &[Act::Donor, Act::Kickback, Act::Posters, Act::Build],
+    &[Act::Donor, Act::Kickback, Act::Posters, Act::Build, Act::Favor],
     &[Act::Dig, Act::Reveal, Act::Probe, Act::Fan, Act::Raid, Act::Lean],
     &[Act::Invite, Act::Trust, Act::Promise, Act::Campaign],
     &[Act::Serve, Act::Clean, Act::Campaign],
@@ -76,6 +76,21 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         }
     }
     let max = max + g.avenge(p).len();
+    let fear = me.heat / 8 + g.pace(p) / 3 + dirt * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
+    // A new floor pays every week: worth it as long as there is time. If it costs too much, a friend helps.
+    let mut sites: Vec<_> = (0..g.districts.len()).filter(|&d| g.districts[d].owner == Some(lead as u8) && g.districts[d].level < 3).collect();
+    sites.sort_by_key(|&d| (g.districts[d].level, -g.districts[d].share[lead]));
+    for d in sites.into_iter().take(2) {
+        let [full, cheap] = [Act::Build, Act::Favor].map(|a| Order { a, t: d as u8 });
+        let (cash, price) = (me.money - g.spent(p, &list), g.price(p, full));
+        let o = if price * 2 > cash && fear + list.iter().filter(|o| o.a == Act::Favor).count() as i32 * 2 < 5 + level as i32 { cheap } else { full };
+        let worth = 2 * (g.rounds - g.round) as i32 > g.price(p, o) && g.price(p, o) + 4 <= cash;
+        if worth && list.len() < max && rng.below(100) < [50, 70, 90][level.min(2)] && g.allowed(p, &list, o, linked) {
+            list.push(o);
+        }
+    }
+    // Everybody wants the buildings of whoever leads the race.
+    let top = g.active().into_iter().max_by_key(|&q| g.polls[q]).filter(|&q| q != lead && !g.friends(lead, q));
     while list.len() < max {
         let mut options: Vec<(i32, Order)> = vec![];
         let mut add = |score: i32, a: Act, t: usize| {
@@ -97,16 +112,17 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             let push = if mine <= rival && mine + gain > rival { 4 } else if (rival..rival + 80).contains(&mine) { 2 } else { 0 };
             // Enough visits: time for something else.
             let bored = me.routine * level as i32;
-            add(d.level as i32 + ambition + push + gain / 25 - bored, Act::Campaign, i);
+            let prize = if top.is_some() && d.owner == top.map(|q| q as u8) { d.level as i32 * 2 } else { 0 };
+            add(d.level as i32 + ambition + push + gain / 25 + prize - bored, Act::Campaign, i);
             // Activists first: where some people already listen, and a few places at a time.
             let team = d.inf[lead];
-            add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 - 3 * team / 2 - last as i32 * 9 - bored, Act::Recruit, i);
+            add(6 + ambition + d.level as i32 + mine / 100 + (mine + 100 > rival) as i32 * 2 + prize - 3 * team / 2 - last as i32 * 9 - bored, Act::Recruit, i);
             if g.friendly(p, i) {
                 add(5 - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner == Some(lead as u8) {
                 add(8 + ambition - d.level as i32 * 2 - last as i32 * 3, Act::Build, i);
             } else if d.owner.map_or(false, |o| o == CORP || !g.mates(p, o as usize)) || g.corp_targets.contains(&(i as u8)) {
-                add(d.level as i32 * 2 + g.corp_targets.contains(&(i as u8)) as i32 * 2, Act::Block, i);
+                add(d.level as i32 * 2 + prize + g.corp_targets.contains(&(i as u8)) as i32 * 2, Act::Block, i);
             }
             add(3 + (d.owner == me.endorsed) as i32 * 2, Act::Spotlight, i);
         }
@@ -165,7 +181,6 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let poor = if cash < 4 { 6 } else if cash < 8 { 2 } else { -3 } - last as i32 * 6;
         add(4 + poor, Act::Fund, 0);
 // Dirty money pays better, but the danger grows fast.
-        let fear = me.heat / 8 + g.pace(p) / 3 + dirt * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
         (0..DEALS.len()).for_each(|t| add([4, 6, 7][t] + poor - fear * [1, 1, 2][t], Act::Deal, t));
         // Pull strings before it blows up.
         if level > 0 {

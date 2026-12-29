@@ -78,6 +78,7 @@ pub enum Act {
     Recruit,  // activists, who live there
     Campaign, // needs activists there
     Build,
+    Favor, // the same, by the company of a friend: cheap, and a skeleton
     Block,
     // on a person
     Probe,
@@ -134,6 +135,10 @@ pub enum Act {
 }
 
 impl Act {
+    /// A new floor, honest or not.
+    pub fn builds(self) -> bool {
+        matches!(self, Act::Build | Act::Favor)
+    }
     /// Buying silence takes an action; the other answers are free.
     fn free(self) -> bool {
         self.answer() && self != Act::Hush || matches!(self, Act::CallOff | Act::Break | Act::Bribe | Act::Confess)
@@ -156,7 +161,7 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 51] = [
+const ALL_ACTS: [Act; 52] = [
     Act::Reveal, Act::Lean, Act::Break,
     Act::Relief,
     Act::Donate,
@@ -168,7 +173,7 @@ const ALL_ACTS: [Act; 51] = [
     Act::Dig,
     Act::Meeting, Act::Expert, Act::Agent, Act::Posters, Act::Propaganda, Act::Donor, Act::Kickback,
     Act::Hush, Act::Sorry, Act::Deny, Act::Sue,    Act::Invite,    Act::Rig, Act::Poll, Act::Divert,    Act::Fan, Act::Exploit,    Act::Smear, Act::Frame, Act::Raid, Act::Rally,
-    Act::Campaign, Act::Build, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean,
+    Act::Campaign, Act::Build, Act::Favor, Act::Block, Act::Probe, Act::Pact, Act::Fund, Act::Deal, Act::Clean,
     Act::Serve, Act::Export, Act::Check, Act::Endorse, Act::Spotlight, Act::Twist, Act::Comeback,
 ];
 
@@ -294,6 +299,8 @@ const ABROAD: i32 = 40;
 pub const LEADER: i32 = 80;
 /// Money that each floor of a building brings every week to the leader alone.
 const RENT: i32 = 2;
+/// The company of a friend: a part of the price, and floors at once.
+pub const FAVOR: (i32, u8) = (3, 2);
 /// The votes and money of a district, times these, are divided by influence.
 const POOL: (i32, i32) = (5, 2);
 /// Each week the most influential side attracts 1 activist in 8 from the others,
@@ -923,7 +930,7 @@ impl Game {
         match o.a {
             Act::Campaign | Act::Block => 2,
             Act::Recruit => 3,
-            Act::Build => {
+            Act::Build | Act::Favor => {
                 let level = self.districts.get(o.t as usize).map_or(0, |d| d.level as i32);
                 let grant = if self.event() == Grants { 2 } else { 0 };
                 3 + 3 * level - grant
@@ -949,6 +956,10 @@ impl Game {
     }
 
     pub fn price(&self, p: usize, o: Order) -> i32 {
+        if o.a.builds() {
+            let full = (self.cost(o) + self.floors(p) - self.has(p, TECH) as i32).max(0);
+            return if o.a == Act::Favor { full / FAVOR.0 } else { full };
+        }
         // The press does not pay to change the news.
         let base = self.cost(o);
         let off = match o.a {
@@ -956,7 +967,6 @@ impl Game {
             Act::Probe if self.has(self.side(p), ARCHIVES) => base,
             Act::Cover => -self.cover_price(p),
             Act::Twist if self.players[p].press => base,
-            Act::Build if self.has(p, TECH) => 1,
             Act::Campaign if self.has(p, STATION) => 1,
             Act::Rally if self.has(p, RIVERSIDE) => 2,
             Act::Raid if self.has(self.side(p), POLICE) => base,
@@ -968,12 +978,18 @@ impl Game {
         (base - off).max(0)
     }
 
+    /// Floors in the districts that `p` leads. Each one makes the next ones 1 more expensive.
+    pub fn floors(&self, p: usize) -> i32 {
+        self.districts.iter().filter(|d| d.owner == Some(p as u8)).map(|d| d.level as i32).sum()
+    }
+
     /// The skeletons that `p` can still get rid of by coming clean, in the order they go, with their price:
     /// what others planted, then the fresh ones, the most urgent first. After a few weeks, it is too late.
+    /// A rigged building is there for all to see: it costs more, like a new floor.
     pub fn amends(&self, p: usize) -> Vec<(i32, (&'static str, u32))> {
         let mut l: Vec<_> = self.players[p].dirt.iter().copied()
             .filter(|d| d.0 == "planted" || d.1 > 0 && self.round <= d.1 + PAY_BACK.2)
-            .map(|d| (if d.0 == "planted" { 0 } else { PAY_BACK.0 }, d)).collect();
+            .map(|d| (if d.0 == "planted" { 0 } else if d.0 == "favor" { PAY_BACK.0 + self.floors(p) } else { PAY_BACK.0 }, d)).collect();
         l.sort_by_key(|&(price, d)| (price, d.1));
         l
     }
@@ -1083,10 +1099,10 @@ impl Game {
             Act::Recruit => district && same == 0,
             // Somebody has to knock on the doors.
             Act::Campaign => district && same == 0 && self.districts[t].inf[p] >= TEAM,
-            Act::Build => {
+            Act::Build | Act::Favor => {
                 // You lead it, or you campaign there first and hope to.
                 let mine = district && (self.districts[t].owner == Some(p as u8) || self.friendly(p, t) || list.contains(&Order { a: Act::Campaign, t: o.t }));
-                mine && same == 0 && self.districts[t].level < 3
+                mine && !list.iter().any(|x| x.a.builds() && x.t == o.t) && self.districts[t].level < 3
             }
             Act::Block => district && same == 0,
             Act::Probe => rival && same == 0,
@@ -1427,6 +1443,7 @@ impl Game {
             Act::Deal => traces(DEALS[(o.t as usize).min(2)]),
             Act::Kickback => traces(self.commission(p, o.t as usize)),
             Act::Hush => traces(self.hush(p)),
+            Act::Favor => 1,
             Act::Foreign => 3 - self.has(p, EMBASSY) as i32,
             // A rumour leaves no trace; the rest does.
             Act::Lean | Act::Frame | Act::Rig | Act::Twist | Act::Exploit | Act::Propaganda => traces(self.cost(o)),
@@ -1998,7 +2015,7 @@ impl Game {
         let stopped = |p: usize, d: usize| blocks.iter().any(|b| b.1 == d && !friend[b.0][p]);
         let targets = std::mem::take(&mut self.corp_targets);
         for &(p, d) in &blocks {
-            let hits = all.iter().filter(|(q, o)| !friend[*q][p] && o.t as usize == d && matches!(o.a, Act::Recruit | Act::Campaign | Act::Build)).count()
+            let hits = all.iter().filter(|(q, o)| !friend[*q][p] && o.t as usize == d && (o.a.builds() || matches!(o.a, Act::Recruit | Act::Campaign))).count()
                 + targets.contains(&(d as u8)) as usize;
             if hits > 0 {
                 self.players[side[p]].votes += 1;
@@ -2069,19 +2086,25 @@ impl Game {
 
         // 3. Building needs the lead in the district. The opening ceremony brings votes.
         let mut openings = vec![];
-        for (p, d) in with(Act::Build) {
-            let o = Order { a: Act::Build, t: d as u8 };
+        let (honest, mut favors) = (with(Act::Build), 0);
+        for (i, (p, d)) in honest.iter().copied().chain(with(Act::Favor)).enumerate() {
+            let o = Order { a: if i < honest.len() { Act::Build } else { Act::Favor }, t: d as u8 };
             let shared = self.friendly(p, d);
             if stopped(p, d) || self.districts[d].owner != Some(p as u8) && !shared || self.districts[d].level > 2 {
                 let i = all.iter().position(|x| *x == (p, o)).unwrap();
                 self.players[p].money += paid[i];
                 self.say("build_no", Some(p), Some(d), 0);
             } else {
-                self.districts[d].level += 1;
-                self.players[p].built += 1;
-                let l = self.districts[d].level as i32;
+                let old = self.districts[d].level;
+                let new = (old + if o.a == Act::Favor { FAVOR.1 } else { 1 }).min(3);
+                self.districts[d].level = new;
+                self.players[p].built += (new - old) as i32;
+                if o.a == Act::Favor {
+                    self.stash(p, "favor", 1);
+                    favors += 1;
+                }
                 // Nobody cheers when nature disappears.
-                let v = if self.districts[d].sector == NATURE { 1 } else { l + 2 };
+                let v = if self.districts[d].sector == NATURE { 1 } else { (old + 1..=new).map(|l| l as i32 + 2).sum() };
                 openings.push((p, v));
                 if shared {
                     self.districts[d].with = Some(p as u8);
@@ -2152,7 +2175,7 @@ impl Game {
         for (p, o) in all.iter().filter(|x| matches!(x.1.a, Act::Frame | Act::Twist | Act::Exploit | Act::Rig | Act::Lean) && !was_press[x.0]) {
             self.stash(*p, "trick", traces(self.cost(*o)));
         }
-        self.rumour = (deals.len() + smears.len() + frames.len() + strings.len() + exploits.len() + rigs.len() + leans.len() + kickbacks.len() + lies.len() + abroad.len()) as i32;
+        self.rumour = (deals.len() + smears.len() + frames.len() + strings.len() + exploits.len() + rigs.len() + leans.len() + kickbacks.len() + lies.len() + abroad.len() + favors) as i32;
         if self.rumour > 0 {
             self.say("rumour", None, None, self.rumour);
         }
@@ -2810,7 +2833,7 @@ impl Game {
             self.say("accident", None, Some(d as usize), 0);
         }
         // Activists of all sides talk to each other.
-        let busy: Vec<(usize, usize)> = all.iter().filter(|x| matches!(x.1.a, Act::Recruit | Act::Campaign | Act::Build | Act::Block)).map(|x| (side[x.0], x.1.t as usize)).collect();
+        let busy: Vec<(usize, usize)> = all.iter().filter(|x| x.1.a.builds() || matches!(x.1.a, Act::Recruit | Act::Campaign | Act::Block)).map(|x| (side[x.0], x.1.t as usize)).collect();
         let shows: Vec<usize> = with(Act::Rally).iter().map(|x| x.0).collect();
         let steady = self.active().into_iter().find(|&p| self.has(p, OLD_TOWN));
         self.mingle(&busy, &shows, steady);
@@ -3287,14 +3310,14 @@ impl Game {
         let gifts: Vec<i32> = (0..self.districts.len()).map(|d| self.gift(d)).collect();
         let price = |a: Act| self.price(me, Order { a, t: 0 });
         let sins: serde_json::Map<String, Value> = ALL_ACTS.iter().filter(|&&a| a == Act::Hush && q.story.is_some() || self.sin(me, Order { a, t: 0 }) > 0 && a != Act::Hush)
-            .map(|&a| (json!(a).as_str().unwrap().into(), json!((0..self.sectors().max(3)).map(|t| self.sin(me, Order { a, t: t as u8 })).collect::<Vec<_>>()))).collect();
-        let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
+            .map(|&a| (json!(a).as_str().unwrap().into(), json!((0..self.districts.len()).map(|t| self.sin(me, Order { a, t: t as u8 })).collect::<Vec<_>>()))).collect();
+        let sites = |a: Act| (0..self.districts.len()).map(|t| self.price(me, Order { a, t: t as u8 })).collect::<Vec<_>>();
         json!({
             "cols": self.cols, "can": can, "max": self.max(me),
             "ally_orders": ally_orders, "first_vote": self.first_vote(), "qualify": self.qualify, "bored": self.bored(me), "quick": QUICK,
             "ledger": self.ledger[me], "city_was": self.city_was, "city_why": self.city_why,
             "quiet": quiet(self.rounds),
-            "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),
+            "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me), "floors": self.floors(me), "favor": FAVOR,
             "draft": self.draft, "share": self.share(), "swap": SWAP, "swapped": self.players[me].swapped,
             "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
@@ -3308,7 +3331,7 @@ impl Game {
             "bonus": self.agenda_bonus(), "block": self.block(me as u8),
             "cash": self.players[me].money - self.spent(me, orders), "amends": self.amends(me),
             "price": {"dig": price(Act::Dig), "expert": price(Act::Expert), "agent": price(Act::Agent), "meeting": HALLS.map(|h| h.0), "propaganda": price(Act::Propaganda), "foreign": price(Act::Foreign), "posters": POSTERS.map(|x| x.0), "campaign": price(Act::Campaign), "recruit": price(Act::Recruit), "block": price(Act::Block), "probe": price(Act::Probe),
-                "serve": price(Act::Serve), "clean": self.amends(me).get(orders.iter().filter(|o| o.a == Act::Clean).count()).map_or(0, |c| c.0), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": build,
+                "serve": price(Act::Serve), "clean": self.amends(me).get(orders.iter().filter(|o| o.a == Act::Clean).count()).map_or(0, |c| c.0), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": sites(Act::Build), "favor": sites(Act::Favor),
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "lean": price(Act::Lean), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.crew(me) / PER_VOTE)},
             "bone": BONE, "gifts": gifts, "next_gifts": GIFTS, "big": BIG, "firms": firms, "deals": DEALS, "stain": justice::STAIN.0, "sins": sins, "resign": RESIGN_AT, "pay_back": PAY_BACK, "donors": self.players[me].donors,

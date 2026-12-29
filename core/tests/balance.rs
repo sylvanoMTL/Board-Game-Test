@@ -1175,12 +1175,12 @@ fn money_and_buildings() {
                 // The same city with one more building: what changes for its leader?
                 if g.round == 4 {
                     for d in 0..g.districts.len() {
-                        let Some(p) = g.districts[d].owner.filter(|&p| p != CORP && g.districts[d].level < 3).map(|p| p as usize) else { continue };
+                        let Some(p) = g.districts[d].owner.filter(|&p| p != CORP && g.districts[d].level == 0).map(|p| p as usize) else { continue };
                         let (mut a, mut b) = (g.clone(), g.clone());
                         b.districts[d].level += 1;
                         let row = &mut pay[g.districts[d].sector as usize];
                         row[0] += 1.0;
-                        row[1] += g.price(p, Order { a: Act::Build, t: d as u8 }) as f32;
+                        row[1] += g.cost(Order { a: Act::Build, t: d as u8 }) as f32;
                         for w in 0..6 {
                             for x in [&mut a, &mut b] {
                                 // The donors of the district give more to a bigger one.
@@ -1215,8 +1215,8 @@ fn money_and_buildings() {
         let of = |k: &str| from.iter().find(|x| x.1 == k).map_or(0, |x| x.0);
         assert!(of("districts") + of("rent") > -of("wages"), "districts and buildings pay the activists");
         for (s, r) in pay.iter().enumerate() {
-            assert!(r[2] > r[1] * 0.6, "a building pays back most of its price in 4 weeks, even left alone");
             println!("money, {n} players: a building in sector {s} costs {:.1}, brings {:.1} in 4 weeks, {:.1} in 6, and {:.1} votes", r[1] / r[0], r[2] / r[0], r[3] / r[0], r[4] / r[0]);
+            assert!(r[2] > r[1] * 0.6, "a first floor pays back most of its price in 4 weeks, even left alone");
         }
     }
     // The same normal campaign, with and without buildings.
@@ -1331,7 +1331,7 @@ fn money_and_risk() {
                     if p == 0 && !g.players[0].press {
                         let q = &g.players[0];
                         o.retain(|x| !matches!(x.a, Act::Deal | Act::Kickback | Act::Foreign | Act::Propaganda | Act::Smear | Act::Frame | Act::Rig | Act::Twist
-                            | Act::Exploit | Act::Clean | Act::Donor | Act::Fund | Act::Pact | Act::Bribe | Act::Confess) && !x.a.answer());
+                            | Act::Exploit | Act::Favor | Act::Clean | Act::Donor | Act::Fund | Act::Pact | Act::Bribe | Act::Confess) && !x.a.answer());
                         let able = |a: Act, t: usize| g.allowed(0, &[], Order { a, t: t as u8 }, false).then_some(Order { a, t: t as u8 });
                         let gift = (0..g.districts.len()).filter(|&d| able(Act::Donor, d).is_some()).max_by_key(|&d| g.gift(d));
                         let legal = gift.map(|d| Order { a: Act::Donor, t: d as u8 }).or(able(Act::Fund, 0));

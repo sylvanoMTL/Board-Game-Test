@@ -448,3 +448,27 @@ fn a_new_case_can_be_investigated() {
     g.resolve();
     assert!(g.players[1].case.is_some() && g.found(1) > 0);
 }
+
+/// Each floor makes the next one more expensive. The company of a friend is cheap and fast, and leaves a skeleton.
+#[test]
+fn a_friend_is_never_free() {
+    let mut g = game(4, Mode::Rivals, 10);
+    g.deck[9] = Event::Boom;
+    g.districts.iter_mut().for_each(|d| (d.owner, d.level) = (None, 0));
+    (g.districts[1].owner, g.districts[1].level) = (Some(0), 3);
+    (g.districts[2].owner, g.districts[3].owner) = (Some(0), Some(0));
+    (g.districts[2].share[0], g.districts[3].share[0]) = (600, 600);
+    (g.players[0].money, g.players[0].secrets, g.players[0].dirt) = (60, 0, vec![]);
+    let extra = g.floors(0) - g.has(0, TECH) as i32;
+    assert_eq!((g.floors(0), g.price(0, o(Act::Build, 2)), g.price(0, o(Act::Favor, 2))), (3, 3 + extra, (3 + extra) / 3));
+    // One building site a week in each district.
+    g.set_orders(0, &[o(Act::Build, 2), o(Act::Favor, 2), o(Act::Favor, 3)], false);
+    assert_eq!(g.players[0].orders, [o(Act::Build, 2), o(Act::Favor, 3)]);
+    g.resolve();
+    assert_eq!((g.districts[2].level, g.districts[3].level), (1, 2), "two floors at once");
+    assert_eq!((g.players[0].secrets, g.players[0].dirt.clone()), (1, vec![("favor", 10)]));
+    assert_eq!(g.amends(0)[0].0, PAY_BACK.0 + g.floors(0), "a building is hard to hide");
+    // The others see the floors, not the skeleton.
+    let seen = |me: usize| g.view(me, false)["players"][0]["dirt"].to_string().contains("favor");
+    assert!(seen(0) && !seen(1), "a secret is out");
+}

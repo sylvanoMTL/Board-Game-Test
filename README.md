@@ -22,7 +22,7 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 
 - Everyone secretly chooses **their actions at the same time** (4 to 6, more in a bigger city), then all happen at once. Most votes at the end wins.
 - Before starting, choose the number of weeks (8 to 24), the size of the city and the level of the bots.
-- **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead (each floor brings its leader $2 a week), **block** your rivals.
+- **Recruit activists** in a district, then **campaign** there to win influence, a share of its people. **Build** where you lead (each floor brings its leader $2 a week, and makes the next one $1 more expensive) or **hire a friend** (two floors at once for a third of the price, and a skeleton in your closet), **block** your rivals.
 - **Influence is alive**: it spreads to the neighbouring districts and a little to the whole city, and people forget, above all whoever has the most. Every week, each district gives votes and money to everybody, by influence.
 - **Bonus votes** each week for a full line of districts, for districts of 4 different colours, or for 4 touching districts.
 - **Polls** are only estimates. Pay for a real one, or publish a fake one: voters follow the leader.

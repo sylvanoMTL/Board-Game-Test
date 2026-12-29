@@ -54,6 +54,7 @@ const ICONS = {
   cred: '<path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.200 1.200-6.300L3 9.600l6.300-.8z"/>',
   city: '<path d="M3 21V10h6v11M9 21V4h7v17M16 21v-9h5v9M2 21h20M12 8h1M12 12h1M12 16h1"/>',
   campaign: '<path d="M4 10v5h4l9 4V6l-9 4zM20 10v5"/>',
+  favor: '<path d="M6 21V4h13M6 9l5-5M16 4v5M13 9h6v5h-6zM3 21h7"/>',
   build: '<path d="M4 21V9l8-5 8 5v12zM9 21v-6h6v6"/>',
   block: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
   probe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
