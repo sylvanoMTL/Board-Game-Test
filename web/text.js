@@ -407,7 +407,7 @@ const TEXT = {
   // One line per card
   g_recruit: ['+{n} activists here', '+{n} militants ici'], g_campaign: ['About +{n}% influence', 'Environ +{n} % d’influence'], g_build: ['Up to +{n} votes, then +${k} a week', 'Jusqu’à +{n} voix, puis +{k}$ par semaine'], g_block: ['Nobody else can act here', 'Personne d’autre n’agit ici'], g_spotlight: ['Pays double, +1 audience', 'Rapporte double, +1 audience'],
   g_fund: ['+$4', '+4$'], g_donor: ['A gift from a district you lead', 'Un don d’un quartier que vous dirigez'], g_deal: ['From $7 to $30, as you like', 'De 7$ à 30$, au choix'], g_kickback: ['A contract, and a share for you', 'Un marché, et une part pour vous'],
-  g_meeting: ['A hall, one of your themes', 'Une salle, un de vos thèmes'], g_posters: ['Votes right now', 'Des voix tout de suite'], g_rally: ['+2 votes, +1 activist where you have some', '+2 voix, +1 militant là où vous en avez'], g_divert: ['Your theme gets hotter', 'Votre thème devient plus chaud'], g_comeback: ['Become a candidate again', 'Redevenir candidat·e'],
+  g_meeting: ['A hall, one of your themes', 'Une salle, un de vos thèmes'], g_posters: ['Votes right now', 'Des voix tout de suite'], g_rally: ['+1 vote, +1 activist where you have some', '+1 voix, +1 militant là où vous en avez'], g_divert: ['Your theme gets hotter', 'Votre thème devient plus chaud'], g_comeback: ['Become a candidate again', 'Redevenir candidat·e'],
   g_propaganda: ['+{n} votes this week', '+{n} voix cette semaine'], g_foreign: ['+{n}% influence everywhere', '+{n} % d’influence partout'], g_rig_me: ['A poll 30% higher, and new voters', 'Un sondage 30 % plus haut, et de nouvelles voix'],
   g_probe: ['Look for fresh skeletons', 'Chercher ses squelettes récents'], g_dig: ['Secret. Always finds one, to keep for later', 'Discret. En trouve toujours un, à garder pour plus tard'], g_raid: ['Seize half of their money, $10 at most', 'Saisir la moitié de son argent, 10$ au plus'], g_fan: ['Make the scandal worse', 'Aggraver le scandale'], g_check: ['Bring a fresh skeleton out', 'Faire éclater un squelette récent'], g_endorse: ['+1 vote for them, favours for you', '+1 voix pour la personne, des faveurs pour vous'], g_donate: ['$4 for them, favours for you', '4$ pour la personne, des faveurs pour vous'], g_accuse: ['Only once, if you are wrong', 'Une seule fois, si c’est faux'],
   g_smear: ['Hurts most if they hide fresh skeletons', 'Fait surtout mal s’il y a des squelettes récents'], g_frame: ['Comes out on its own the week after', 'Éclate tout seul la semaine d’après'], g_rig: ['A poll 30% lower, and voters who leave', 'Un sondage 30 % plus bas, et des électeurs qui partent'],
@@ -466,7 +466,7 @@ const TEXT = {
   exploit: ['Exploit the crisis', 'Exploiter la crise'],
   exploit_x: ['The city needs 2 more help. If the crisis is not solved: +4 votes for you. If it is: −2 votes.', 'Il faut 2 aides de plus. Si la crise n’est pas résolue : +4 voix pour vous. Sinon : −2 voix.'],
   rally: ['Join public events', 'Aller aux événements'],
-  rally_x: ['+2 votes, and +1 activist (up to 5) everywhere you already have some.', '+2 voix, et +1 militant (jusqu’à 5) partout où vous en avez déjà.'],
+  rally_x: ['+1 vote, and +1 activist (up to 5) everywhere you already have some.', '+1 voix, et +1 militant (jusqu’à 5) partout où vous en avez déjà.'],
   export: ['Pass on trouble', 'Refiler le problème'],
   export_x: ['+2 votes. The next city’s crisis gets harder.', '+2 voix. La crise de la ville voisine s’aggrave.'],
   check: ['Fact-check', 'Vérifier les faits'],

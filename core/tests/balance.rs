@@ -1246,7 +1246,7 @@ fn districts_make_votes() {
     let mut why: BTreeMap<&str, i32> = BTreeMap::new();
     let (mut most, mut others, mut first, mut games) = (0, 0, 0, 0);
     for n in [4, 6, 8] {
-        for seed in 0..150 {
+        for seed in 0..900 {
             let names: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();
             let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, seed);
             let mut rng = Rng(seed);
@@ -1317,7 +1317,7 @@ fn the_first_round_matters() {
 /// Ways to raise money when short of it, played by somebody otherwise like the bots around: is crime worth it?
 #[test]
 fn money_and_risk() {
-    let games = 800;
+    let games = 4000;
     let (mut wins, mut ends) = (vec![], vec![]);
     for name in ["honest", "one secret at most", "greedy, pays", "greedy, confesses", "greedy, silent", "dirty, then clean"] {
         let (mut won, mut total, mut ruined, mut cases, mut paid, mut all) = (0, 0, 0, 0, 0, vec![]);
@@ -1898,7 +1898,9 @@ fn storms() {
                 let mut o = bot::orders(&g, p, false, 1, &mut rng);
                 if p == 0 && g.round == 7 {
                     o.retain(|x| !x.a.answer());
-                    o.insert(0, Order { a: [Act::Serve, Act::Sorry, Act::Hush, Act::Deny][way], t: 0 });
+                    // An answer is free: everybody does the same thing besides.
+                    o.insert(0, Order { a: Act::Serve, t: 0 });
+                    if way > 0 { o.insert(0, Order { a: [Act::Sorry, Act::Hush, Act::Deny][way - 1], t: 0 }) }
                 }
                 g.set_orders(p, &o, false);
             }

@@ -264,13 +264,13 @@ pub const CAUGHT: usize = 25;
 const HALLS: [(i32, u32, i32, i32); 3] = [(3, 1, 6, 40), (7, 2, 12, 65), (12, 3, 20, 90)];
 /// Influence is a share of the people of a district, out of 1000. The rest is undecided.
 /// A campaign convinces a part of everybody there: a base, and more for each activist.
-const CAMPAIGN: (i32, i32, i32) = (50, 26, 310); // base, per activist, at most
+const CAMPAIGN: (i32, i32, i32) = (50, 23, 310); // base, per activist, at most
 /// Activists needed in a district before a campaign, and how many come at once.
 pub const TEAM: i32 = 2;
 const RECRUITS: i32 = 3;
 /// Each week, without any action: activists talk, people forget, and opinions travel
 /// from the districts that touch this one, then from the whole city.
-const TALK: (i32, i32) = (9, 110); // per activist, at most
+const TALK: (i32, i32) = (7, 90); // per activist, at most
 const FORGET: i32 = 30;
 /// Power wears out: whoever has a big share of a district loses more of it each week.
 const WEAR: i32 = 200;
@@ -280,7 +280,7 @@ const PER_PAY: i32 = 7;
 const GREED: (i32, i32) = (15, 20);
 /// Money kept for each action of the week without any cost, then the part of the rest spent every week.
 const RESERVE: i32 = 10;
-const IDLE: i32 = 25;
+const IDLE: i32 = 33;
 const NEAR: i32 = 120;
 const CITY: i32 = 40;
 /// Meridian campaigns too: people sent each time, then like a candidate, but less.
@@ -2017,7 +2017,7 @@ impl Game {
                     self.crew_why[p].push(("came", 1));
                 }
             }
-            let v = if self.has(p, THEATRE) { 4 } else { 2 };
+            let v = if self.has(p, THEATRE) { 3 } else { 1 };
             self.players[p].votes += v;
             self.say("rally", Some(p), None, v);
         }
