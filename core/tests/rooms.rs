@@ -266,3 +266,13 @@ fn the_log_waits_for_the_end() {
     n.send(1, json!({"m":"log"}));
     assert_eq!(n.last[&1]["log"]["weeks"], json!([]));
 }
+
+/// Sixteen people on the same map, when the host asks for one city.
+#[test]
+fn sixteen_people_on_one_map() {
+    let (mut n, _) = net(16, json!({"mode":"rivals","rounds":8,"secs":30,"bots":0,"tables":1}));
+    n.start();
+    let v = &n.last[&1];
+    assert_eq!(v["tables"].as_array().unwrap().len(), 1);
+    assert_eq!((v["table"]["game"]["players"].as_array().unwrap().len(), v["table"]["game"]["districts"].as_array().unwrap().len()), (16, 36));
+}

@@ -355,3 +355,6 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 /* The box of skeletons */
 .box { display: grid; gap: 10px; } .box .rival { width: 100%; } .box h3 { margin: 4px 0 0; } .box .cards { margin-top: 2px; } .echo { display: block; font-size: 12px; }
 .box .rival { display: flex; align-items: center; gap: 10px; padding: 6px; background: none; text-align: start; } .box .rival .face, .box .rival svg { width: 40px; height: 40px; flex: none; } .box .rival small { display: block; font-weight: 500; }
+.trail { margin: 4px 0 0; padding-inline-start: 18px; font-size: 13px; }
+/* Up to 16 people on one map. */
+@media (min-width: 761px) { #side.crowd { gap: 4px; } .crowd .pl { padding: 2px 10px 2px 4px; gap: 8px; border-radius: 10px; } .crowd .pl .face { width: 30px; height: 30px; } .crowd .pl .txt { min-width: 0; font-size: 11px; line-height: 1.2; } .crowd .pl .txt b { font-size: 13px; } .crowd .pl .txt > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .crowd .pl .v { font-size: 15px; line-height: 1.1; } .crowd .pl.done::after { left: 24px; top: 20px; width: 14px; height: 14px; font-size: 10px; } }

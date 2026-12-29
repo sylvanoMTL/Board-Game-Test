@@ -1540,7 +1540,7 @@ fn an_eye_for_an_eye() {
     assert_eq!(line(&g, 1, "scar"), (-1, 0));
     // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
     let trial = |g: &mut Game, p: usize| {
-        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, paid: 0, bought: 0 });
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, paid: 0, files: 0, trail: vec![], bought: 0 });
         g.city = 10;
         g.resolve();
     };
@@ -2162,7 +2162,7 @@ fn the_rich_pay_more() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
     let mut price = |money: i32| {
         g.players[0].money = money;
-        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, paid: 0, bought: 0 });
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, paid: 0, files: 0, trail: vec![], bought: 0 });
         (g.toll(0), g.habits(0))
     };
     let (poor, rich) = (price(20), price(720));
@@ -2238,12 +2238,12 @@ fn no_attack_from_jail() {
         let (mut g, mut rng) = (Game::new(&names, Mode::Rivals, 24, 44, 6, seed), Rng(seed));
         while g.outcome.is_none() {
             let before: Vec<bool> = g.players.iter().map(|p| p.jail).collect();
-            for p in 0..4 { let list = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &list, false); }
+            for p in 0..4 { let list = bot::orders(&g, p, false, 1, &mut rng); g.set_orders(p, &list, false); }
             // Everybody attacks a neighbour, even with a trial coming.
             let tried: Vec<bool> = g.players.iter().map(|p| p.orders.iter().any(|o| o.a.attack())).collect();
             g.resolve();
             for p in (0..4).filter(|&p| g.players[p].jail) {
-                assert!(!g.log.iter().any(|l| l.p == Some(p as u8) && matches!(l.k, "reveal" | "probe_ok" | "probe_no" | "raid_ok" | "raid_no" | "fan")), "seed {seed}");
+                assert!(!g.log.iter().any(|l| l.p == Some(p as u8) && matches!(l.k, "reveal" | "probe_ok" | "probe_no" | "raid_ok" | "raid_no" | "fan" | "judge")), "seed {seed}");
                 assert!(g.outcome.is_some() || (0..4).all(|q| !g.avenge(q).contains(&(p as u8))));
                 seen += (!before[p] && tried[p]) as i32;
             }

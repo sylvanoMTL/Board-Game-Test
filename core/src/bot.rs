@@ -56,7 +56,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     }
     // Everybody does their share in a crisis: people make the difference.
     let n = g.active().len().max(1) as i32;
-    let share = (g.need() + n) / (2 * n);
+    // In a crowd, everybody rounds up, or nobody does enough.
+    let share = (g.need() + if n > 7 { 2 * n - 1 } else { n }) / (2 * n);
     // But some count on the others, unless the city is in danger.
     let lazy = g.city > 6 && g.need() > 0 && rng.below(100) < [8, 20, 20][level.min(2)];
     // When it could fall, one more each.

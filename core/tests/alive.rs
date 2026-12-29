@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 #[ignore = "a measure, not a check"]
 fn still_in_the_race() {
     let games: u64 = std::env::var("GAMES").map_or(200, |m| m.parse().unwrap());
-    for (n, size, level) in [(8, 46, 0), (8, 46, 1), (8, 46, 2), (5, 44, 1)] {
+    for (n, size, level) in [(8, 46, 0), (8, 46, 1), (8, 46, 2), (5, 44, 1), (16, 66, 1), (16, 66, 2)] {
         let run = |c: u64| {
             let (mut alive, mut why) = (vec![0; 25], BTreeMap::new());
             for seed in (0..games / 4).map(|i| 4 * i + c) {

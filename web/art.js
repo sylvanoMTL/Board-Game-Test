@@ -1,8 +1,12 @@
 // All pictures are drawn by code: nothing to download, sharp at any size.
-const COLORS = ['#e2483d', '#2f7de1', '#f2b01e', '#1f9d6b', '#9a55d6', '#f07f2e', '#17a5b8', '#d8508f'];
+const COLORS = ['#e2483d', '#2f7de1', '#f2b01e', '#1f9d6b', '#9a55d6', '#f07f2e', '#17a5b8', '#d8508f',
+  // Up to 16 people on one map.
+  '#8fbf26', '#8a4b2a', '#1d3f8f', '#ff9c8a', '#5d6b1e', '#b79cf0', '#7d1538', '#8fd3f0'];
 const CORP_COLOR = '#2b2d38';
 const PRESS_COLOR = '#8a8577';
-const color = i => i === 255 ? CORP_COLOR : COLORS[i % 8];
+const color = i => i === 255 ? CORP_COLOR : COLORS[i % COLORS.length];
+// Words on that color: dark on the light ones.
+const ink = i => { const [r, g, b] = [1, 3, 5].map(k => parseInt(color(i).slice(k, k + 2), 16)); return r * .3 + g * .59 + b * .11 > 155 ? '#22262e' : '#fff'; };
 
 function shade(hex, k) { // k < 0 darker, k > 0 lighter
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -66,6 +70,7 @@ const ICONS = {
   smear: '<path d="M3 4h18v12H11l-5 4v-4H3zM8 8l8 5M16 8l-8 5"/>',
   lean: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>',
   frame: '<path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6M15 3v4h4"/>',
+  judge: '<path d="M13 4l6 6M10 7l6 6M11.500 5.500l5 5-3 3-5-5zM10.500 11.500L4 18M13 20h7"/>',
   raid: '<path d="M4 20v-3h16v3zM6 17v-5a6 6 0 0112 0v5M12 3v1M4 6l1 1M20 6l-1 1"/>',
   fan: '<path d="M12 21c-5 0-7-3-7-7 0-4 4-5 4-10 4 2 5 5 5 7 1-1 1.5-2 1.500-3 2 2 3.500 4 3.500 6 0 4-2 7-7 7z"/>',
   exploit: '<path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/>',

@@ -116,7 +116,8 @@ impl Game {
             list.push(if q.hot || vote || self.echo(t, Some(lead as u8)).0 >= LOUD { (Some(Act::Reveal), "reveal") } else { (None, "hold") });
         }
         if self.proof(p, t) {
-            list.push(if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
+            list.push(if self.judge(t) { (Some(Act::Raid), "judge") }
+                else if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
                 else { (Some(Act::Raid), "raid") });
         } else if file.map_or(false, |f| f.week > 0 && f.dirt.is_empty() && self.round <= f.week + 3) {

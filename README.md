@@ -1,6 +1,6 @@
 # Coalition
 
-A strategy board game about city politics, for 2 to 8 players per city (up to 64 people in 8 linked cities).
+A strategy board game about city politics, for 2 to 8 players per city, up to 16 on one big map (and up to 64 people in linked cities).
 Non-violent, in English and French, in the browser on computers and phones. *(Français plus bas.)*
 
 ## Play
