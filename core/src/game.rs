@@ -19,7 +19,7 @@ pub const CORP: u8 = 255; // Meridian, the automatic rival
 pub const COMEBACK: i32 = 5; // credibility needed to run again
 /// What somebody who runs again starts with, in percent of the average candidate: votes, activists.
 const RETURN: (i32, i32) = (70, 40);
-pub const RESIGN_AT: i32 = 3; // secrets that end a career when exposed
+pub const RESIGN_AT: i32 = 6; // secrets that end a career when exposed
 pub const MAX_CITY: i32 = 10;
 
 // Sectors
@@ -103,7 +103,8 @@ pub enum Act {
     Divert,  // change the subject of the debate
     Exploit, // bet on the failure of the crisis
     Twist, // decide the next event
-    Dig,        // look for a skeleton in the closet of somebody
+    Dig,        // look for a skeleton in the closet of somebody, and keep it for later
+    Reveal,     // bring out everything found about somebody
     Meeting,    // book a hall in advance, t = its size * THEMES + the theme
     CallOff,    // the meeting, which is free
     Break,      // stop cooperating, dismiss a deputy or leave the candidate; free
@@ -139,11 +140,11 @@ impl Act {
     }
     /// Something done against somebody.
     pub fn attack(self) -> bool {
-        matches!(self, Act::Probe | Act::Smear | Act::Frame | Act::Raid | Act::Fan | Act::Check | Act::Dig | Act::Rig | Act::Lean)
+        matches!(self, Act::Probe | Act::Smear | Act::Frame | Act::Raid | Act::Fan | Act::Check | Act::Dig | Act::Reveal | Act::Rig | Act::Lean)
     }
     /// Everybody knows who did it: the victim can strike back.
     pub fn open_attack(self) -> bool {
-        matches!(self, Act::Probe | Act::Raid | Act::Fan | Act::Check | Act::Dig)
+        matches!(self, Act::Probe | Act::Raid | Act::Fan | Act::Check | Act::Reveal)
     }
     /// A proposal to another candidate.
     pub fn talk(self) -> bool {
@@ -155,8 +156,8 @@ impl Act {
     }
 }
 
-const ALL_ACTS: [Act; 50] = [
-    Act::Lean, Act::Break,
+const ALL_ACTS: [Act; 51] = [
+    Act::Reveal, Act::Lean, Act::Break,
     Act::Relief,
     Act::Donate,
     Act::Cover, Act::Accuse,
@@ -249,6 +250,15 @@ const CLASH: [[u8; 2]; BONES] = [
     [2, 7], [9, 12], [2, 8], [10, 11], [5, 9],
     [0, 10], [10, 15], [1, 5], [8, 11], [3, 6],
     [4, 12], [4, 14], [10, 12], [12, 15], [5, 13],
+    [13, 5], [14, 12], [6, 9], [0, 8], [4, 10],
+    [9, 12], [14, 4], [11, 0], [13, 8], [5, 1],
+    [15, 9], [7, 2], [0, 15], [11, 3], [14, 10],
+    [0, 10], [8, 12], [5, 9], [9, 10], [11, 7],
+    [13, 2], [1, 3], [6, 13], [4, 14], [3, 7],
+    [5, 9], [12, 4], [15, 10], [8, 10], [2, 1],
+    [11, 9], [0, 12], [3, 10], [6, 10], [4, 14],
+    [15, 6], [10, 13], [1, 4], [5, 7], [2, 13],
+    [12, 11], [14, 12], [5, 0], [4, 12], [8, 10],
 ];
 /// A meeting moves the heat of its theme by this much, times the size of the hall: joke, empty, half, full.
 const ECHO: [i32; 4] = [-8, -4, 1, 6];
@@ -381,6 +391,7 @@ pub struct Player {
     pub planter: Option<u8>, // who planted false evidence
     pub built: i32,
     pub bones: Vec<u8>,   // skeletons still in the closet
+    pub offer: Vec<u8>,   // those to choose from at the start
     pub heat: i32,        // suspicion, 0 to 100
     pub brought: i32,     // votes that a deputy brought to the candidate
     pub covered: i32,     // times this person pulled strings
@@ -446,9 +457,11 @@ impl Story {
     pub fn hush(&self) -> i32 { 2 + self.votes.min(8) }
     /// An apology calms the storm: never worse than the attacks one by one.
     pub fn sorry(&self) -> i32 { ((self.votes + 1) / 2).min(self.base) }
+    /// Without any answer, it all depends on how far the story goes, in percent.
+    pub fn loud(&self, echo: i32) -> i32 { (self.votes * echo + 50) / 100 }
     /// Secrets that a lie leaves behind: nothing to pay today, but each big story needs more lies.
     pub fn lies(&self) -> i32 {
-        if self.fake { 0 } else { 2 + self.storm.ilog2() as i32 }
+        if self.fake { 0 } else { 3 + self.storm.ilog2() as i32 }
     }
 }
 
@@ -462,10 +475,16 @@ pub struct Aid {
     pub money: i32,
 }
 
-/// Skeletons in the closet: 15 old stories, from small to big (words `bone0`... in text.js).
+/// Skeletons in the closet: old stories (words `bone0`... in text.js), 5 small, medium and big ones, then 15 of each.
 /// Each of the three sizes: money it once brought, votes lost if a rival digs it up.
-pub const BONES: usize = 15;
-const BONE: [(i32, i32); 3] = [(2, 4), (4, 7), (7, 12)];
+pub const BONES: usize = 60;
+const BONE: [(i32, i32); 3] = [(2, 6), (4, 10), (7, 16)];
+/// How big a skeleton is: 0, 1 or 2.
+pub fn bulk(b: u8) -> usize {
+    if b < 15 { b as usize / 5 } else { b as usize / 15 - 1 }
+}
+/// Skeletons of each size that a player can choose from.
+const OFFER: usize = 5;
 const DIG_GAIN: i32 = 2;
 /// How much people believe a new candidate, and what comes back each quiet week.
 pub const FAITH: i32 = 80;
@@ -514,15 +533,19 @@ const DONOR_REST: u32 = 5;
 const GIFTS: [i32; 4] = [5, 8, 11, 15];
 /// From this size, the donors are so big that people talk about it.
 const BIG: u8 = 2;
-/// Dirty money: a shady deal; a commission, and more for each district led in the sector.
-const DEAL: i32 = 15;
-const COMMISSION: (i32, i32) = (26, 4);
+/// Dirty money: a small, medium or big deal; a commission, and more for each district led in the sector.
+pub const DEALS: [i32; 3] = [7, 15, 30];
+const COMMISSION: (i32, i32) = (22, 8);
+/// The same rule for all dirty money, won or paid as a bribe: one secret for each 7 money.
+pub fn traces(money: i32) -> i32 {
+    ((money + 3) / 7).max(1)
+}
 /// New secrets are better hidden than old stories, this many times.
-const HIDDEN: usize = 3;
+const HIDDEN: usize = 6;
 /// Points lost at the end for each secret.
-const SPOT: i32 = 5;
-/// Coming clean means giving back this much for each secret.
-const PAY_BACK: i32 = 11;
+const SPOT: i32 = 3;
+/// Coming clean means giving the money back with interest: this much for each secret, and how many at most.
+const PAY_BACK: (i32, usize) = (9, 4);
 
 /// Real secrets become a case: the press first, then the police, then a judge, then the trial.
 #[derive(Clone, Serialize, Debug)]
@@ -531,17 +554,18 @@ pub struct Case {
     pub left: i32, // payments needed to bury it
     pub why: &'static str,
     pub by: Option<u8>,
-    pub bought: i32, // bribes paid by rivals: each adds half to the price of silence and to the penalties
+    pub paid: i32, // for silence, so far
+    pub bought: i32, // bribes paid by rivals: each adds as much again to the price of silence and to the penalties
 }
 /// Share of the votes that a trial costs for each secret, and at most, in percent.
-const HARM: (i32, i32) = (8, 40);
+const HARM: (i32, i32) = (5, 60);
 /// Price to bribe the police or the judge against somebody.
-const LEAN: i32 = 5;
+const LEAN: i32 = 30;
 /// Payments to bury a new case, and chances in 100 that somebody talks after each one.
 const BURY: i32 = 2;
 const LEAK: usize = 30;
 /// Chances to find secrets: at least, and more for each one.
-const FIND: (i32, i32) = (20, 15);
+const FIND: (i32, i32) = (20, 8);
 /// Weeks of peace once it is buried.
 const PEACE: u32 = 3;
 
@@ -564,6 +588,10 @@ pub struct Line {
     pub p: Option<u8>,
     pub t: Option<u8>,
     pub n: i32,
+}
+impl Line {
+    /// Only for the eyes of `p` and their team.
+    fn quiet(&self) -> bool { matches!(self.k, "dig" | "dig_new" | "dug") }
 }
 
 /// Something that spills over to the neighbour table.
@@ -639,6 +667,7 @@ pub struct Game {
     pub inbox: Vec<Ripple>,   // received, applied at the end of the round
     pub starters: usize,
     pub aid: Vec<Aid>, // what the deputies did this week
+    doomed: usize, // candidates who leave at the end of this week
     pub electors: i32, // all the voters: undecided at first
     pub ledger: Vec<Vec<(&'static str, i32, i32)>>, // why votes and money changed this week
     snap: Vec<(i32, i32)>,
@@ -655,7 +684,7 @@ impl Game {
         let n = names.len();
         let mut agendas: Vec<u8> = (0..8).collect();
         rng.shuffle(&mut agendas);
-        let players = names
+        let mut players: Vec<Player> = names
             .iter()
             .enumerate()
             .map(|(i, (name, look))| Player {
@@ -700,10 +729,20 @@ impl Game {
                 planter: None,
                 built: 0,
                 bones: vec![],
+                offer: vec![],
                 favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
                 orders: vec![],
             })
             .collect();
+        // Other skeletons in each game: every size is dealt like a deck of cards.
+        let mut cards = Rng(seed ^ 0xB0E5);
+        for z in 0..BONE.len() {
+            let mut deck: Vec<u8> = (0..BONES as u8).filter(|&b| bulk(b) == z).collect();
+            cards.shuffle(&mut deck);
+            for (i, p) in players.iter_mut().enumerate() {
+                p.offer.extend((0..OFFER).map(|k| deck[(i * OFFER + k) % deck.len()]));
+            }
+        }
         // From 3 x 3 to 6 x 6 districts: two digits, sectors then districts of each. One digit: 4 sectors. 0 = automatic
         let size = match size { 0 => if n <= 4 { 43 } else { 44 }, 1..=9 => 40 + size, _ => size };
         let (sectors, columns) = ((size / 10).clamp(3, SECTORS), (size % 10).clamp(3, 6));
@@ -792,6 +831,7 @@ impl Game {
             inbox: vec![],
             starters: n,
             aid: vec![],
+            doomed: 0,
             electors: rounds as i32 * (n as i32 + 1) * (9 + rounds as i32 / 2 + (rounds as i32 - 12).max(0) / 2)
                 * (100 + 4 * (tiles as i32 - 16).max(0)) / 100, // more people in a big city
             ledger: vec![vec![]; n],
@@ -819,7 +859,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], offer: vec![], favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -898,13 +938,17 @@ impl Game {
                 4 + 3 * level - grant
             }
             Act::Probe => if self.free_probe || self.event() == Leaks { 0 } else { 2 },
-            Act::Serve | Act::Export | Act::Frame => 3,
-            Act::Smear | Act::Fan | Act::Poll | Act::Divert => 2,
-            Act::Rig | Act::Expert => 3,
+            Act::Serve | Act::Export => 3,
+            // Dirty tricks, from the smallest to the biggest.
+            Act::Smear | Act::Propaganda => 7,
+            Act::Rig | Act::Twist => 10,
+            Act::Frame => 15,
+            Act::Fan | Act::Poll | Act::Divert => 2,
+            Act::Expert => 3,
             Act::Meeting => HALLS[(o.t as usize / THEMES).min(2)].0,
             Act::Posters => POSTERS[(o.t as usize).min(2)].0,
             Act::Relief => RELIEF[(o.t as usize).min(2)].0,
-            Act::Propaganda | Act::Dig | Act::Agent => 4,
+            Act::Dig | Act::Agent => 4,
             Act::Donate => DONATE.0,
             Act::Raid => 4,
             Act::Lean => LEAN,
@@ -920,7 +964,7 @@ impl Game {
             _ if self.owed(p, o) => base,
             Act::Probe if self.has(self.side(p), ARCHIVES) => base,
             Act::Cover => -self.cover_price(p),
-            Act::Twist if !self.players[p].press => -3,
+            Act::Twist if self.players[p].press => base,
             Act::Build if self.has(p, TECH) => 1,
             Act::Campaign if self.has(p, STATION) => 1,
             Act::Rally if self.has(p, RIVERSIDE) => 2,
@@ -970,8 +1014,13 @@ impl Game {
             return false;
         }
         // Secrets do not disappear with a career.
-        if o.a == Act::Probe && t < self.players.len() && self.players[t].press {
-            return same == 0 && self.round > quiet(self.rounds) && !self.players[t].jail && self.side(t) != self.side(p) && (!me.press || me.boss.is_some()) && self.mode != Mode::Coop;
+        if matches!(o.a, Act::Probe | Act::Raid | Act::Lean) && t < self.players.len() && self.players[t].press {
+            let open = same == 0 && self.round > quiet(self.rounds) && !self.players[t].jail && self.side(t) != self.side(p) && (!me.press || me.boss.is_some()) && self.mode != Mode::Coop;
+            return open && self.taken(p, o).is_none() && match o.a {
+                Act::Raid => !twice && self.police(p) && self.proof(p, t),
+                Act::Lean => me.case.is_none() && self.corrupt(t),
+                _ => true,
+            };
         }
         if o.a == Act::Break {
             return same == 0 && t < self.players.len() && self.bound(p, t);
@@ -1005,14 +1054,15 @@ impl Game {
                 Act::Block => district && same == 0,
                 Act::Fund | Act::Serve => true,
                 // Their own career is over: they can do the dirty work, as long as they can pay.
-                Act::Probe | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Dig | Act::Lean => {
+                Act::Probe | Act::Fan | Act::Smear | Act::Frame | Act::Raid | Act::Dig | Act::Reveal | Act::Lean => {
                     let ok = person && me.boss != Some(o.t) && same == 0;
                     ok && match o.a {
                         Act::Fan => self.players[t].hot,
                         Act::Lean => self.corrupt(t),
-                        Act::Raid => !twice && (self.owned(self.side(p) as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize) && self.proof(p, t),
+                        Act::Raid => !twice && self.police(p) && self.proof(p, t),
                         Act::Probe => true,
-                        Act::Dig => !self.players[t].bones.is_empty(),
+                        Act::Dig => self.unknown(p, t) > 0,
+                        Act::Reveal => self.loaded(p, t),
                         _ => self.round > self.players[t].trust,
                     }
                 }
@@ -1034,7 +1084,8 @@ impl Game {
             }
             Act::Block => district && same == 0,
             Act::Probe => rival && same == 0,
-            Act::Dig => rival && same == 0 && !self.players[t].bones.is_empty(),
+            Act::Dig => rival && same == 0 && self.unknown(p, t) > 0,
+            Act::Reveal => rival && same == 0 && self.loaded(p, t),
             // Nobody believes a second false story so soon.
             Act::Smear | Act::Frame => rival && same == 0 && self.round > self.players[t].trust,
             Act::Rig => !twice && self.mode != Mode::Coop && (rival || t == p),
@@ -1044,7 +1095,7 @@ impl Game {
             Act::Lean => rival && same == 0 && me.case.is_none() && self.corrupt(t),
             Act::Exploit => !twice && self.event().crisis().is_some() && self.mode != Mode::Coop,
             // The police only listen to those who lead a Services district, and bring a proof.
-            Act::Raid => rival && !twice && (self.owned(p as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize) && self.proof(p, t),
+            Act::Raid => rival && !twice && self.police(p) && self.proof(p, t),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
             // One proposal of each kind per week, and one per person.
             Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
@@ -1057,7 +1108,8 @@ impl Game {
             Act::Donate => person && same == 0 && self.mode != Mode::Coop,
             Act::Spotlight => district && same == 0,
             Act::Comeback => !twice && me.cred >= COMEBACK && self.first_vote().map_or(true, |v| self.round <= v),
-            Act::Fund | Act::Deal | Act::Serve => true,
+            Act::Fund | Act::Serve => true,
+            Act::Deal => t < DEALS.len() && same == 0,
             Act::Meeting => !twice && t < 3 * THEMES && me.meeting.is_none() && me.themes.contains(&(o.t % THEMES as u8)) && self.round + HALLS[t / THEMES].1 <= self.rounds,
             Act::Expert => !twice && self.round >= me.expert,
             Act::Agent => !twice && self.round >= me.agent && self.mode != Mode::Coop,
@@ -1072,9 +1124,9 @@ impl Game {
     }
 
     /// First come, first served, while everybody is planning: why is this one already gone?
-    /// A skeleton is dug up once, the police come once, and a team does not do the same thing twice.
+    /// The police come once, and a team does not do the same thing twice.
     pub fn taken(&self, p: usize, o: Order) -> Option<&'static str> {
-        if !matches!(o.a, Act::Dig | Act::Raid | Act::Probe | Act::Fan | Act::Smear | Act::Frame | Act::Lean) {
+        if !matches!(o.a, Act::Dig | Act::Reveal | Act::Raid | Act::Probe | Act::Fan | Act::Smear | Act::Frame | Act::Lean) {
             return None;
         }
         // A suggestion that was accepted is a plan too.
@@ -1084,7 +1136,6 @@ impl Game {
             return Some("ally");
         }
         let places = match o.a {
-            Act::Dig => self.players[o.t as usize].bones.len(),
             Act::Raid | Act::Lean => 1,
             _ => usize::MAX,
         };
@@ -1253,8 +1304,8 @@ impl Game {
         l.sort();
         l.dedup();
         let q = &mut self.players[p];
-        if self.round == 1 && q.bones.is_empty() && q.carry.is_none() && !q.press && l.len() == 3 && l.iter().all(|&b| (b as usize) < BONES) {
-            q.money += l.iter().map(|&b| BONE[b as usize / 5].0).sum::<i32>();
+        if self.round == 1 && q.bones.is_empty() && q.carry.is_none() && !q.press && l.len() == 3 && l.iter().all(|b| q.offer.contains(b)) {
+            q.money += l.iter().map(|&b| BONE[bulk(b)].0).sum::<i32>();
             q.bones = l;
         }
     }
@@ -1340,6 +1391,24 @@ impl Game {
         self.snap = now;
     }
 
+    fn stash(&mut self, p: usize, kind: &'static str, n: i32) {
+        (0..n).for_each(|_| self.hide(p, kind));
+    }
+    /// Secrets that an action leaves behind.
+    pub fn sin(&self, p: usize, o: Order) -> i32 {
+        let me = &self.players[p];
+        match o.a {
+            // A deputy takes the risk alone, and the press only tells stories.
+            _ if me.press => 0,
+            Act::Deal => traces(DEALS[(o.t as usize).min(2)]),
+            Act::Kickback => traces(self.commission(p, o.t as usize)),
+            Act::Hush => traces(self.hush(p)),
+            Act::Foreign => 3 - self.has(p, EMBASSY) as i32,
+            // A rumour leaves no trace; the rest does.
+            Act::Lean | Act::Frame | Act::Rig | Act::Twist | Act::Exploit | Act::Propaganda => traces(self.cost(o)),
+            _ => 0,
+        }
+    }
     fn hide(&mut self, p: usize, kind: &'static str) {
         self.players[p].secrets += 1;
         let week = self.round;
@@ -1348,8 +1417,10 @@ impl Game {
 
     /// Last week's stories: silence was bought, or they come out now.
     /// Returns who has to resign, and whose story is over.
-    fn stories(&mut self, bought: &mut Vec<(usize, Story)>) -> (Vec<usize>, Vec<bool>) {
+    fn stories(&mut self, bought: &mut Vec<(usize, Story, i32)>) -> (Vec<usize>, Vec<bool>) {
         let (mut fallen, mut over) = (vec![], vec![false; self.players.len()]);
+        // As announced: before anything else moves.
+        let echo: Vec<i32> = (0..self.players.len()).map(|p| self.echo(p, self.players[p].story.as_ref().and_then(|s| s.by)).0).collect();
         for p in 0..self.players.len() {
             let Some(s) = self.players[p].story.take() else { continue };
             let answer = self.players[p].orders.iter().map(|o| o.a).find(|a| a.answer());
@@ -1359,6 +1430,8 @@ impl Game {
                 self.players[p].trust = self.round + 3;
                 if answer != Some(Act::Sue) {
                     self.scar(p, s.author, false);
+                    // A whole false scandal is more convincing than a rumour.
+                    self.believe(p, if s.dirt.is_empty() { 0 } else { -BLOW / 2 });
                 }
                 match s.author.map(|a| self.side(a as usize)).filter(|&a| answer == Some(Act::Sue) && !self.players[a].press) {
                     Some(a) => {
@@ -1376,15 +1449,15 @@ impl Game {
             let loss = match answer {
                 Some(Act::Hush | Act::Deny) => 0,
                 Some(Act::Sorry) => s.sorry(),
-                _ => s.votes,
+                _ => s.loud(echo[p]),
             };
             self.players[p].votes -= loss;
             if loss > 0 {
-                self.shame(p, if answer == Some(Act::Sorry) { SHAME / 2 } else { SHAME });
+                self.shame(p, if answer == Some(Act::Sorry) { SHAME / 2 } else { SHAME * echo[p] / 100 });
             }
             if loss > 0 {
-                let blow = if s.bones.is_empty() { BLOW } else { s.bones.iter().map(|&b| BLOW_BONE.0 + BLOW_BONE.1 * (b as i32 / 5)).sum() };
-                self.believe(p, -blow * (2 + s.storm.ilog2() as i32) / if answer == Some(Act::Sorry) { 4 } else { 2 });
+                let blow = if s.bones.is_empty() { BLOW } else { s.bones.iter().map(|&b| BLOW_BONE.0 + BLOW_BONE.1 * bulk(b) as i32).sum() };
+                self.believe(p, -blow * (2 + s.storm.ilog2() as i32) * if answer == Some(Act::Sorry) { 50 } else { echo[p] } / 200);
             }
             for &b in &s.bones {
                 if answer == Some(Act::Hush) {
@@ -1405,18 +1478,20 @@ impl Game {
                 _ => "scandal",
             };
             if line == "deny_no" {
-                (0..s.lies()).for_each(|_| self.hide(p, "lie"));
+                self.stash(p, "lie", s.lies());
             }
             self.say(line, Some(p), None, loss);
             self.spoils(s.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
             over[p] = line == "hush";
             self.scar(p, s.by.or(s.author), s.by.is_some());
-            if s.secrets >= RESIGN_AT && line == "scandal" {
+            if s.secrets >= RESIGN_AT && line == "scandal" && (self.players[p].press || self.crowded()) {
+                self.doomed += !self.players[p].press as usize;
                 fallen.push(p);
             }
             if line == "hush" {
-                self.players[p].money -= s.hush() + self.greed(p);
-                bought.push((p, s));
+                let price = s.hush() + self.greed(p);
+                self.players[p].money -= price;
+                bought.push((p, s, price));
             }
         }
         (fallen, over)
@@ -1460,13 +1535,23 @@ impl Game {
         (0..self.players.len()).filter(|&i| self.players[i].boss == Some(p as u8)).collect()
     }
 
+    /// So many candidates stay in the race: at least three until the first vote when many started.
+    pub fn least(&self) -> usize {
+        2 + (self.starters > 4 && self.first_vote().map_or(false, |v| self.round <= v)) as usize
+    }
+
+    /// Can the race lose one more candidate?
+    pub fn crowded(&self) -> bool {
+        self.active().len() > self.least() + self.doomed
+    }
+
     /// Can `p` stand down for `t`? Two deputies each before the first vote, three after.
     /// The eliminated may join a finalist too, as long as their voters listen.
     pub fn can_join(&self, p: usize, t: usize) -> bool {
         let (a, b) = (&self.players[p], &self.players[t]);
         let runoff = self.first_vote().map_or(false, |v| self.round > v);
         self.mode == Mode::Rivals && p != t && !b.press && self.round > quiet(self.rounds) && self.round <= self.rounds
-            && if a.press { a.boss.is_none() && a.pool > 0 } else { self.active().len() > 2 }
+            && if a.press { a.boss.is_none() && a.pool > 0 } else { self.crowded() }
             && self.deputies(t).len() < 2 + runoff as usize
     }
 
@@ -1569,7 +1654,7 @@ impl Game {
     }
     /// The price of silence this week: everybody who knows has to be paid.
     pub fn toll(&self, p: usize) -> i32 {
-        self.players[p].case.as_ref().map_or(0, |c| c.step * (3 + 2 * self.players[p].real() + self.greed(p)) * if self.has(p, COURTHOUSE) { 2 } else { 3 } * (2 + c.bought) / 6)
+        self.players[p].case.as_ref().map_or(0, |c| c.step * (3 + self.players[p].real() + self.greed(p)) * if self.has(p, COURTHOUSE) { 2 } else { 3 } * (1 + c.bought) / 3)
     }
     /// Is there somebody left to bribe in the case of `t`? Once for the police, once for the judge.
     /// Only a case that everybody knows: the press alone cannot be bought.
@@ -1580,7 +1665,7 @@ impl Game {
     pub fn harm(&self, p: usize) -> i32 {
         let (n, votes) = (self.players[p].real(), self.players[p].votes.max(0));
         let bought = self.players[p].case.as_ref().map_or(0, |c| c.bought);
-        if self.players[p].press { 0 } else { (4 + 5 * n + votes * (HARM.0 * n).min(HARM.1) / 100) * self.ladder(p) / 100 * (2 + bought) / 2 }
+        if self.players[p].press { 0 } else { (4 + 3 * n + votes * (HARM.0 * n).min(HARM.1) / 100) * self.ladder(p) / 100 * (1 + bought) }
     }
     /// Chances in 100 that somebody who looks for secrets finds them: many are hard to hide.
     pub fn found(&self, p: usize) -> i32 {
@@ -1591,7 +1676,7 @@ impl Game {
     fn accuse(&mut self, p: usize, why: &'static str, by: Option<u8>) {
         match &mut self.players[p].case {
             Some(c) => (c.step, c.left) = ((c.step + 1).min(3), c.left + (c.step < 3) as i32),
-            None => self.players[p].case = Some(Case { step: 1, left: BURY, why, by, bought: 0 }),
+            None => self.players[p].case = Some(Case { step: 1, left: BURY, why, by, paid: 0, bought: 0 }),
         }
         self.players[p].heat = 0;
         // Old lies come out with the rest.
@@ -1602,16 +1687,17 @@ impl Game {
     fn cases(&mut self, tolls: &[i32]) -> Vec<usize> {
         let mut ruined = vec![];
         for p in 0..self.players.len() {
-            let (toll, harm, stake) = (tolls[p], self.harm(p), self.at_stake(p));
+            let (toll, harm, stake, fine) = (tolls[p], self.harm(p), self.at_stake(p), self.fine(p));
             let Some(mut c) = self.players[p].case.take() else { continue };
             let [paid, sorry] = [Act::Bribe, Act::Confess].map(|a| self.players[p].orders.iter().any(|o| o.a == a));
             if paid {
                 c.left -= 1;
+                c.paid += toll;
                 self.players[p].money -= toll;
                 if c.left == 0 {
-                    // Killed in the egg. The secrets are still there, and the bribe is one more.
+                    // Killed in the egg. The secrets are still there, and the bribes are new ones.
                     self.players[p].peace = self.round + PEACE;
-                    self.hide(p, "bribe");
+                    self.stash(p, "bribe", traces(c.paid));
                     self.scar(p, c.by, true);
                     self.say("hush", Some(p), None, 0);
                     continue;
@@ -1642,6 +1728,7 @@ impl Game {
             self.shame(p, if trial { SHAME } else { SHAME / 2 });
             if trial {
                 self.stain("trial", 2);
+                self.shade(p);
             }
             self.say(if trial { "trial" } else { "confess" }, Some(p), None, loss);
             self.spoils(c.by.filter(|&b| self.side(b as usize) != self.side(p)), loss);
@@ -1650,9 +1737,11 @@ impl Game {
             q.record += 1;
             q.dirt.retain(|d| d.0 == "planted");
             q.secrets = q.dirt.len() as i32;
-            q.money -= q.money.max(0) / 2;
+            q.money -= q.money.max(0) * fine / 100;
             // Confessing saves nobody the third time.
-            if trial && stake || self.players[p].record > 2 {
+            let candidate = !self.players[p].press;
+            if (trial && stake || self.players[p].record > 2) && (!candidate || self.crowded()) {
+                self.doomed += candidate as usize;
                 ruined.push(p);
             }
         }
@@ -1805,8 +1894,9 @@ impl Game {
             }
             self.players[p].swapped = false;
             self.players[p].informed = false;
-            if self.round == 1 && self.players[p].bones.is_empty() && self.players[p].carry.is_none() {
-                let mut l: Vec<u8> = (0..BONES as u8).collect();
+            // Those who arrived late, as press, were offered nothing.
+            if self.round == 1 && self.players[p].bones.is_empty() && self.players[p].offer.len() >= 3 && self.players[p].carry.is_none() {
+                let mut l = self.players[p].offer.clone();
                 self.rng.shuffle(&mut l);
                 self.set_bones(p, &l[..3]);
             }
@@ -1957,9 +2047,9 @@ impl Game {
             self.aid(p, "fund", 0, 0, sum);
         }
         let deals = with(Act::Deal);
-        for (p, _) in &deals {
-            self.players[*p].money += DEAL + self.has(*p, DOCKS) as i32 * 3;
-            self.hide(*p, "deal");
+        for &(p, t) in &deals {
+            self.players[p].money += DEALS[t] + self.has(p, DOCKS) as i32 * 3;
+            self.stash(p, "deal", traces(DEALS[t]));
         }
         self.book("funds");
         for (p, d) in with(Act::Donor) {
@@ -1972,36 +2062,29 @@ impl Game {
             }
             self.say("donor", Some(p), Some(d), sum);
         }
-        // Illegal money: twice as compromising as a shady deal.
         let kickbacks = with(Act::Kickback);
         for &(p, t) in &kickbacks {
-            self.players[p].money += self.commission(p, t);
+            let sum = self.commission(p, t);
+            self.players[p].money += sum;
             self.players[p].donors[t] = self.round + DONOR_REST;
-            self.hide(p, "kickback");
-            self.hide(p, "kickback");
+            self.stash(p, "kickback", traces(sum));
         }
         let abroad = with(Act::Foreign);
         for &(p, _) in &abroad {
-            self.hide(p, "foreign");
-            if !self.has(p, EMBASSY) {
-                self.hide(p, "foreign");
-            }
+            self.stash(p, "foreign", self.sin(p, Order { a: Act::Foreign, t: 0 }));
         }
         let lies = with(Act::Propaganda);
         for &(p, _) in &lies {
-            self.hide(p, "propaganda");
+            self.stash(p, "propaganda", self.sin(p, Order { a: Act::Propaganda, t: 0 }));
         }
         self.book("donors");
-        // Every dirty trick leaves a trace: one secret.
+        // Every dirty trick leaves a trace.
         let (smears, frames) = (with(Act::Smear), with(Act::Frame));
         let strings: Vec<_> = with(Act::Twist).into_iter().filter(|x| !was_press[x.0]).collect();
         let exploits = with(Act::Exploit);
         let (rigs, leans) = (with(Act::Rig), with(Act::Lean));
-        for (p, _) in smears.iter().chain(&frames).chain(&strings).chain(&exploits).chain(&rigs).chain(&leans) {
-            // A deputy takes the risk alone.
-            if self.players[*p].boss.is_none() {
-                self.hide(*p, "trick");
-            }
+        for (p, o) in all.iter().filter(|x| matches!(x.1.a, Act::Frame | Act::Twist | Act::Exploit | Act::Rig | Act::Lean) && !was_press[x.0]) {
+            self.stash(*p, "trick", traces(self.cost(*o)));
         }
         self.rumour = (deals.len() + smears.len() + frames.len() + strings.len() + exploits.len() + rigs.len() + leans.len() + kickbacks.len() + lies.len() + abroad.len()) as i32;
         if self.rumour > 0 {
@@ -2013,10 +2096,10 @@ impl Game {
         for (p, _) in with(Act::Clean) {
             shield[p] = true;
             let q = &mut self.players[p];
-            // Two secrets at most: the money goes back. What others planted costs nothing.
+            // The money goes back. What others planted costs nothing.
             q.dirt.sort_by_key(|d| d.0 != "planted");
-            for _ in 0..q.dirt.len().min(2) {
-                let price = if q.dirt[0].0 == "planted" { 0 } else { PAY_BACK };
+            for _ in 0..q.dirt.len().min(PAY_BACK.1) {
+                let price = if q.dirt[0].0 == "planted" { 0 } else { PAY_BACK.0 };
                 if q.money < price { break }
                 q.money -= price;
                 q.dirt.remove(0);
@@ -2090,7 +2173,7 @@ impl Game {
                 self.say("probe_shield", Some(p), Some(t), 2);
                 self.note(p, t, Some(vec![]), None);
             } else if (self.rng.below(100) as i32) < self.found(t) + 25 * (self.found(t) > 0 && self.has(side[p], ARCHIVES)) as i32 {
-                let gain = secrets[t] + 1;
+                let gain = secrets[t] / 2 + 2;
                 exposed[t] = exposed[t].max(secrets[t] * 2 + self.owned(side[p] as u8, Some(MEDIA)).min(3));
                 self.players[side[p]].votes += gain;
                 source[t] = ("probe", Some(p as u8));
@@ -2116,31 +2199,48 @@ impl Game {
             }
         }
         // One closet for the old stories and the new secrets: digging finds one or the other.
-        // Among the old ones the smallest comes first; a new one opens a case.
-        let mut dug: Vec<Vec<u8>> = vec![vec![]; self.players.len()];
+        // Among the old ones the smallest comes first. Nobody else knows what was found.
         for (p, t) in with(Act::Dig) {
-            let old = self.players[t].bones.len();
-            if real[t] > 0 && exposed[t] == 0 && !shield[t] && self.rng.below(HIDDEN * old + real[t] as usize) >= HIDDEN * old {
+            let held = self.held(p, t);
+            let next = self.players[t].bones.iter().copied().find(|b| !held.contains(b));
+            let old = HIDDEN * self.unknown(p, t);
+            let new = real[t] > 0 && !shield[t] && !self.proof(p, t) && self.rng.below(old + real[t] as usize) >= old;
+            if new {
+                self.say("dig_new", Some(p), Some(t), 0);
+                self.note(p, t, Some(self.players[t].dirt.clone()), None);
+            } else if next.is_some() {
+                self.say("dig", Some(p), Some(t), 0);
+                self.note(p, t, None, next);
+            } else {
+                continue;
+            }
+            self.aid(p, "dig", t, 0, 0);
+            if !self.log.iter().any(|l| l.k == "dug" && l.p == Some(t as u8)) {
+                self.say("dug", Some(t), None, 0);
+            }
+        }
+        // The right moment: everything found about somebody comes out at once.
+        let mut dug: Vec<Vec<u8>> = vec![vec![]; self.players.len()];
+        let mut out = with(Act::Reveal);
+        self.rng.shuffle(&mut out);
+        for (p, t) in out {
+            let bones = self.held(p, t);
+            let new = self.fresh(p, t) && !shield[t] && exposed[t] == 0;
+            if bones.is_empty() && !new {
+                self.say("late", Some(p), Some(t), 0);
+                continue;
+            }
+            self.players[t].bones.retain(|b| !bones.contains(b));
+            dug[t].extend(&bones);
+            if new {
                 exposed[t] = secrets[t] * 2;
                 source[t] = ("probe", Some(p as u8));
-                self.players[side[p]].votes += DIG_GAIN;
-                self.say("dig_new", Some(p), Some(t), DIG_GAIN);
-                self.note(p, t, Some(self.players[t].dirt.clone()), None);
-                self.aid(p, "dig", t, DIG_GAIN, 0);
-                continue;
-            }
-            if old == 0 {
-                continue;
-            }
-            let bone = self.players[t].bones.remove(0);
-            dug[t].push(bone);
-            if source[t].1.is_none() {
+            } else if source[t].1.is_none() {
                 source[t] = ("bone", Some(p as u8));
             }
-            self.note(p, t, None, Some(bone));
             self.players[side[p]].votes += DIG_GAIN;
-            self.say("dig", Some(p), Some(t), DIG_GAIN);
-            self.aid(p, "dig", t, DIG_GAIN, 0);
+            self.say("reveal", Some(p), Some(t), DIG_GAIN);
+            self.aid(p, "reveal", t, DIG_GAIN, 0);
         }
         for (p, t) in with(Act::Accuse) {
             if self.testify(p, t) {
@@ -2173,6 +2273,7 @@ impl Game {
                 self.players[side[p]].votes += 2;
                 self.aid(p, "raid", t, 2, 0);
                 self.say("raid_ok", Some(p), Some(t), loot);
+                self.shade(t);
                 self.note(p, t, Some(self.players[t].dirt.clone()), None);
             } else {
                 self.players[side[p]].votes -= 3;
@@ -2189,6 +2290,11 @@ impl Game {
         let out = self.suspicion(&shield, &pried);
         for p in 0..self.players.len() {
             if exposed[p] == 0 && out.contains(&p) {
+                exposed[p] = 1;
+                source[p] = ("tip", None);
+            }
+            // A false scandal comes out on its own the week after.
+            if exposed[p] == 0 && !shield[p] && !self.players[p].press && self.players[p].dirt.iter().any(|d| d.0 == "planted" && d.1 < self.round) {
                 exposed[p] = 1;
                 source[p] = ("tip", None);
             }
@@ -2222,14 +2328,14 @@ impl Game {
                 continue;
             }
             let found = exposed[p] > 0;
-            let old = dug[p].iter().map(|&b| BONE[b as usize / 5].1).sum::<i32>();
+            let old = dug[p].iter().map(|&b| BONE[bulk(b)].1).sum::<i32>();
             let author = smears.iter().find(|x| x.1 == p && !found).map(|x| x.0 as u8);
             let q = &mut self.players[p];
             // Whoever has nothing to hide has nothing to lose.
             let clean = real[p] == 0;
             let fake = clean && dug[p].is_empty();
             // The more people like somebody, the more they have to lose.
-            let part = dug[p].iter().map(|&b| 2 + 2 * (b as i32 / 5)).sum::<i32>() + (hurt[p] > 0 && !clean) as i32 * WOUND;
+            let part = dug[p].iter().map(|&b| 2 + 2 * bulk(b) as i32).sum::<i32>() + (hurt[p] > 0 && !clean) as i32 * 2 * WOUND;
             let base = old + q.votes.max(0) * part / 100 + if clean { 0 } else { (exposed[p] - 2 * (secrets[p] - real[p])).max(0) + hurt[p] };
             let storm = 1 << (kinds[p] - 1).clamp(0, 3);
             let story = Story {
@@ -2248,7 +2354,7 @@ impl Game {
                 q.secrets = 0;
             }
             if eve {
-                let v = story.sorry();
+                let v = story.sorry() * self.echo(p, story.by).0 / 100;
                 for &b in &story.bones {
                     self.say("skeleton", Some(p), None, b as i32);
                     self.stain("skeleton", 1);
@@ -2271,12 +2377,12 @@ impl Game {
                 self.players[p].story = Some(story);
             }
         }
-        // Bought silence: the secrets stay hidden, and the bribe is one more.
-        for (p, s) in bought {
+        // Bought silence: the secrets stay hidden, and the bribe leaves new ones.
+        for (p, s, price) in bought {
             let q = &mut self.players[p];
             q.secrets += s.secrets;
             q.dirt.extend(s.dirt.into_iter().filter(|d| d.0 != "planted"));
-            self.hide(p, "bribe");
+            self.stash(p, "bribe", traces(price));
         }
 
         for p in 0..self.players.len() {
@@ -2596,8 +2702,11 @@ impl Game {
             let shine = self.has(p, BROADCAST) as i32 * 5;
             self.polls[p] = (v + self.rng.below(2 * blur as usize + 1) as i32 - blur + shine).max(0);
         }
-        for &(p, t) in &rigs {
-            let step = 5 + self.players[t].votes / 5;
+        for &(p, t) in rigs.iter().filter(|x| !self.players[x.1].press).collect::<Vec<_>>() {
+            let step = 5 + self.players[t].votes * 3 / 10;
+            // Voters like a winner.
+            let n = 3 + self.players[t].votes.max(0) * WOUND / 100;
+            self.players[t].votes += if p == t { n } else { -n };
             self.polls[t] = (self.polls[t] + if p == t { step } else { -step }).max(0);
         }
         // Time heals, after a week without a new blow. Being on television helps.
@@ -2630,10 +2739,12 @@ impl Game {
 
         // 11. Falls and comebacks: nobody leaves the table.
         for p in self.active() {
-            if self.players[p].votes <= 0 && !fallen.contains(&p) {
-                fallen.push(p);
+            if self.players[p].votes <= 0 && !fallen.contains(&p) && !jailed.contains(&p) {
+                // The last ones hang on.
+                if self.crowded() { (self.doomed += 1, fallen.push(p)); } else { self.players[p].votes = 1 }
             }
         }
+        self.doomed = 0;
         for &p in &jailed {
             self.imprison(p);
         }
@@ -3009,14 +3120,14 @@ impl Game {
             .enumerate()
             .map(|(i, p)| {
                 let exact = i == me || over || self.players[me].informed || self.truce(me).map_or(false, |t| [t.lead, t.other].contains(&(i as u8))) || self.has(me, UNIVERSITY);
-                let taken: Vec<_> = [Act::Dig, Act::Raid, Act::Probe, Act::Fan, Act::Smear, Act::Frame, Act::Lean].iter().filter_map(|&a| self.taken(me, Order { a, t: i as u8 }).map(|w| (a, w))).collect();
+                let taken: Vec<_> = [Act::Dig, Act::Reveal, Act::Raid, Act::Probe, Act::Fan, Act::Smear, Act::Frame, Act::Lean].iter().filter_map(|&a| self.taken(me, Order { a, t: i as u8 }).map(|w| (a, w))).collect();
                 let mut v = json!({
                     "name": p.name, "look": p.look, "faith": p.faith, "pull": self.pull(i), "path": p.path.iter().rev().take(6).rev().collect::<Vec<_>>(), "votes": if exact { p.votes } else { self.polls[i] }, "exact": exact,
                     "themes": p.themes, "doubts": p.doubts.iter().filter(|d| d.1 >= self.round).collect::<Vec<_>>(), "press": p.press, "boss": p.boss, "deputies": self.deputies(i), "trusted": self.round <= p.trust, "idea": p.idea.filter(|x| p.boss == Some(me as u8) && self.allowed(i, &[], x.0, linked)).map(|x| json!({"a": x.0.a, "t": x.0.t, "yes": x.1})), "waiting": p.pool, "hot": p.hot,
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
                     "jail": p.jail, "struck": p.struck, "record": p.record, "fickle": p.fickle, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
-                    "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "advice": self.advice(me, i),
+                    "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "held": self.held(me, i), "fresh": self.fresh(me, i), "unknown": self.unknown(me, i), "echo": self.echo(i, Some(me as u8).filter(|_| i != me)), "advice": self.advice(me, i),
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
                     "bench": p.case.as_ref().filter(|c| c.step > 1).map(|c| (c.step, c.bought)),
                     "part": if self.bound(me, i) { self.parting(me, i) } else { 0 }, "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
@@ -3030,14 +3141,17 @@ impl Game {
                     v["secrets"] = p.secrets.into();
                     v["dirt"] = json!(p.dirt);
                     v["bones"] = json!(p.bones);
+                    v["known"] = json!(p.bones.iter().map(|&b| self.finders(i, b)).collect::<Vec<_>>());
+                    v["offer"] = json!(p.offer);
                     v["story"] = p.story.as_ref().map_or(Value::Null, |s| json!({
                         "why": s.why, "by": s.by, "votes": s.votes, "storm": s.storm, "base": s.base, "fake": s.fake, "dirt": s.dirt, "bones": s.bones,
-                        "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "shame": SHAME, "doubt": DOUBT,
+                        "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "loud": s.loud(self.echo(i, s.by).0), "echo": self.echo(i, s.by), "shame": SHAME * self.echo(i, s.by).0 / 100, "calm": SHAME / 2, "doubt": DOUBT,
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
                         "step": c.step, "left": c.left, "bought": c.bought, "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),
                         "sorry": self.harm(i) * (c.step + 2).min(4) / 4, "next": self.harm(i) / 5, "ruin": self.at_stake(i), "last": p.record >= 2, "talk": LEAK,
                     }));
+                    v["stakes"] = json!([self.harm(i), self.fine(i), self.at_stake(i)]);
                     v["heat"] = json!([p.heat, self.pace(i), self.cover_price(i)]);
                     v["revenge"] = json!(self.avenge(i));
                     v["scars"] = json!(p.scars.iter().filter(|s| s.weeks > 0).map(|s| json!([Some(s.by).filter(|_| s.known), s.weeks])).collect::<Vec<_>>());
@@ -3056,7 +3170,7 @@ impl Game {
             for t in 0..if a == Act::Meeting { 3 * THEMES } else { self.districts.len().max(self.players.len()).max(THEMES) } {
                 // These need no target; every other action can be aimed at anything.
                 let single = matches!(a, Act::CallOff | Act::Bribe | Act::Confess | Act::Cover | Act::Foreign | Act::Expert | Act::Agent | Act::Propaganda | Act::Hush | Act::Sorry | Act::Deny | Act::Sue
-                    | Act::Poll | Act::Exploit | Act::Rally | Act::Fund | Act::Deal | Act::Clean | Act::Serve | Act::Export | Act::Comeback);
+                    | Act::Poll | Act::Exploit | Act::Rally | Act::Fund | Act::Clean | Act::Serve | Act::Export | Act::Comeback);
                 if !(single && t > 0) && self.allowed(me, orders, Order { a, t: t as u8 }, linked) {
                     can.push(json!([a, t]));
                 }
@@ -3085,6 +3199,8 @@ impl Game {
         let firms: Vec<i32> = (0..self.sectors()).map(|s| self.commission(me, s)).collect();
         let gifts: Vec<i32> = (0..self.districts.len()).map(|d| self.gift(d)).collect();
         let price = |a: Act| self.price(me, Order { a, t: 0 });
+        let sins: serde_json::Map<String, Value> = ALL_ACTS.iter().filter(|&&a| a == Act::Hush && q.story.is_some() || self.sin(me, Order { a, t: 0 }) > 0 && a != Act::Hush)
+            .map(|&a| (json!(a).as_str().unwrap().into(), json!((0..self.sectors().max(3)).map(|t| self.sin(me, Order { a, t: t as u8 })).collect::<Vec<_>>()))).collect();
         let build: Vec<i32> = (0..self.districts.len()).map(|t| self.price(me, Order { a: Act::Build, t: t as u8 })).collect();
         json!({
             "cols": self.cols, "can": can, "max": self.max(me),
@@ -3093,7 +3209,7 @@ impl Game {
             "quiet": quiet(self.rounds),
             "rent": (0..self.districts.len()).map(|d| self.rent(d)).collect::<Vec<_>>(), "floor": RENT, "budget": self.budget(me),
             "draft": self.draft, "share": SHARE, "swap": SWAP, "swapped": self.players[me].swapped,
-            "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "clash": CLASH, "doubt": DOUBT, "jackpot": JACKPOT,
+            "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "clash": CLASH.to_vec(), "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
             "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
@@ -3108,12 +3224,12 @@ impl Game {
                 "serve": price(Act::Serve), "relief": RELIEF.map(|x| x.0), "export": price(Act::Export), "build": build,
                 "smear": price(Act::Smear), "rig": price(Act::Rig), "poll": price(Act::Poll), "divert": price(Act::Divert), "fan": price(Act::Fan), "frame": price(Act::Frame), "raid": price(Act::Raid), "lean": price(Act::Lean), "rally": price(Act::Rally), "twist": price(Act::Twist)},
             "reach": {"posters": POSTERS.map(|x| self.reach(x.1)), "propaganda": self.reach(PROPAGANDA), "crew": self.reach(self.crew(me) / PER_VOTE)},
-            "bone": BONE, "gifts": gifts, "next_gifts": GIFTS, "big": BIG, "firms": firms, "deal": DEAL, "pay_back": PAY_BACK, "donors": self.players[me].donors,
+            "bone": BONE, "size": (0..BONES as u8).map(bulk).collect::<Vec<_>>(), "gifts": gifts, "next_gifts": GIFTS, "big": BIG, "firms": firms, "deals": DEALS, "stain": justice::STAIN.0, "sins": sins, "resign": RESIGN_AT, "pay_back": PAY_BACK, "donors": self.players[me].donors,
             "freed": FREED, "mode": self.mode, "round": self.round, "rounds": self.rounds, "city": self.city,
             "me": me, "players": players, "districts": self.districts,
             "corp": {"on": self.corp, "votes": self.corp_votes, "targets": self.corp_targets, "led": self.owned(CORP, None)},
             "event": self.event(), "next": self.next_event().map(|e| if e == Accident { json!("surprise") } else { json!(e) }), "struck": self.struck, "abroad": ABROAD / 10, "need": self.need(),
-            "free_probe": self.free_probe, "linked": linked, "log": self.log,
+            "free_probe": self.free_probe, "linked": linked, "log": self.log.iter().filter(|l| over || !l.quiet() || l.p.map_or(false, |p| self.side(p as usize) == self.side(me))).collect::<Vec<_>>(),
             "orders": self.players[me].orders, "outcome": self.outcome, "eligible": self.eligible(), "earn": EARN,
         })
     }

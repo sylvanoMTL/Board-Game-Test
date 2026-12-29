@@ -722,7 +722,7 @@ fn bots_do_not_cheat() {
             other.corp_votes -= 9 * g.active().iter().filter(|&&q| q > 0).count() as i32;
             for q in &mut other.players[1..] {
                 // How many skeletons are left is public, not which ones.
-                q.bones.iter_mut().for_each(|b| *b = 14 - *b);
+                q.bones.iter_mut().filter(|b| !g.players[0].files.iter().any(|f| f.bones.contains(b))).for_each(|b| *b = BONES as u8 - 1 - *b);
                 q.votes += 9;
                 q.money += 9;
                 q.secrets += 2;
@@ -900,6 +900,7 @@ fn scandals_warn_before_they_strike() {
         t.players[1].case.is_some()
     }).count();
     let (none, one, three) = (hits(0), hits(1), hits(3));
+    println!("traces: {:?}", DEALS.map(traces));
     println!("secrets found: {}% with one, {}% with three", one / 3, three / 3);
     assert!(none == 0 && one > 60 && three > one + 60);
     g = (0..99).map(|seed| { let mut t = g.clone(); t.rng = Rng(seed); t.resolve(); t }).find(|t| t.players[1].case.is_some()).unwrap();
@@ -931,11 +932,10 @@ fn scandals_warn_before_they_strike() {
         paid.set_orders(1, &[o(Act::Bribe, 0)], false);
         paid.resolve();
     }
-    assert_eq!(paid.players[1].secrets, 3, "buried, with one more secret");
+    assert!((3..20).contains(&paid.players[1].secrets), "buried, but the bribes leave new secrets: {}", paid.players[1].secrets);
     // Say nothing: police, judge, trial. Half of the money is taken, and a career can end.
     let mut mute = g.clone();
-    mute.players[1].secrets = 3;
-    mute.players[1].dirt.push(("deal", 2));
+    (mute.players[1].secrets, mute.players[1].dirt) = (RESIGN_AT, vec![("deal", 2); RESIGN_AT as usize]);
     for step in [2, 3] {
         (mute.city, mute.deck) = (10, vec![Event::Boom; 12]);
         mute.resolve();
@@ -998,7 +998,7 @@ fn bots_make_useful_deputies() {
     asked.sort();
     println!("deputies, {weeks} weeks: {acts:?}; offers in {} of {games} games, usually week {}", asked.len(), asked[asked.len() / 2]);
     assert!(asked.len() as u64 > games / 2 && asked[asked.len() / 2] <= 10);
-    assert!(["smear", "fan", "dig", "probe"].iter().filter_map(|k| acts.get(k)).sum::<usize>() * 6 > weeks);
+    assert!(["smear", "fan", "reveal", "probe"].iter().filter_map(|k| acts.get(k)).sum::<usize>() * 6 > weeks);
 }
 
 /// Activists and posters win the undecided, never the voters of the others.
@@ -1026,7 +1026,7 @@ fn only_the_undecided_listen() {
     assert!(gifts.windows(2).all(|w| w[0] < w[1]), "{gifts:?}");
     g.set_orders(0, &[o(Act::Donor, 0), o(Act::Kickback, 0)], false);
     g.resolve();
-    assert!(gain(&g, "donors") == 0 && g.players[0].secrets == 2);
+    assert!(gain(&g, "donors") == 0 && g.players[0].secrets == g.sin(0, o(Act::Kickback, 0)).max(4));
     assert!(!g.allowed(0, &[], o(Act::Donor, 0), false) && !g.allowed(0, &[], o(Act::Kickback, 0), false), "not every week");
 }
 
@@ -1037,6 +1037,12 @@ fn skeletons_in_the_closet() {
     let o = |a, t| Order { a, t };
     let mut g = Game::new(&names, Mode::Rivals, 12, 0, 0, 4);
     let cash = g.players[1].money;
+    // 5 of each size to choose from, never the same ones for two players, and other ones in the next game.
+    let offers: Vec<Vec<u8>> = g.players.iter().map(|p| p.offer.clone()).collect();
+    assert!(offers.iter().all(|l| l.len() == 15 && (0..3).all(|z| l[5 * z..5 * z + 5].iter().all(|&b| bulk(b) == z))));
+    assert!(offers[0].iter().all(|b| !offers[1].contains(b)) && offers[0] != Game::new(&names, Mode::Rivals, 12, 0, 0, 5).players[0].offer);
+    g.players[1].offer = (0..15).collect();
+    g.set_bones(1, &[10, 0, 59]);
     g.set_bones(1, &[10, 0]);
     assert!(g.players[1].bones.is_empty(), "three, no less");
     g.set_bones(1, &[10, 0, 5]);
@@ -1048,13 +1054,24 @@ fn skeletons_in_the_closet() {
     assert!(g.players.iter().all(|p| p.bones.len() == 3));
     assert!(!g.allowed(0, &[], o(Act::Dig, 1), false), "the start is quiet");
     g.round = 4;
-    for (answer, lost, left) in [(None, 4, 2), (Some(Act::Sorry), 2, 2), (Some(Act::Hush), 0, 2)] {
+    for (answer, lost, left) in [(None, 0, 2), (Some(Act::Sorry), 3, 2), (Some(Act::Hush), 0, 2)] {
         let mut g = g.clone();
         g.players[1].money = 20;
         g.set_orders(0, &[o(Act::Dig, 1)], false);
         g.resolve();
+        // Found, and kept: only the finder knows what, and the victim that somebody was there.
+        assert!(g.players[1].story.is_none() && g.avenge(1).is_empty() && g.held(0, 1) == [0] && g.unknown(0, 1) == 2);
+        let told = |g: &Game, p: usize, k: &str| g.view(p, false)["log"].as_array().unwrap().iter().any(|l| l["k"] == k);
+        assert_eq!([0, 1, 2].map(|p| (told(&g, p, "dig"), told(&g, p, "dug"))), [(true, false), (false, true), (false, false)]);
+        assert_eq!(g.view(1, false)["players"][1]["known"], serde_json::json!([[], null, null]));
+        assert!(g.allowed(0, &[], o(Act::Reveal, 1), false) && !g.allowed(2, &[], o(Act::Reveal, 1), false));
+        g.set_orders(0, &[o(Act::Reveal, 1)], false);
+        g.resolve();
+        assert_eq!(g.avenge(1), [0]);
         let s = g.players[1].story.clone().unwrap();
-        assert_eq!((s.why, s.bones.clone(), s.votes, s.fake), ("bone", vec![0], 4, false));
+        assert_eq!((s.why, s.bones.clone(), s.votes, s.fake), ("bone", vec![0], 6, false));
+        let lost = if answer.is_none() { s.loud(g.echo(1, Some(0)).0) } else { lost };
+        assert!(answer.is_some() || (3..=6).contains(&lost), "{lost}");
         g.set_orders(1, &answer.map(|a| o(a, 0)).into_iter().collect::<Vec<_>>(), false);
         g.resolve();
         let loss = g.ledger[1].iter().find(|l| l.0 == "scandal").map_or(0, |l| -l.1);
@@ -1065,7 +1082,7 @@ fn skeletons_in_the_closet() {
     }
 }
 
-/// The same skeleton is never dug up twice, whatever people answer.
+/// The same skeleton never comes out twice, whatever people answer.
 #[test]
 fn a_skeleton_is_dug_up_once() {
     let mut hushed = 0;
@@ -1075,7 +1092,7 @@ fn a_skeleton_is_dug_up_once() {
         while g.outcome.is_none() {
             for p in 0..5 { let list = bot::orders(&g, p, false, 2, &mut rng); g.set_orders(p, &list, false); }
             g.resolve();
-            for l in g.log.iter().filter(|l| l.k == "dig") { dug[l.t.unwrap() as usize] += 1 }
+            for l in g.log.iter().filter(|l| l.k == "skeleton") { dug[l.p.unwrap() as usize] += 1 }
         }
         assert!(dug.iter().all(|&n| n <= 3), "{dug:?}");
         for f in g.players.iter().flat_map(|p| &p.files) {
@@ -1436,7 +1453,7 @@ fn alliances_need_a_common_theme() {
     }
     // The visitor: an answer cannot be changed; dirty money leaves secrets.
     let visit = |kind| Visit { kind, d: 0, theme: 4, against: Some(1), money: 16, votes: 0, yes: None };
-    for (kind, secrets) in [("gift", 0), ("shady", 1)] {
+    for (kind, secrets) in [("gift", 0), ("shady", 2)] {
         let mut g = g.clone();
         g.players[0].visit = Some(visit(kind));
         let (cash, heat) = (g.players[0].money, g.aim[4]);
@@ -1502,8 +1519,9 @@ fn an_eye_for_an_eye() {
     let (one, three) = (weeks(1, false).unwrap(), weeks(3, false).unwrap());
     println!("a case after {one} weeks with one secret, {three} with three");
     assert!(one > three && three >= 3 && one <= 9 && weeks(1, true).is_none());
-    // 0 digs into the past of 1, who gets one extra action, free against 0.
-    g.set_orders(0, &[o(Act::Dig, 1)], false);
+    // 0 brings out a skeleton of 1, who gets one extra action, free against 0.
+    g.players[0].files.push(File { p: 1, bones: vec![0], ..File::default() });
+    g.set_orders(0, &[o(Act::Reveal, 1)], false);
     g.resolve();
     assert_eq!(g.avenge(1), [0]);
     let full = vec![o(Act::Fund, 0); g.actions];
@@ -1522,7 +1540,7 @@ fn an_eye_for_an_eye() {
     assert_eq!(line(&g, 1, "scar"), (-1, 0));
     // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
     let trial = |g: &mut Game, p: usize| {
-        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, bought: 0 });
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, paid: 0, bought: 0 });
         g.city = 10;
         g.resolve();
     };
@@ -1717,19 +1735,24 @@ fn a_sick_city() {
     }
     g.players[1].bones = vec![0];
     let dig = Order { a: Act::Dig, t: 1 };
-    // First come, first served: two skeletons, two places.
+    // Two rivals find the same skeleton: it comes out once, and then it is worth nothing.
     let mut two = g.clone();
     two.players[1].bones = vec![0, 5];
-    for p in [3, 0, 2] { two.set_orders(p, &[dig], false) }
-    assert_eq!([0, 2, 3].map(|p| two.players[p].orders.len()), [1, 0, 1]);
-    assert_eq!(two.taken(2, dig), Some("gone"));
-    // Whoever changes their mind gives the place back.
-    two.set_orders(3, &[], false);
-    assert!(two.allowed(2, &[], dig, false));
-    two.set_orders(2, &[dig], false);
+    for p in [0, 2] { two.set_orders(p, &[dig], false) }
     two.resolve();
-    assert_eq!((two.players[1].bones.len(), two.players[1].story.as_ref().unwrap().bones.len()), (0, 2));
-    assert_eq!(two.players[0].files[0].bones.len(), 1, "one each");
+    assert_eq!((two.held(0, 1), two.held(2, 1), two.held(3, 1)), (vec![0], vec![0], vec![]));
+    let out = Order { a: Act::Reveal, t: 1 };
+    for p in [0, 2] { two.set_orders(p, &[out], false) }
+    two.resolve();
+    assert_eq!((two.players[1].bones.len(), two.players[1].story.as_ref().unwrap().bones.len()), (1, 1));
+    assert_eq!(two.log.iter().filter(|l| l.k == "reveal").count(), 1);
+    assert!(two.held(0, 1).is_empty() && !two.allowed(0, &[], out, false) && two.allowed(0, &[], dig, false));
+    // Several at once, for a bigger scandal.
+    two.players[1].bones = vec![5, 10];
+    two.players[0].files[0].bones = vec![0, 5, 10];
+    two.set_orders(0, &[out], false);
+    two.resolve();
+    assert_eq!(two.players[1].story.as_ref().unwrap().bones, [5, 10]);
     // An ally who does it already.
     let mut team = g.clone();
     let probe = Order { a: Act::Probe, t: 1 };
@@ -1749,7 +1772,9 @@ fn a_sick_city() {
     assert!(team.allowed(3, &[], probe, false), "rivals can investigate too");
     g.set_orders(0, &[dig], false);
     g.resolve();
-    assert!(!g.allowed(0, &[], dig, false), "the closet is empty");
+    assert!(!g.allowed(0, &[], dig, false), "nothing more to find");
+    g.set_orders(0, &[out], false);
+    g.resolve();
     g.city = 8;
     g.resolve();
     assert_eq!(g.city_why, vec![("skeleton", -1)]);
@@ -1852,7 +1877,7 @@ fn ten_percent_to_qualify() {
 #[test]
 fn storms() {
     let ways = ["ignore", "sorry", "hush", "deny"];
-    let attacks = [Act::Dig, Act::Smear, Act::Fan, Act::Probe];
+    let attacks = [Act::Reveal, Act::Smear, Act::Fan, Act::Probe];
     let play = move |k: usize, way: usize, seed: u64| {
         let names: Vec<_> = (0..4).map(|i| (format!("P{i}"), 0)).collect();
         let mut g = Game::new(&names, Mode::Rivals, 16, 0, 0, seed);
@@ -1876,6 +1901,7 @@ fn storms() {
                 q.orders.retain(|x| !x.a.answer() && !matches!(x.a, Act::Clean | Act::Divert));
                 for p in 1..4 { g.players[p].orders.retain(|x| !(x.a.attack() && x.t == 0)) }
                 g.players[1].money += 20;
+                g.players[1].files.push(File { p: 0, bones: vec![5], ..File::default() });
                 g.players[1].orders.extend(attacks[..k].iter().map(|&a| Order { a, t: 0 }));
                 before = g.players[0].votes;
             }
@@ -2039,7 +2065,8 @@ fn lies_are_paid_later() {
         g.players[0].votes = 100;
         g.players[0].bones = vec![12];
         g.players[1].money = 30;
-        g.set_orders(1, &[Order { a: Act::Dig, t: 0 }], false);
+        g.players[1].files.push(File { p: 0, bones: vec![12], ..File::default() });
+        g.set_orders(1, &[Order { a: Act::Reveal, t: 0 }], false);
         g.resolve();
         assert!(!g.players[0].story.as_ref().unwrap().fake);
         let was = g.players[0].secrets;
@@ -2048,7 +2075,7 @@ fn lies_are_paid_later() {
         (g.ledger[0].iter().filter(|l| l.0 == "scandal").map(|l| l.1).sum::<i32>(), g.players[0].secrets - was, g.players[0].faith)
     };
     let (lie, sorry, silent) = (after(Act::Deny), after(Act::Sorry), after(Act::Fund));
-    assert_eq!((lie.0, lie.1, lie.2), (0, 2, FAITH));
+    assert_eq!((lie.0, lie.1, lie.2), (0, 3, FAITH));
     assert!(sorry.0 < 0 && sorry.1 == 0 && silent.0 < sorry.0, "{sorry:?} {silent:?}");
     assert!(silent.2 < sorry.2 && sorry.2 < FAITH, "people remember");
 }
@@ -2080,7 +2107,8 @@ fn price_of_a_skeleton() {
                 if way.is_some() {
                     q.bones = vec![12];
                     g.players[1].money += 9;
-                    g.players[1].orders.push(Order { a: Act::Dig, t: 0 });
+                    g.players[1].files.push(File { p: 0, bones: vec![12], ..File::default() });
+                    g.players[1].orders.push(Order { a: Act::Reveal, t: 0 });
                 }
             }
             g.resolve();
@@ -2134,7 +2162,7 @@ fn the_rich_pay_more() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
     let mut price = |money: i32| {
         g.players[0].money = money;
-        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, bought: 0 });
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, paid: 0, bought: 0 });
         (g.toll(0), g.habits(0))
     };
     let (poor, rich) = (price(20), price(720));
@@ -2215,7 +2243,7 @@ fn no_attack_from_jail() {
             let tried: Vec<bool> = g.players.iter().map(|p| p.orders.iter().any(|o| o.a.attack())).collect();
             g.resolve();
             for p in (0..4).filter(|&p| g.players[p].jail) {
-                assert!(!g.log.iter().any(|l| l.p == Some(p as u8) && matches!(l.k, "dig" | "probe_ok" | "probe_no" | "raid_ok" | "raid_no" | "fan")), "seed {seed}");
+                assert!(!g.log.iter().any(|l| l.p == Some(p as u8) && matches!(l.k, "reveal" | "probe_ok" | "probe_no" | "raid_ok" | "raid_no" | "fan")), "seed {seed}");
                 assert!(g.outcome.is_some() || (0..4).all(|q| !g.avenge(q).contains(&(p as u8))));
                 seen += (!before[p] && tried[p]) as i32;
             }

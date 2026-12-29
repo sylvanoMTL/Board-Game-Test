@@ -1,6 +1,10 @@
 //! What investigations found about each rival, and what to do with it.
 use super::*;
 
+/// A scandal always makes some noise; from the second number, it is time to bring it out. In percent.
+const QUIETEST: i32 = 40;
+pub const LOUD: i32 = 75;
+
 /// The file of one rival, as its owner knows it.
 #[derive(Clone, Default, Serialize)]
 pub struct File {
@@ -43,9 +47,50 @@ impl Game {
     }
     /// Do the secrets found still count? They end in public: a confession, a trial, money given back.
     /// The police want such a proof. A deputy can use the file of the candidate.
+    /// The police only listen to a team that leads a Services district.
+    pub fn police(&self, p: usize) -> bool {
+        self.owned(self.side(p) as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize
+    }
     pub fn proof(&self, p: usize, t: usize) -> bool {
         let real = |d: &(&'static str, u32)| d.0 != "planted" && self.players[t].dirt.contains(d);
         [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.dirt.iter().any(real)))
+    }
+
+    /// Old skeletons of `t` that `p` or their candidate keeps for later: found, and not out yet.
+    pub fn held(&self, p: usize, t: usize) -> Vec<u8> {
+        let known = |b: &u8| [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.bones.contains(b)));
+        self.players[t].bones.iter().copied().filter(known).collect()
+    }
+    /// Old skeletons of `t` that `p` has not found yet. Everybody knows how many are left.
+    pub fn unknown(&self, p: usize, t: usize) -> usize {
+        self.players[t].bones.len() - self.held(p, t).len()
+    }
+    /// A proof that can still start a case.
+    pub fn fresh(&self, p: usize, t: usize) -> bool {
+        self.proof(p, t) && self.players[t].case.is_none() && self.round > self.players[t].peace
+    }
+    pub fn loaded(&self, p: usize, t: usize) -> bool {
+        self.fresh(p, t) || !self.held(p, t).is_empty()
+    }
+    /// Has somebody found this skeleton of `p`? The agent also tells who.
+    pub(super) fn finders(&self, p: usize, bone: u8) -> Option<Vec<usize>> {
+        let who: Vec<usize> = (0..self.players.len()).filter(|&q| self.side(q) == q && self.held(q, p).contains(&bone)).collect();
+        if who.is_empty() { None } else if self.round <= self.players[p].agent { Some(who) } else { Some(vec![]) }
+    }
+    /// How far a scandal about `t` goes, in percent, and why: a person who is believed, popular and strong
+    /// in the media is well protected. Only from what everybody can see.
+    pub fn echo(&self, t: usize, by: Option<u8>) -> (i32, [(&'static str, i32); 3]) {
+        let list = self.active();
+        let mean = (list.iter().map(|&p| self.polls[p]).sum::<i32>() / list.len().max(1) as i32).max(1);
+        let media: Vec<&District> = self.districts.iter().filter(|d| d.sector == MEDIA).collect();
+        let air = |p: usize| media.iter().map(|d| d.share[p]).sum::<i32>() / 10 / media.len().max(1) as i32;
+        let theirs = by.map_or(0, |b| air(self.side(b as usize)));
+        let why = [
+            ("faith", -((self.players[t].faith - 40) / 2).clamp(0, 30)),
+            ("polls", -(10 * self.polls[t] / mean).clamp(0, 20)),
+            ("media", (theirs - air(t)).clamp(-30, 30)),
+        ];
+        ((100 + why.iter().map(|w| w.1).sum::<i32>()).clamp(QUIETEST, 100), why)
     }
 
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.
@@ -65,10 +110,13 @@ impl Game {
         if q.hot && !q.press {
             list.push((Some(Act::Fan), "fan"));
         }
+        // Found, and kept for the right moment.
+        if !q.press && self.loaded(p, t) {
+            let vote = [self.first_vote(), Some(self.rounds)].contains(&Some(self.round + 1));
+            list.push(if q.hot || vote || self.echo(t, Some(lead as u8)).0 >= LOUD { (Some(Act::Reveal), "reveal") } else { (None, "hold") });
+        }
         if self.proof(p, t) {
-            let police = self.owned(lead as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize;
-            list.push(if q.press { (Some(Act::Probe), "again") }
-                else if !police { (None, "services") }
+            list.push(if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
                 else { (Some(Act::Raid), "raid") });
         } else if file.map_or(false, |f| f.week > 0 && f.dirt.is_empty() && self.round <= f.week + 3) {
@@ -78,17 +126,17 @@ impl Game {
             let clue = self.hint(p, t);
             list.push(match clue { Some(0) => (None, "clean"), Some(_) => (Some(Act::Probe), "smell"), None => (Some(Act::Probe), "look") });
         }
-        if !q.press && !q.bones.is_empty() {
+        if !q.press && self.unknown(p, t) > 0 {
             list.push((Some(Act::Dig), "dig"));
         }
         if list.iter().filter(|x| x.0.is_some()).count() > 1 {
             list.push((None, "combo"));
         }
-        if !q.press && self.corrupt(t) && me.case.is_none() {
+        if self.corrupt(t) && me.case.is_none() {
             list.push((Some(Act::Lean), "lean"));
         }
         // They will answer.
-        if self.players[lead].real() > 0 && list.iter().any(|x| matches!(x.0, Some(Act::Raid | Act::Probe | Act::Dig))) {
+        if self.players[lead].real() > 0 && list.iter().any(|x| matches!(x.0, Some(Act::Raid | Act::Probe | Act::Reveal))) {
             list.push((None, "careful"));
         }
         list

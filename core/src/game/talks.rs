@@ -408,7 +408,7 @@ impl Game {
                 "gift" if self.players[p].themes.contains(&t) => self.lose_faith(p, t, DOUBT, "big_gift".into()),
                 "shady" => {
                     self.aim[t as usize] -= 12;
-                    self.hide(p, "visit");
+                    self.stash(p, "visit", traces(v.money));
                 }
                 _ => {}
             }
@@ -424,7 +424,7 @@ impl Game {
                 "common": self.common(lead, other), "bridges": if self.lacks(lead, other) { self.bridges(lead, other) } else { vec![] }, "void": self.void(l)})
         }).collect();
         let choose: Vec<_> = self.to_choose(me).into_iter().map(|p| json!({"p": p, "bridges": self.bridges(me, p)})).collect();
-        json!({"letters": letters, "choose": choose, "visit": self.players[me].visit, "truce": self.truce(me),
+        json!({"letters": letters, "choose": choose, "visit": self.players[me].visit, "visit_sin": self.players[me].visit.as_ref().map(|v| traces(v.money)), "truce": self.truce(me),
             "due": self.due(), "agree": AGREE.0, "refuse": REFUSE, "exposed": EXPOSED, "support": SUPPORT, "broken": BROKEN, "word": BLOW_WORD})
     }
 }

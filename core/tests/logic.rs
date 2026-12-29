@@ -121,7 +121,7 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
             "join" => note(all, person(a).unwrap().boss.is_some() || g.log.iter().any(|x| matches!(x.k, "quit" | "jail") || matches!(x.k, "join" | "resign" | "first_out") && x.p == l.t), "joined nobody", at()),
             "truce" => note(all, over || g.truces.iter().any(|x| Some(x.other as usize) == a && Some(x.lead as usize) == b) || g.log.iter().any(|x| matches!(x.k, "quit" | "truce_end" | "broke" | "join")), "cooperation told but not there", at()),
             // Nobody attacks somebody who was already in jail, nor their own team.
-            "probe_ok" | "probe_no" | "probe_shield" | "dig" | "dig_new" | "raid_ok" | "raid_no" | "fan" | "check_ok" | "check_no" => {
+            "probe_ok" | "probe_no" | "probe_shield" | "dig" | "dig_new" | "reveal" | "raid_ok" | "raid_no" | "fan" | "check_ok" | "check_no" => {
                 let (Some(x), Some(y)) = (a, b.filter(|&y| y < n)) else { continue };
                 note(all, !was.players[y].jail, &format!("attack on somebody in jail: {}", l.k), at());
                 note(all, was.side(x) != was.side(y), &format!("attack inside a team: {}", l.k), at());
@@ -154,7 +154,7 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
                 if matches!(a, "pact" | "invite" | "promise" | "trust" | "endorse" | "donate" | "break") {
                     note(all, other.map_or(false, |q| !q.jail && i != p), &format!("can {a} with somebody in jail or nobody"), at(p));
                 }
-                if matches!(a, "smear" | "frame" | "raid" | "fan" | "dig" | "probe" | "lean" | "check") {
+                if matches!(a, "smear" | "frame" | "raid" | "fan" | "dig" | "reveal" | "probe" | "lean" | "check") {
                     note(all, other.map_or(false, |q| !q.jail && g.side(i) != g.side(p)), &format!("can {a} somebody in jail or a friend"), at(p));
                 }
                 if matches!(a, "raid" | "fan" | "lean") {

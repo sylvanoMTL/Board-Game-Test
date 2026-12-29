@@ -81,6 +81,7 @@ Object.assign(ICONS, {
   recruit: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20v-2q0-4 6-4t6 4v2M18 8v8M14.500 12h7"/>',
   posters: '<path d="M5 3h14v13H5zM12 16v5M8 7h8M8 11h5"/>',
   donor: '<path d="M4 21V5h9v16M13 10h7v11M2 21h20M7 9h3M7 13h3M7 17h3"/>',
+  reveal: '<path d="M4 11h16v9H4zM4 11l3-4M20 11l-3-4M12 8V2M8 5l-2-2M16 5l2-2M9 15h6"/>',
   dig: '<path d="M7 7a2.5 2.5 0 10-3 3l10 10a2.5 2.5 0 103-3zM17 3v6M14 6h6"/>',
 });
 Object.assign(ICONS, {

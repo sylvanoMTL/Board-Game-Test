@@ -2,17 +2,21 @@
 use super::*;
 
 /// Suspicion, from 0 to 100, when a case opens: each week at least this, and more for each secret.
-const PACE: (i32, i32) = (8, 7);
+const PACE: (i32, i32) = (8, 4);
 /// Somebody looked into your affairs: more suspicion.
 const PRYING: i32 = 15;
 /// Pulling strings lowers it, for a price that grows each time.
 const COVER: i32 = 40;
 /// The first conviction costs this share of the harm, in percent, and each one more adds this.
-const LADDER: (i32, i32) = (70, 40);
+const LADDER: (i32, i32) = (60, 60);
+/// The same for the fine, in percent of the money.
+const FINE: (i32, i32) = (50, 25);
 /// A rumour that somebody survived costs 1 vote a week, during this time.
 const SCAR: u32 = 6;
 /// Whoever was helped by somebody in jail: votes lost in percent, and suspicion.
-const STAIN: (i32, i32) = (8, 25);
+pub const STAIN: (i32, i32) = (8, 25);
+/// Votes lost by a candidate, in percent, when the police search a deputy, or at the trial.
+const SHADE: i32 = 3;
 /// Votes for somebody accused for nothing, or whose accuser goes to jail.
 const PITY: i32 = 3;
 /// Extra actions at most, one for each attacker of last week.
@@ -41,7 +45,7 @@ impl Game {
         if q.press { pace / 2 } else if self.event() == Leaks { pace * 2 } else { pace }
     }
     pub fn cover_price(&self, p: usize) -> i32 {
-        2 + 2 * self.players[p].real() + 2 * self.players[p].covered
+        2 + self.players[p].real() + 2 * self.players[p].covered
     }
     /// What people feel about somebody, from 0 to 3.
     pub fn smell(&self, p: usize) -> i32 {
@@ -52,9 +56,12 @@ impl Game {
     pub fn ladder(&self, p: usize) -> i32 {
         LADDER.0 + LADDER.1 * self.players[p].record.min(3)
     }
+    pub fn fine(&self, p: usize) -> i32 {
+        (FINE.0 + FINE.1 * self.players[p].record).min(100)
+    }
     /// Would a trial mean jail? Not for a first small case.
     pub fn at_stake(&self, p: usize) -> bool {
-        (self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT) && (self.players[p].press || self.active().len() > 2)
+        (self.players[p].record > 0 || self.players[p].real() >= RESIGN_AT) && (self.players[p].press || self.crowded())
     }
 
     /// Suspicion of the week. Returns those whose secrets come out.
@@ -111,10 +118,11 @@ impl Game {
     }
     pub(super) fn ache(&mut self) {
         for p in self.active() {
-            let mut n = 0;
+            let (mut n, votes) = (0, self.players[p].votes.max(0));
             for s in self.players[p].scars.iter_mut().filter(|s| s.weeks > 0).take(2) {
-                (s.weeks, s.lost) = (s.weeks - 1, s.lost + 1);
-                n += 1;
+                let loss = 1 + votes / 200;
+                (s.weeks, s.lost) = (s.weeks - 1, s.lost + loss);
+                n += loss;
             }
             self.players[p].votes -= n;
         }
@@ -125,6 +133,14 @@ impl Game {
         if p != t && !self.players[p].helped.contains(&(t as u8)) {
             self.players[p].helped.push(t as u8);
         }
+    }
+
+    /// The troubles of a deputy in the news also cost votes to the candidate.
+    pub(super) fn shade(&mut self, p: usize) {
+        let Some(t) = self.players[p].boss.map(|b| b as usize) else { return };
+        let loss = (self.players[t].votes * SHADE / 100).max(2);
+        self.players[t].votes -= loss;
+        self.say("shade", Some(t), Some(p), loss);
     }
 
     /// Out for good: no votes, no money, no influence.
@@ -146,7 +162,7 @@ impl Game {
         }
         for t in helped.into_iter().map(|t| t as usize) {
             if !self.players[t].press {
-                let loss = (self.players[t].votes * STAIN.0 / 100).max(3);
+                let loss = (self.players[t].votes * STAIN.0 / 100).max(3).min(self.players[t].votes - 1).max(0);
                 self.players[t].votes -= loss;
                 self.players[t].heat += STAIN.1;
                 self.say("stain", Some(t), Some(p), loss);
