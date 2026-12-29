@@ -828,7 +828,7 @@ const DONORS_FR = [
 let lang = 0;
 function T(key, v = {}) {
   const s = (TEXT[key] || [key, key])[lang];
-  const x = typeof s === 'string' ? s.replace(/\{(\w)\}/g, (_, k) => v[k] ?? '') : s;
+  const x = typeof s === 'string' ? s.replace(/\{(\w)\}/g, (_, k) => v[k] ?? '').replace(/[+−]0(?![\d.,])/g, '0') : s;
   // French: « d’Alma », « qu’Oscar », not « de Alma », « que Oscar ».
   return lang && typeof x === 'string' ? x.replace(/(^|[\s(«])([Dd]|[Qq]u)e (?=(?:<[^>]*>)*[AEIOUÉ][a-zé])/g, '$1$2’') : x;
 }
