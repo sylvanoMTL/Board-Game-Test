@@ -9,8 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # GitHub often has no Mac free: only the main version and the releases need one.
-        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.ref_type == 'tag') && '["windows-latest", "ubuntu-latest", "macos-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
+        # GitHub often has no Mac free: only the releases need one.
+        os: ${{ fromJSON(github.ref_type == 'tag' && '["windows-latest", "ubuntu-latest", "macos-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       FILE: ${{ matrix.os == 'windows-latest' && 'coalition.exe' || 'coalition' }}
