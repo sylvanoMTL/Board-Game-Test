@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 /// The version, and the exact state of the program when it is known.
-const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"), " ", env!("COMMIT"));
+pub const VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"), " ", env!("COMMIT"));
 const MAX_MEMBERS: usize = 64;
 const MAX_ROOMS: usize = 500;
 const TABLE: usize = 8;
@@ -117,6 +117,8 @@ struct Table {
     ready: Vec<bool>,
     since: Vec<u64>, // ready since when
     tape: Vec<Value>, // each week: the orders, then what happened
+    born: u64,
+    kept: usize, // weeks already given to `Hub::logs`
     seats: Vec<&'static str>, // person, bot
     says: Vec<Value>,
     said: u32,
@@ -136,11 +138,12 @@ pub struct Hub {
     rng: Rng,
     now: u64,
     pub out: Vec<(u64, String)>,
+    pub logs: Option<Vec<(String, String, String)>>, // game, city, log: only if somebody keeps them
 }
 
 impl Hub {
     pub fn new(seed: u64) -> Hub {
-        Hub { rooms: HashMap::new(), conns: HashMap::new(), rng: Rng(seed), now: 0, out: vec![] }
+        Hub { rooms: HashMap::new(), conns: HashMap::new(), rng: Rng(seed), now: 0, out: vec![], logs: None }
     }
 
     pub fn receive(&mut self, conn: u64, text: &str, now: u64) {
@@ -241,9 +244,7 @@ impl Hub {
             Msg::Log => {
                 let Some((t, _)) = room.members[me].seat else { return };
                 if room.can_log(t) {
-                    let table = &room.tables[t];
-                    let log = json!({"version": VERSION, "settings": room.set, "seats": table.seats, "weeks": table.tape, "end": table.game.outcome});
-                    self.out.push((conn, json!({ "log": log }).to_string()));
+                    self.out.push((conn, json!({ "log": room.log(t) }).to_string()));
                 }
                 return;
             }
@@ -293,6 +294,7 @@ impl Hub {
             if self.advance(&code) {
                 self.publish(&code);
             }
+            self.keep(&code);
         }
         self.rooms.retain(|_, r| {
             if r.members.iter().any(|m| m.conn.is_some()) {
@@ -359,6 +361,20 @@ impl Hub {
             }
         }
         self.publish(&code);
+    }
+
+    /// Give the logs that hide nothing any more to whoever wants to keep them.
+    fn keep(&mut self, code: &str) {
+        let (Some(logs), Some(room)) = (&mut self.logs, self.rooms.get_mut(code)) else { return };
+        let left = room.members.iter().all(|m| m.conn.is_none());
+        for t in 0..room.tables.len() {
+            let weeks = room.tables[t].tape.len();
+            if weeks > room.tables[t].kept && (left || room.can_log(t)) {
+                room.tables[t].kept = weeks;
+                let table = &room.tables[t];
+                logs.push((format!("{code} {} {}", table.born, table.city), table.city.clone(), room.log(t).to_string()));
+            }
+        }
     }
 
     /// Move the tables whose time is up or whose players are all ready.
@@ -451,6 +467,7 @@ impl Hub {
             week["ready"] = json!((0..table.ready.len()).map(|p| table.ready[p].then(|| table.since[p].saturating_sub(table.started) / 1000)).collect::<Vec<_>>());
             table.game.resolve();
             week["log"] = json!(table.game.log);
+            week["ledger"] = json!(table.game.ledger);
             table.tape.push(week);
             for p in 0..table.game.players.len() {
                 table.game.players[p].idea = None;
@@ -553,6 +570,10 @@ impl Room {
         }
     }
 
+    fn log(&self, t: usize) -> Value {
+        let table = &self.tables[t];
+        json!({"version": VERSION, "city": table.city, "settings": self.set, "seats": table.seats, "weeks": table.tape, "end": table.game.outcome})
+    }
     /// A log tells every secret: only at the end, or for somebody who plays alone.
     fn can_log(&self, t: usize) -> bool {
         self.over() || self.tables[t].game.outcome.is_some() && !self.linked() || self.members.len() == 1
@@ -644,7 +665,7 @@ impl Table {
         }
         let ready = vec![false; game.players.len()];
         game.start_draft();
-        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, end: None, since: vec![0; ready.len()], ready, tape: vec![], seats: vec![], says: vec![], said: 0 }
+        Table { city: city.into(), game, phase: Phase::Draft, started: now, deadline: None, end: None, since: vec![0; ready.len()], ready, tape: vec![], born: now, kept: 0, seats: vec![], says: vec![], said: 0 }
     }
     /// A theme for `p`, then the next one has their turn.
     fn pick(&mut self, p: usize, x: u8, now: u64) {

@@ -393,28 +393,27 @@ fn voters_go_to_the_best_reputation() {
     }
 }
 
-/// Coming clean removes one skeleton each time, three times a week: the fresh ones, then the old ones.
+/// Coming clean removes one fresh skeleton each time, three times a week, while it is recent.
+/// Money buys neither the older ones nor the old stories.
 #[test]
-fn coming_clean_empties_the_closet() {
-    let week = |times: usize| {
-        let mut g = game(4, Mode::Rivals, 6);
-        (g.players[0].secrets, g.players[0].dirt) = (1, vec![("deal", 1)]);
-        (g.players[0].bones, g.players[0].money) = (vec![0, 160, 320], 100);
+fn coming_clean_only_works_soon() {
+    let week = |dirt: &[(&'static str, u32)], money: i32, times: usize| {
+        let mut g = game(4, Mode::Rivals, 10);
+        (g.players[0].secrets, g.players[0].dirt) = (dirt.len() as i32, dirt.to_vec());
+        (g.players[0].bones, g.players[0].money) = (vec![0, 160, 320], money);
         g.set_orders(0, &vec![o(Act::Clean, 0); times], false);
         let (n, spent) = (g.players[0].orders.len(), g.spent(0, &g.players[0].orders));
         g.resolve();
-        (n, spent, g.players[0].secrets, g.players[0].bones.clone())
+        assert_eq!(g.players[0].bones, [0, 160, 320], "the past stays");
+        let left: Vec<u32> = g.players[0].dirt.iter().filter(|d| d.1 < 10).map(|d| d.1).collect();
+        (n, spent, left)
     };
-    assert_eq!(week(1), (1, 9, 0, vec![0, 160, 320]));
-    assert_eq!(week(2), (2, 9 + 16, 0, vec![0, 160]));
-    assert_eq!(week(5), (3, 9 + 16 + 10, 0, vec![0]), "three times at most");
-    // With nothing to hide, once is enough. Without money, nothing disappears.
-    let mut g = game(4, Mode::Rivals, 6);
-    g.players[0].bones.clear();
-    g.set_orders(0, &[o(Act::Clean, 0); 3], false);
-    assert_eq!(g.players[0].orders.len(), 1);
-    (g.players[1].money, g.players[1].bones) = (12, vec![320]);
-    assert!(!g.allowed(1, &[], o(Act::Clean, 0), false));
+    assert_eq!(week(&[("deal", 9), ("deal", 7), ("deal", 6)], 100, 1), (1, 9, vec![9, 6]), "the most urgent first");
+    assert_eq!(week(&[("deal", 9), ("deal", 7), ("deal", 6)], 100, 3), (2, 18, vec![6]), "week 6 is too old");
+    assert_eq!(week(&[("deal", 9); 5], 100, 5), (3, 27, vec![9, 9]), "three times at most");
+    assert_eq!(week(&[("deal", 9); 5], 20, 5).0, 2, "as many as the money allows");
+    assert_eq!(week(&[("planted", 2), ("deal", 0)], 100, 5), (1, 0, vec![0]), "what others planted goes at any time");
+    assert_eq!(week(&[], 100, 5).0, 1, "nothing to hide");
 }
 
 /// A look that fails does not erase a proof that still counts; one that is settled goes away.

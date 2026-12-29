@@ -1,16 +1,18 @@
 //! Serves the web page and relays messages between browsers and the hub.
 //! Double-click it: the game opens in your browser, friends use the link.
 use axum::{
-    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, Query, State},
-    http::{header, HeaderMap},
+    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, ConnectInfo, Path, Query, State},
+    http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
-use coalition_core::hub::Hub;
+use coalition_core::hub::{Hub, VERSION};
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::HashMap,
+    net::SocketAddr,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -20,6 +22,7 @@ struct App {
     hub: Hub,
     peers: HashMap<u64, mpsc::Sender<String>>,
     count: u64,
+    files: HashMap<String, String>, // games of today and their file
 }
 type Shared = Arc<Mutex<App>>;
 
@@ -60,6 +63,43 @@ fn lan(port: u16) -> Vec<String> {
     list.iter().map(|ip| format!("http://{ip}:{port}")).collect()
 }
 
+/// The games played are kept in a folder next to the program, one file each.
+fn folder() -> PathBuf {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default().join("Coalition-parties")
+}
+/// File names, the last game first: 0012_Port-Clair_cf5fe02.json
+fn games() -> Vec<String> {
+    let mut l: Vec<String> = std::fs::read_dir(folder()).into_iter().flatten().flatten()
+        .filter_map(|f| f.file_name().into_string().ok()).filter(|n| n.ends_with(".json") && n[..n.len() - 5].split('_').count() == 3).collect();
+    l.sort_by_key(|n| std::cmp::Reverse(n.split('_').next().and_then(|x| x.parse::<u32>().ok())));
+    l
+}
+impl App {
+    /// Write the games that have moved. A week that cannot be written changes nothing for the players.
+    fn save(&mut self) {
+        for (key, city, text) in self.hub.logs.iter_mut().flat_map(std::mem::take) {
+            let name = self.files.entry(key).or_insert_with(|| {
+                let last = games().first().and_then(|n| n.split('_').next()?.parse::<u32>().ok()).unwrap_or(0);
+                format!("{:04}_{}_{}.json", last + 1, city.replace([' ', '_'], "-"), VERSION.split(' ').last().unwrap_or(""))
+            });
+            let _ = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join(name), text));
+        }
+    }
+}
+/// Only for the computer that hosts: a log tells every secret.
+async fn list(ConnectInfo(from): ConnectInfo<SocketAddr>) -> Response {
+    if !from.ip().is_loopback() { return StatusCode::FORBIDDEN.into_response() }
+    let at = |n: &String| std::fs::metadata(folder().join(n)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+    Json((folder().display().to_string(), games().into_iter().map(|n| (at(&n), n)).collect::<Vec<_>>())).into_response()
+}
+async fn one(ConnectInfo(from): ConnectInfo<SocketAddr>, Path(name): Path<String>) -> Response {
+    if !from.ip().is_loopback() { return StatusCode::FORBIDDEN.into_response() }
+    match games().contains(&name).then(|| std::fs::read_to_string(folder().join(&name))) {
+        Some(Ok(text)) => ([(header::CONTENT_TYPE, "application/json")], text).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 fn open_browser(url: &str) {
     let (cmd, args): (&str, Vec<&str>) = if cfg!(windows) {
         ("cmd", vec!["/C", "start", "", url])
@@ -76,7 +116,10 @@ async fn main() {
     // PORT is set by hosting services; at home we use 8080 and open the browser.
     let port = std::env::var("PORT").ok().and_then(|p| p.parse::<u16>().ok());
     let seed = now() ^ (std::process::id() as u64) << 40 ^ &port as *const _ as u64;
-    let app: Shared = Arc::new(Mutex::new(App { hub: Hub::new(seed), peers: HashMap::new(), count: 0 }));
+    let mut hub = Hub::new(seed);
+    // At home only: a hosting service forgets its files.
+    hub.logs = port.is_none().then(Vec::new);
+    let app: Shared = Arc::new(Mutex::new(App { hub, peers: HashMap::new(), count: 0, files: HashMap::new() }));
 
     let timer = app.clone();
     tokio::spawn(async move {
@@ -85,6 +128,7 @@ async fn main() {
             let mut a = timer.lock().unwrap();
             a.hub.tick(now());
             a.deliver();
+            a.save();
         }
     });
 
@@ -97,6 +141,8 @@ async fn main() {
         .route("/art.js", file("text/javascript", include_str!("../../web/art.js")))
         .route("/app.js", file("text/javascript", include_str!("../../web/app.js")))
         .route("/lan", get(move || async move { Json(lan(port.unwrap_or(8080))) }))
+        .route("/games", get(list))
+        .route("/games/{name}", get(one))
         .route("/qr", get(qr))
         .route("/ws", get(ws))
         .with_state(app);
@@ -119,7 +165,7 @@ async fn main() {
     if port.is_none() {
         open_browser("http://localhost:8080");
     }
-    axum::serve(listener, router).await.unwrap();
+    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await.unwrap();
 }
 
 async fn qr(Query(q): Query<HashMap<String, String>>) -> Response {

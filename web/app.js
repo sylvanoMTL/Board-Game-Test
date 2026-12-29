@@ -46,9 +46,13 @@ function join(code) { wanted = code; send({ m: 'join', code, token, name: name |
 
 let logTo = 'save';
 function keepLog(log) {
+  if (logTo === 'report') return sendReport(log);
   const text = JSON.stringify(log);
   if (logTo === 'copy') return navigator.clipboard.writeText(text).then(() => toast(T('log_copied')), () => toast(T('log_no')));
-  const name = `coalition-${log.version.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/\W/g, '')}.json`;
+  keepFile('coalition', log.version, text);
+}
+function keepFile(what, version, text) {
+  const name = `${what}-${version.replace(/[^\w+]+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/\W/g, '')}.json`;
   const done = () => toast(T('log_saved', { f: name }));
   // Inside Claude, the page has to ask; elsewhere, a link is enough.
   if (window.claude?.use) return claude.use('downloads').then(d => d.save({ filename: name, data: text })).then(done, () => toast(T('log_no')));
@@ -57,6 +61,22 @@ function keepLog(log) {
   a.download = name;
   a.click();
   done();
+}
+// Something looks wrong: one file with what the player says, what is on the screen, and the log when it hides nothing.
+let trouble = null;
+function bugSheet() {
+  // Before this window covers it.
+  const seen = [...document.querySelectorAll('#top, #news, #sheet, #main .home')].filter(e => e.offsetParent).map(e => e.innerText);
+  trouble = { version: S?.version, week: S?.table?.game.round, city: S?.table?.city, file: played[0]?.[1], width: innerWidth, screen: seen, table: S?.table, settings: S?.set };
+  $('help').innerHTML = `<h2>${T('bug')}</h2><p>${T('bug_x')}</p><textarea id="said" rows="4" maxlength="2000" aria-label="${T('bug')}" placeholder="${T('bug_what')}"></textarea><p class="soft">${T('bug_file')}</p><div class="row">${btn('bugsend', T('bug_save'), 'go')}${btn('okhelp', T('close'))}</div>`;
+  if (!$('help').open) $('help').showModal();
+}
+function sendReport(log) {
+  // Without the names.
+  let text = JSON.stringify({ ...trouble, log });
+  (trouble.table?.game.players ?? []).forEach((p, i) => p.name.length > 1 && (text = text.replaceAll(JSON.stringify(p.name).slice(1, -1), `P${i + 1}`)));
+  $('help').close();
+  keepFile('probleme', trouble.version ?? 'accueil', text);
 }
 function receive(text) {
   const m = JSON.parse(text);
@@ -163,7 +183,7 @@ function drawHome() {
     ${LOCAL ? '' : btn('create', `${T('create')}<small>${T('create_sub')}</small>`, invited ? 'big' : 'go big')}
     ${btn('solo', `${T('play_now')}<small>${T('play_now_sub')}</small>`, LOCAL ? 'go big' : 'big')}
     ${invited || LOCAL ? '' : `<div class="row"><input id="code" maxlength="4" placeholder="${T('code')}" aria-label="${T('code')}">${btn('join', T('join'))}</div>`}
-    ${btn('help', T('how'))}${LOCAL ? `<p class="soft">${T('solo_only')}</p>` : ''}</div></div>`);
+    ${played.length ? btn('games', `${icon('probe')} ${T('games')} (${played.length})`) : ''}${btn('help', T('how'))}${LOCAL ? `<p class="soft">${T('solo_only')}</p>` : ''}</div></div>`);
 }
 function heroCity() {
   const list = Array.from({ length: 12 }, (_, i) => ({ sector: i / 3 | 0, level: [3, 1, 2, 1, 2, 0, 2, 3, 1, 1, 2, 3][i], owner: [0, null, 3, 1, null, 2, 4, 0, null, 1, 5, null][i] }));
@@ -364,7 +384,7 @@ function card(a, t = 0, wide = false) {
   const mine = g.orders.filter(o => o.a === real && (many || o.t === t) && (a !== 'rig' || o.t === t)), n = mine.length, list = many?.() ?? [];
   const ok = t !== null && (many ? a === 'ally' || list.some(x => can(a, a === 'meeting' ? x * g.debate.length + (g.topics[0]?.t ?? 0) : x)) : can(real, t));
   const why = ok || n ? '' : a === 'meeting' && me.meeting ? T('meeting_on', { x: hall(me.meeting[0]), n: me.meeting[1] }) : t === null ? T('need_bet') : many && !list.length ? T('no_donor') : whyText(real, a === 'meeting' ? g.topics[0]?.t ?? 0 : many ? list[0] : t);
-  const v = { n: { recruit: g.recruits, campaign: g.gain[t], foreign: g.abroad, propaganda: g.reach.propaganda, dig: g.players[t]?.unknown, reveal: g.players[t]?.echo?.[0], build: (g.districts[t]?.level ?? 0) + 3, clean: g.pay_back[0] }[a], k: a === 'clean' ? g.pay_back[1] : g.floor, x: t === null ? '' : T('theme' + t) };
+  const v = { n: { recruit: g.recruits, campaign: g.gain[t], foreign: g.abroad, propaganda: g.reach.propaganda, dig: g.players[t]?.unknown, reveal: g.players[t]?.echo?.[0], build: (g.districts[t]?.level ?? 0) + 3, clean: g.pay_back[0] }[a], k: a === 'clean' ? g.pay_back[1] : g.floor, w: g.pay_back[2], x: t === null ? '' : T('theme' + t) };
   const long = a === 'ally' ? '' : T(a === 'serve' && !g.need ? 'serve_y' : name + '_x', v), short = a === 'ally' ? T('g_ally', { x: g.players[t].common.length }) : T(a === 'serve' && !g.need ? 'g_serve_y' : 'g_' + name, v);
   const costs = many && list.length ? list.map(x => cost(a, a === 'meeting' ? x * g.debate.length : x)) : [], from = Math.min(...costs), pay = many ? from : t === null ? 0 : a === 'build' && g.districts[t].level > 2 || ['dig', 'probe'].includes(a) && owed(t) ? 0 : cost(real, t), hs = many && a !== 'ally' ? list.map(x => hides(real, x)) : [hides(real, t ?? 0)], h = Math.min(...hs);
   const open_ = open.sub === a, act = many ? `sub:${a}` : ok ? `act:${real}:${t}` : n ? `drop:${g.orders.indexOf(mine[0])}` : '';
@@ -417,7 +437,7 @@ const PAGE = {
     + halves('city') + `<details ${explain ? 'open' : ''}><summary>${T('how_health')}</summary><p>${T('city_help')}</p><dl>${T('city_tips').map(([a, b]) => `<div><dt><b>${a}</b></dt><dd>${b}</dd></div>`).join('')}</dl></details>`,
   shield: (g, me, cand) => (me.story ? btn('story', `${icon('fan')} ${T('story_planned')} : <b>${T(g.orders.find(o => ANSWERS.includes(o.a))?.a ?? 'ignore')}</b>`, 'mystory') : '') + (me.case ? btn('case', `${icon('fan')} <b>${T('case_title')}</b>`, 'mystory') : '')
     + (cand && g.mode !== 'coop' ? gauge(T('faith'), me.faith, mood(me.faith), pull(me)) + gauge(T('honesty'), me.honesty, mood(me.honesty), T('honesty_x')) : '') + (me.secrets && !me.case ? danger(g) : '') + (cand ? stakes(me) : '')
-    + btn('box', `${icon('secrets')} ${T('box')}`) + `<div class="fact closet"><b>${icon('secrets')} ${T('closet')} : ${closet(me)}</b><p class="soft">${T('closet_x')}</p><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : `${T('no_secret')}<br>`}${dirtList(me.dirt)}${me.secrets ? `<p class="soft">${T('my_secrets_x')}</p>` : ''}${me.bones.length && cand ? `<b>${T('my_bones')} : ${me.bones.length}</b><ul>${me.bones.map(b => `<li>${T('bone' + b)} <span class="soft">(${clash(b).map(x => T('theme' + x)).join(', ')})</span> <span class="down">−${g.bone[bulk(b)][1]}</span> ${icon('votes')}</li>`).join('')}</ul>` : ''}</div>` + halves('shield')
+    + btn('box', `${icon('secrets')} ${T('box')}`) + `<div class="fact closet"><b>${icon('secrets')} ${T('closet')} : ${closet(me)}</b><p class="soft">${T('closet_x')}</p><b>${T('my_secrets')} : ${me.secrets}</b> ${me.secrets ? '' : `${T('no_secret')}<br>`}${myDirt(g, me.dirt)}${me.secrets ? `<p class="soft">${T('my_secrets_x')}</p>` : ''}${me.bones.length && cand ? `<b>${T('my_bones')} : ${me.bones.length}</b><ul>${me.bones.map(b => `<li>${T('bone' + b)} <span class="soft">(${clash(b).map(x => T('theme' + x)).join(', ')})</span> <span class="down">−${g.bone[bulk(b)][1]}</span> ${icon('votes')}</li>`).join('')}</ul>` : ''}</div>` + halves('shield')
     + (me.record ? `<p class="cityline hot">${T('record', { n: me.record })}</p>` : '') + me.scars.map(([p, w]) => `<p class="cityline hot">${T(p === null ? 'scar_nobody' : 'scar', { p: p === null ? '' : who(p), n: w })}</p>`).join(''),
   info: (g, me) => `<div class="links">${[['voters', 'votes'], ['board', 'win'], ['themes', 'divert']].map(([k, pic]) => btn(k, `${icon(pic)} ${T(k === 'themes' ? 'talk' : k)}`)).join('')}</div>` + halves('info')
     + (g.expert ? `<p class="cityline nice">${T('expert_on', { n: g.expert })} ${T(g.boom === null ? 'boom_none' : 'boom_next', { x: g.boom === null ? '' : `<b>${T('theme' + g.boom)}</b>` })}</p>` : '')
@@ -636,8 +656,10 @@ const truceLine = (g, p) => { const t = g.desk.truce, mine = g.players[p].ally =
 const bulk = b => Math.floor(b / 160), clash = b => BONES[b][0].split(' ').map(Number);
 // What it was about: the week chooses the words.
 // What coming clean removes: already chosen, and next.
-const cleaned = () => { const g = G(), n = g.orders.filter(o => o.a === 'clean').length, name = ([, d, b]) => b === null ? T('dirt_' + d[0]) : T('bone' + b), on = g.closet.slice(0, n), next = g.closet[n]; return (on.length ? `<small>${T('clean_goes')} ${on.map(name).join('; ')}</small>` : '') + (next && can('clean', 0) ? `<small>${T('clean_next')} ${name(next)}</small>` : ''); };
+const cleaned = () => { const g = G(), n = g.orders.filter(o => o.a === 'clean').length, name = ([, d]) => `${T('dirt_' + d[0])} (${T('round', { n: d[1] })})`, on = g.amends.slice(0, n), next = g.amends[n]; return (on.length ? `<small>${T('clean_goes')} ${on.map(name).join(', ')}</small>` : '') + (next && can('clean', 0) ? `<small>${T('clean_next')} ${name(next)}</small>` : ''); };
 const jokes = (k, w) => { const l = T('fun_' + k); return Array.isArray(l) ? ` : ${[...new Set(w.map(x => l[x % l.length]))].join(', ')}` : ''; };
+// Mine, one by one, with the weeks left to give the money back.
+const myDirt = (g, list) => list.length ? `<ul>${list.filter((d, i) => list.findIndex(x => x + '' === d + '') === i).map(d => { const same = list.filter(x => x + '' === d + '').length, n = d[1] ? d[1] + g.pay_back[2] - g.round + 1 : 0, free = d[0] === 'planted'; return `<li>${T('dirt_' + d[0])}${same > 1 ? ` × ${same}` : ''} <span class="soft">(${d[1] ? T('round', { n: d[1] }) : T('before_final')})</span> <span class="${n > 0 || free ? 'up' : 'down'}">${free ? '' : T(n > 1 ? 'dirt_left' : n === 1 ? 'dirt_last' : 'dirt_late', { n })}</span></li>`; }).join('')}</ul>` : '';
 const dirtList = list => {
   const kinds = [...new Set(list.map(d => d[0]))];
   return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${jokes(k, w)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${w.filter(x => x).length ? T('round', { n: [...new Set(w)].map(x => x || T('before_final')).join(', ') }) : T('before_final')})</span></li>`; }).join('')}</ul>` : '';
@@ -824,6 +846,21 @@ function endSheet(t, g) {
     ${!S.all_over ? `<p>${T('wait_tables')}</p>` : host ? (S.can_final ? btn('final', T('final'), 'go') : '') + btn('lobby', T('again'), S.can_final ? '' : 'go') : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}${logBox()}`;
 }
 // Everything that happened, to understand a game or to improve it.
+// The games kept on this computer: the file name says the number, the city and the build.
+let played = [], folder = '';
+const loadGames = () => LOCAL || !/^(localhost|127\.)/.test(location.hostname) ? 0 : fetch('/games').then(r => r.json()).then(([f, l]) => { [folder, played] = [f, l]; if (!S) draw(); }).catch(() => {});
+const gameName = n => { const [k, city, build] = n.slice(0, -5).split('_'); return `<b>${T('game_n', { n: +k })}</b> ${esc(city)} <span class="soft">${T('build_ref')} ${esc(build)}</span>`; };
+function gamesSheet() {
+  $('help').innerHTML = `<h2>${T('games')}</h2><p class="soft">${T('games_x')}<br><b>${esc(folder)}</b></p><div class="games">${played.map(([at, n], i) => `<p>${gameName(n)}<small>${new Date(at).toLocaleString(LANGS[lang], { dateStyle: 'medium', timeStyle: 'short' })}</small>${btn(`game:${i}`, T('read_game'))}<a class="button" href="/games/${encodeURIComponent(n)}" download="${esc(n)}">${T('download')}</a></p>`).join('')}</div>${btn('okhelp', 'OK', 'go')}`;
+  if (!$('help').open) $('help').showModal();
+}
+// One game, week by week, as each person played it.
+function gameSheet(n, g) {
+  const people = g.seats.map((s, i) => i).filter(i => g.seats[i] === 'person'), top = w => Math.max(...w.players.map(p => p.votes));
+  const did = l => [...new Set(l.map(o => o[0]))].map(a => { const k = l.filter(o => o[0] === a).length; return T(PLEAS.includes(a) ? 'plea_' + a : a) + (k > 1 ? ` ×${k}` : ''); }).join(', ');
+  $('help').innerHTML = `<h2>${gameName(n)}</h2><p class="soft">Coalition ${esc(g.version)}. ${T('players_n', { n: g.seats.length })}, ${T('weeks_n', { n: g.settings.rounds })}.</p>${people.map((i, k) => `${people.length > 1 ? `<h3>${T('person_n', { n: k + 1 })}</h3>` : ''}<p>${g.end ? T(g.end.firsts.includes(i) ? 'game_won' : g.end.winners.includes(i) ? 'game_with' : 'game_lost') : T('game_open')}</p>
+    <table class="score weeks"><tr>${['col_week', 'row_votes', 'col_best', 'col_money', 'row_secrets', 'col_acts'].map(c => `<th>${T(c)}</th>`).join('')}</tr>${g.weeks.map(w => { const p = w.players[i]; return `<tr><td>${w.week}</td><td>${p.votes}</td><td>${top(w)}</td><td>${usd(p.money)}</td><td>${p.secrets + (p.bones?.length ?? 0)}</td><td>${did(p.orders)}</td></tr>`; }).join('')}</table>`).join('')}<div class="row">${btn('games', T('to_games'))}${btn('okhelp', 'OK', 'go')}</div>`;
+}
 const logBox = () => `<div class="logbox"><p class="soft">${T('log_x')} Coalition ${S.version}</p><div class="row">${btn('log:save', T('log_save'))}${btn('log:copy', T('log_copy'))}</div></div>`;
 
 function hear(s) {
@@ -835,8 +872,8 @@ function hear(s) {
   setTimeout(() => p.remove(), 7000);
 }
 function showHelp() {
-  $('help').innerHTML = `<h2>${T('how')}</h2><dl>${T('help').map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${S?.table?.can_log ? logBox() : ''}${btn('okhelp', 'OK', 'go')}`;
-  $('help').showModal();
+  $('help').innerHTML = `<h2>${T('how')}</h2><dl>${T('help').map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${btn('bug', T('bug'))}${S?.table?.can_log ? logBox() : ''}${btn('okhelp', 'OK', 'go')}`;
+  if (!$('help').open) $('help').showModal();
 }
 
 // ---- What the player does ----
@@ -844,6 +881,10 @@ const orders = (list, ready = false) => send({ m: 'orders', list, ready });
 const DO = {
   lang() { lang = 1 - lang; save('lang', LANGS[lang]); draw(); if ($('help').open) { $('help').close(); showHelp(); } },
   help: showHelp,
+  bug: bugSheet,
+  bugsend() { trouble.said = $('said').value; if (S?.table?.can_log) { logTo = 'report'; send({ m: 'log' }); } else sendReport(null); },
+  games: gamesSheet,
+  game(i) { const n = played[i][1]; fetch(`/games/${encodeURIComponent(n)}`).then(r => r.json()).then(g => gameSheet(n, g)).catch(() => toast(T('log_no'))); },
   okhelp() { $('help').close(); },
   mute() { muted = !muted; save('muted', muted ? '1' : '0'); drawTop(); },
   look() { look = rand(); save('look', look); draw(); },
@@ -851,7 +892,7 @@ const DO = {
   log(to) { logTo = to; send({ m: 'log' }); },
   solo() { wantSolo = true; join(''); },
   join() { const c = $('code').value.trim(); if (c) join(c); else $('code').focus(); },
-  leave() { send({ m: 'leave' }); S = null; keepRoom(''); document.body.style.removeProperty('--sea'); delete shown.main; draw(); },
+  leave() { send({ m: 'leave' }); S = null; keepRoom(''); document.body.style.removeProperty('--sea'); delete shown.main; draw(); setTimeout(loadGames, 600); },
   lan(i) { lan = +i; draw(); },
   copy() {
     const e = $('link'); e.select();
@@ -950,4 +991,5 @@ setInterval(() => {
 
 draw();
 connect();
+loadGames();
 if (!LOCAL) fetch('/lan').then(r => r.json()).then(u => { if (/^(localhost|127\.)/.test(location.hostname)) { lans = u; if (S) draw(); } }).catch(() => {});

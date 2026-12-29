@@ -371,3 +371,7 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 .themes button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 @media (min-width: 761px) { .dots { max-width: none; flex-wrap: nowrap; } }
 #sheet .file .court span:not(.past):not(.on) { background: #fffdf6; }
+/* Games played. */
+.games p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #e6e0d0; margin: 0; } .games small { flex: 1; min-width: 90px; color: #6d6a62; } .games button, a.button { font-size: 14px; }
+a.button { padding: 6px 10px; border-radius: 10px; background: #f1ecdf; text-decoration: none; color: inherit; font-weight: 600; } .weeks td:last-child, .weeks th:last-child { text-align: start; font-size: 13px; } .weeks { width: 100%; }
+#help textarea { display: block; box-sizing: border-box; width: 100%; margin: 10px 0; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid #cfc8b6; background: #fff; }

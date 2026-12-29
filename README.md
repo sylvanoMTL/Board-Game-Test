@@ -62,6 +62,10 @@ At the end of a game, **Save the log** keeps what happened each week in a file, 
 - Players who fall join the **press**: they expose, support, change the news, can win with the person they support, or run again: some faithful activists come back too. Latecomers start there too.
 - With **several cities**, scandals and crises spill over, and a grand final brings together the mayor of each city, one deputy, then the next places; all the others are the press. So an ally can go before the runner-up. A better rank brings more votes, money, activists and credibility; skeletons and what the others found follow too.
 
+## Games played
+
+The program saves each game by itself in the folder `Coalition-parties` next to it, for example `0012_Port-Clair_cf5fe02.json`: the number, the city and the build. Nothing is sent, and there are no names inside. The home page lists them. “Report a problem”, under “?”, saves what is on the screen with a few words.
+
 ## Jouer (français)
 
 1. Téléchargez le fichier pour votre ordinateur depuis [releases](../../releases), ou depuis la dernière exécution de l'onglet [Actions](../../actions).

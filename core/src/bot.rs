@@ -171,9 +171,9 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         if level > 0 {
             add((me.heat - 45) / 4, Act::Cover, 0);
         }
-        // One skeleton each time: the first ones are the most urgent. A rich candidate also buries the old ones.
-        let left = me.secrets - list.iter().filter(|o| o.a == Act::Clean).count() as i32;
-        add(if left > 0 { (left + 1) / 2 * (3 + 2 * me.record) + (g.event() == Event::Audit) as i32 * 6 } else { (cash - 40) / 10 }, Act::Clean, 0);
+        // One skeleton each time, while it is still possible.
+        let left = g.amends(p).len() as i32 - list.iter().filter(|o| o.a == Act::Clean).count() as i32;
+        add((left + 1) / 2 * (3 + 2 * me.record) + (g.event() == Event::Audit && left > 0) as i32 * 6, Act::Clean, 0);
         let danger = 10 - g.city;
         // With a proof, the police find something.
         for t in 0..g.players.len() {

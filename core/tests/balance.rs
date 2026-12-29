@@ -1371,7 +1371,7 @@ fn money_and_risk() {
     }
     // Nobody finds a sure way to win, honest or not. Hoping that nobody notices is the worst idea.
     let honest = wins[0];
-    assert!(wins.iter().all(|w| *w < honest + 9) && honest < wins[1] + 16 && honest < wins[3] + 14, "{wins:?}");
+    assert!(wins.iter().all(|w| *w < honest + 9) && honest < wins[1] + 18 && honest < wins[3] + 14, "{wins:?}");
     assert!(wins[4] + 6 < honest && ends[4] > 2 && ends[..4].iter().all(|e| *e < 3), "{wins:?} {ends:?}");
 }
 

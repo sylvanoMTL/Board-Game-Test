@@ -294,3 +294,27 @@ fn sixteen_people_on_one_map() {
     assert_eq!(v["tables"].as_array().unwrap().len(), 1);
     assert_eq!((v["table"]["game"]["players"].as_array().unwrap().len(), v["table"]["game"]["districts"].as_array().unwrap().len()), (16, 36));
 }
+
+/// Games are kept with their build. A log tells every secret: with several people, only at the end.
+#[test]
+fn games_are_kept_without_telling_secrets() {
+    for people in [1, 2] {
+        let (mut n, _) = net(people, json!({"mode":"rivals","rounds":8,"secs":60,"bots":2,"tables":0}));
+        n.hub.logs = Some(vec![]);
+        n.start();
+        for _ in 0..400 {
+            if n.last[&1]["all_over"] == true { break }
+            for c in 1..=people {
+                n.send(c, if n.last[&c]["table"]["phase"] == "report" { json!({"m":"next"}) } else { json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true}) });
+            }
+            n.wait(5000);
+            let early = n.last[&1]["all_over"] == false && !n.hub.logs.as_ref().unwrap().is_empty();
+            assert!(!early || people == 1, "a secret is out");
+        }
+        let logs = n.hub.logs.take().unwrap();
+        assert!(logs.iter().all(|l| l.0 == logs[0].0), "one file for each game");
+        let log: Value = serde_json::from_str(&logs.last().unwrap().2).unwrap();
+        assert!(log["version"].as_str().unwrap().starts_with("v0") && log["end"].is_object());
+        assert_eq!(log["weeks"].as_array().unwrap().len(), 8);
+    }
+}
