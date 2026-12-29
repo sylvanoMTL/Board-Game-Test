@@ -370,3 +370,4 @@ dialog dl { display: grid; gap: 10px; } dialog dt { font-weight: 700; } dialog d
 /* The names of themes start on the same line, and the actions left hold in one row. */
 .themes button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 @media (min-width: 761px) { .dots { max-width: none; flex-wrap: nowrap; } }
+#sheet .file .court span:not(.past):not(.on) { background: #fffdf6; }

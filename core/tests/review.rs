@@ -416,3 +416,36 @@ fn coming_clean_empties_the_closet() {
     (g.players[1].money, g.players[1].bones) = (12, vec![320]);
     assert!(!g.allowed(1, &[], o(Act::Clean, 0), false));
 }
+
+/// A look that fails does not erase a proof that still counts; one that is settled goes away.
+#[test]
+fn a_failed_look_keeps_the_proof() {
+    let (mut kept, mut failed) = (0, 0);
+    for seed in 0..60 {
+        let mut g = game(4, Mode::Rivals, 12);
+        g.rng = coalition_core::rng::Rng(seed);
+        (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
+        g.players[0].files = vec![];
+        let look = |g: &mut Game| { g.players[0].orders = vec![o(Act::Probe, 1)]; g.resolve() };
+        look(&mut g);
+        if !g.proof(0, 1) { continue }
+        look(&mut g);
+        if g.players[1].dirt.contains(&("deal", 1)) && g.log.iter().any(|l| l.k == "probe_no" && l.p == Some(0)) {
+            failed += 1;
+            kept += g.proof(0, 1) as i32;
+        }
+    }
+    assert!(failed > 3 && kept == failed, "{kept} of {failed}");
+}
+/// A new case ends the calm bought with the last one: there is something to find again.
+#[test]
+fn a_new_case_can_be_investigated() {
+    let mut g = game(4, Mode::Rivals, 12);
+    (g.players[1].secrets, g.players[1].dirt) = (3, vec![("deal", 1); 3]);
+    g.players[1].peace = 14;
+    assert_eq!(g.found(1), 0);
+    (g.players[2].press, g.players[2].jail) = (true, true);
+    g.players[2].orders = vec![o(Act::Accuse, 1)];
+    g.resolve();
+    assert!(g.players[1].case.is_some() && g.found(1) > 0);
+}

@@ -1714,7 +1714,11 @@ impl Game {
     fn accuse(&mut self, p: usize, why: &'static str, by: Option<u8>) {
         match &mut self.players[p].case {
             Some(c) => (c.step, c.left) = ((c.step + 1).min(3), c.left + (c.step < 3) as i32),
-            None => self.players[p].case = Some(Case { step: 1, left: BURY, why, by, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 }),
+            None => {
+                self.players[p].case = Some(Case { step: 1, left: BURY, why, by, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+                // The quiet weeks bought last time are over.
+                self.players[p].peace = 0;
+            }
         }
         self.trail(p, why, by);
         self.players[p].heat = 0;

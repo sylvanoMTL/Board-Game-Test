@@ -238,7 +238,7 @@ function drawGame() {
   const all = g.max + me.revenge.length;
   const slots = Array.from({ length: all }, (_, i) => {
     const [o, k] = moves[i] ?? [];
-    return o ? `<button class="slot full ${target(o) ? 'aim' : ''} f-${FAMILY[o.a]} ${DARK.includes(o.a) ? 'sin' : ''}" data-do="drop:${k}" title="${T(o.a)} ${target(o)}" aria-label="${T('remove')} ${T(o.a)}" ${plan ? '' : 'disabled'}><span>${icon(alias(o.a, o.t))}<b>${T(alias(o.a, o.t))}</b></span><small>${target(o)}</small></button>` : `<div class="slot ${i >= g.max ? 'eye' : ''}">${i >= g.max ? `${icon('dig')}${T('vendetta')}` : i + 1}</div>`;
+    return o ? `<button class="slot full ${target(o) ? 'aim' : ''} f-${FAMILY[o.a]} ${DARK.includes(o.a) ? 'sin' : ''}" data-do="drop:${k}" title="${T(o.a)} ${target(o)}" aria-label="${T('remove')} ${T(o.a)}" ${plan ? '' : 'disabled'}><span>${icon(alias(o.a, o.t))}<b>${label(o.a, o.t)}</b></span><small>${target(o)}</small></button>` : `<div class="slot ${i >= g.max ? 'eye' : ''}">${i >= g.max ? `${icon('dig')}${T('vendetta')}` : i + 1}</div>`;
   }).join('');
   const ready = t.ready[g.me], left = all - moves.length;
   $('plan').classList.toggle('many', all > 6);
@@ -262,12 +262,13 @@ const debate = (g, bet, act, list = g.debate.map((_, i) => i), ok = () => true) 
 // `good`: is more better for me?
 const echoWhy = ([, why], good) => `<small class="echo">${why.map(([k, n]) => `${T('echo_' + k)} <b class="${n > 0 === !!good ? 'up' : 'down'}">${n > 0 ? '+' : n ? '−' : ''}${Math.abs(n)}</b>`).join(', ')}</small>`;
 // What I know about somebody, then what to do with it, the best first.
-const found = (g, f) => (f.dirt.length ? `<p>${f.week ? T('found_dirt', { n: f.week }) : T('found_before')}</p>${dirtList(f.dirt)}` : f.week ? `<p>${T('found_none', { n: f.week })}</p>` : '')
+const found = (g, f) => (f.dirt.length ? `<p>${f.week ? T('found_dirt', { n: f.week }) : T('found_before')}</p>${dirtList(f.dirt)}` : f.week ? `<p>${T(g.players[f.p].bench ? 'found_case' : 'found_none', { n: f.week })}</p>` : '')
   + f.bones.map(b => `<p>${T('bone_found')} : <b>${T('bone' + b)}</b>. <span class="soft">${f.quiet.includes(b) ? T('found_quiet') : `${T(g.players[f.p].held.includes(b) ? 'held' : 'held_out')}. ${T('found_bone', { x: clash(b).map(x => T('theme' + x)).join(', ') })}`}</span></p>`).join('')
   + (g.players[f.p].held.length || g.players[f.p].fresh ? `<p class="cityline ${g.players[f.p].echo[0] < 75 ? '' : 'nice'}"><b>${T('echo', { n: g.players[f.p].echo[0] })}</b> ${echoWhy(g.players[f.p].echo)}<br><b>${T('voice', { n: g.players[g.me].voice[0] })}</b> ${echoWhy(g.players[g.me].voice, true)}</p>` : '');
 const adviceLine = ([a, why]) => `<li>${a ? `<b>${icon(why === 'judge' ? why : a)} ${T(why === 'judge' ? why : a)}</b> : ` : ''}${T('adv_' + why)}</li>`;
 // How far their case is.
-const court = p => p.court ? `<div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < p.court[0] ? 'past' : k === p.court[0] ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>${p.court[1] ? `<p class="why">${T('found_jail')}</p>` : ''}` : p.file?.dirt.length && !p.proof ? `<p class="soft">${T('found_over')}</p>` : '';
+const steps = n => `<div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < n ? 'past' : k === n ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>`;
+const court = p => p.court || p.bench ? `<p><b>${T('case_now')}</b></p>${steps((p.court || p.bench)[0])}${p.court?.[1] ? `<p class="why">${T('found_jail')}</p>` : ''}` : p.file?.dirt.length && !p.proof ? `<p class="soft">${T('found_over')}</p>` : '';
 // The same in the report of the week, right after a look into somebody's affairs.
 const discoveries = g => {
   const list = g.players.map((p, i) => i).filter(i => i !== g.me && g.log.some(l => l.t === i && /^(probe|check|raid)_|^dig/.test(l.k) && (l.p === g.me || g.players[g.me].deputies.includes(l.p))) && g.players[i].file);
@@ -291,6 +292,8 @@ const plotLine = (g, d) => `<p class="${d.t === g.me ? 'hot' : ''}">${T(d.p === 
 let prey = null;
 // Once the case is with the judge, the proof goes there instead of the police.
 const alias = (a, t) => a === 'raid' && G().players[t]?.bench?.[0] === 3 ? 'judge' : a;
+// Whom to bribe depends on where the case is.
+const label = (a, t) => a === 'lean' && G().players[t]?.bench ? T('lean_to', { x: T('lean' + G().players[t].bench[0]) }) : T(alias(a, t));
 const trail = p => p.trail?.length ? `<p><b>${T('trail')}</b></p><ul class="trail">${p.trail.map(([w, k, by, s]) => `<li><b>${T('trail_week', { n: w })}</b> : ${T('trail_' + k, { p: by === null ? '' : who(by) })} → ${T('court' + s)}</li>`).join('')}</ul>` : '';
 const KIND = { fan: 'fan', smear: 'smear', reveal: 'reveal', probe: 'probe', check: 'probe', raid: 'raid' };
 const mySide = g => [g.me, g.players[g.me].boss, ...g.players[g.me].deputies].filter(p => p !== null);
@@ -366,8 +369,8 @@ function card(a, t = 0, wide = false) {
   const costs = many && list.length ? list.map(x => cost(a, a === 'meeting' ? x * g.debate.length : x)) : [], from = Math.min(...costs), pay = many ? from : t === null ? 0 : a === 'build' && g.districts[t].level > 2 || ['dig', 'probe'].includes(a) && owed(t) ? 0 : cost(real, t), hs = many && a !== 'ally' ? list.map(x => hides(real, x)) : [hides(real, t ?? 0)], h = Math.min(...hs);
   const open_ = open.sub === a, act = many ? `sub:${a}` : ok ? `act:${real}:${t}` : n ? `drop:${g.orders.indexOf(mine[0])}` : '';
   return `<div class="card3 f-${FAMILY[a]} ${n ? 'on' : ''} ${ok || n ? '' : 'no'} ${open_ ? 'open' : ''} ${wide ? 'wide' : ''}"><button data-do="${act || 'none'}" title="${long.replace(/<[^>]*>/g, '')}" ${act ? '' : 'disabled'} ${many ? `aria-expanded="${open_}"` : ''}>
-    ${tile(a === 'ally' ? 'pact' : alias(real, t), FAMILY[a])}<span><b>${T(name)}</b>${why ? `<small class="why">${why}</small>` : ''}${explain || !why ? `<small>${explain ? long || short : short}</small>` : ''}${a === 'clean' ? cleaned() : ''}</span>
-    <em>${!n && ok && FAMILY[a] === 'people' && g.players[t]?.advice[0]?.[0] === a ? `<u class="best">★ ${T('advised')}</u>` : ''}${n ? `<u class="yes">✓${n > 1 ? ` ×${n}` : ''}</u>` : ''}${pay > 0 && pay < 1e6 ? `<u class="gold">${from !== Math.max(...costs) && costs.length ? T('from') + ' ' : ''}${usd(pay)}</u>` : pay === 0 && ['dig', 'probe'].includes(a) ? `<u class="free">${T('duel_free')}</u>` : ''}${h && isFinite(h) ? `<u class="sin">${h < Math.max(...hs) ? T('from') + ' ' : ''}+${h}${icon('secrets')}</u>` : ''}${many ? `<u class="arrow">${open_ ? '▴' : '▾'}</u>` : ''}</em></button>${n && ok && !many ? `<button class="less" data-do="drop:${g.orders.indexOf(mine[0])}" aria-label="${T('remove')} ${T(a)}">−</button>` : ''}</div>${open_ ? `<div class="sub">${subPanel(a, t, list)}</div>` : ''}`;
+    ${tile(a === 'ally' ? 'pact' : alias(real, t), FAMILY[a])}<span><b>${a === 'lean' ? label(a, t) : T(name)}</b>${why ? `<small class="why">${why}</small>` : ''}${explain || !why ? `<small>${explain ? long || short : short}</small>` : ''}${a === 'clean' ? cleaned() : ''}</span>
+    <em>${!n && ok && FAMILY[a] === 'people' && nextBlow(g, t) === a ? `<u class="best">★ ${T('advised')}</u>` : ''}${n ? `<u class="yes">✓${n > 1 ? ` ×${n}` : ''}</u>` : ''}${pay > 0 && pay < 1e6 ? `<u class="gold">${from !== Math.max(...costs) && costs.length ? T('from') + ' ' : ''}${usd(pay)}</u>` : pay === 0 && ['dig', 'probe'].includes(a) ? `<u class="free">${T('duel_free')}</u>` : ''}${h && isFinite(h) ? `<u class="sin">${h < Math.max(...hs) ? T('from') + ' ' : ''}+${h}${icon('secrets')}</u>` : ''}${many ? `<u class="arrow">${open_ ? '▴' : '▾'}</u>` : ''}</em></button>${n && ok && !many ? `<button class="less" data-do="drop:${g.orders.indexOf(mine[0])}" aria-label="${T('remove')} ${T(a)}">−</button>` : ''}</div>${open_ ? `<div class="sub">${subPanel(a, t, list)}</div>` : ''}`;
 }
 // The attacker and their team can be looked into for free.
 const lead = p => G().players[p].boss ?? p, owed = t => G().players[G().me].revenge.some(p => lead(p) === lead(t));
@@ -423,17 +426,17 @@ const PAGE = {
 };
 // One person: what I know, then what I can do.
 function personCard(g, i, on) {
-  const p = g.players[i], me = g.players[g.me], by = myWounds(g).filter(d => d.p === i), mine = myHits(g, i), kinds = new Set(g.orders.filter(o => o.t === i && KIND[o.a]).map(o => KIND[o.a])).size, best = p.advice[0];
+  const p = g.players[i], me = g.players[g.me], by = myWounds(g).filter(d => d.p === i), mine = myHits(g, i), kinds = new Set(g.orders.filter(o => o.t === i && KIND[o.a]).map(o => KIND[o.a])).size, best = p.advice.find(x => x[1] !== 'combo' && (!x[0] || can(x[0], i) || g.orders.some(o => o.a === x[0] && o.t === i)));
   const foe = !p.jail && g.mode !== 'coop' && !(g.mode === 'teams' && p.team === me.team) && i !== me.boss && p.boss !== (me.boss ?? g.me);
   const state = p.boss !== null ? T('deputy', { p: esc(pname(p.boss)) }) : p.struck ? T('struck') : p.jail ? T('jail') : p.press ? T('press') : `${p.exact ? '' : '≈'}${p.votes} ${T(p.votes === 1 ? 'vote' : 'votes')}`;
   const only = a => p.jail ? false : a === 'ally' ? !p.press : ['endorse', 'donate'].includes(a) ? !p.press : a === 'accuse' ? true : p.press ? ['probe', 'raid', 'lean'].includes(a) && foe && (!me.press || me.boss !== null) : foe;
   return `<div class="foe ${on ? 'on' : ''}"><button class="rival" data-do="prey:${i}" aria-expanded="${on}">${portrait(p.look, i, p.press)}<span><b>${esc(p.name)}</b><small>${state}</small></span>${by.length ? `<em>${T('duel_hit', { n: by.length })}</em>` : ''}</button>`
-    + (!on ? '' : (foe && p.boss !== null ? `<p class="cityline">${icon('raid')} ${T('deputy_fall', { p: `<b>${esc(pname(p.boss))}</b>`, n: g.stain })}</p>` : '') + (p.press ? '' : `<p class="facts"><span>${T('faith')} <b>${p.faith} %</b></span><span class="${p.honesty < 65 ? 'hot' : ''}">${T('honesty')} <b>${p.honesty} %</b></span>${p.crew ? `<span>${icon('crew')} <b>${p.crew}</b></span>` : ''}${p.smell === null || p.jail ? '' : `<span class="${p.smell > 1 ? 'hot' : ''}">${T('smell' + p.smell)}</span>`}</p>`)
+    + (!on ? '' : (foe && p.boss !== null ? `<p class="cityline">${icon('raid')} ${T('deputy_fall', { p: `<b>${esc(pname(p.boss))}</b>`, n: g.stain })}</p>` : '') + (p.press ? '' : `<p class="facts"><span>${T('faith')} <b>${p.faith} %</b></span><span class="${p.honesty < 65 ? 'hot' : ''}">${T('honesty')} <b>${p.honesty} %</b></span>${p.crew ? `<span>${icon('crew')} <b>${p.crew}</b></span>` : ''}${p.smell === null || p.jail || p.bench ? '' : `<span class="${p.smell > 1 ? 'hot' : ''}">${T('smell' + p.smell)}</span>`}</p>`)
       + (p.fickle ? `<p class="cityline hot">${T('fickle_x', { n: p.fickle })}</p>` : '')
       + (p.doubts.length ? `<p class="cityline hot">${T('doubts_of')} ${p.doubts.map(d => `<b>${T('theme' + d[0])}</b> (${T(d[2])}, ${T('doubt_until', { n: d[1] })})`).join(', ')}</p>` : '')
       + (p.themes.length ? chips(p.themes) : '') + (p.boss === g.me ? teamCard(i) : '') + (p.ally === null || p.press ? '' : truceLine(g, i)) + (can('break', i) || g.orders.some(o => o.a === 'break' && o.t === i) ? action('break', i) : '') + backers(g, i)
-      + (p.file ? `<div class="file"><b>${icon('probe')} ${T('file')}</b>${found(g, p.file)}${court(p)}${trail(p)}</div>` : p.trail?.length ? `<div class="file">${trail(p)}</div>` : '')
-      + (best && foe ? `<p class="tip"><b>${T('duel_best')} :</b> ${best[0] ? `<b>${T(alias(best[0], i))}.</b> ` : ''}${T('adv_' + best[1])}</p>` : '')
+      + (p.file ? `<div class="file"><b>${icon('probe')} ${T('file')}</b>${found(g, p.file)}${court(p)}${trail(p)}</div>` : p.trail?.length ? `<div class="file">${court(p)}${trail(p)}</div>` : '')
+      + (best && foe ? `<p class="tip"><b>${T('duel_best')} :</b> ${best[0] ? `<b>${label(best[0], i)}.</b> ` : ''}${T('adv_' + best[1])}</p>` : '')
       + (me.waiting && !p.press && me.press && me.boss === null ? action('pact', i) : '') + halves('people', i, only)
       + (kinds ? `<p class="cityline hot"><b>${T('duel_kinds', { n: kinds, k: 2 ** Math.min(3, kinds - 1) })}</b> ${kinds < 4 ? T('duel_more', { k: 2 ** Math.min(3, kinds) }) : ''}</p>` : '')
       + (by.length + mine.length ? `<details><summary>${T('duel_history')}</summary>${by.length ? `<p><b>${T('duel_in')}</b> : ${blows(by)}</p>` : ''}${mine.length ? `<p><b>${T('duel_out')}</b> : ${blows(mine)}</p>` : ''}</details>` : '')) + '</div>';
@@ -455,7 +458,7 @@ const price = (a, t) => cost(a, t) ? `<span class="price">${usd(cost(a, t))}</sp
 const friendly = d => { const g = G(), my = g.players[g.me].boss ?? g.me; return g.districts[d].owner !== null && g.districts[d].owner === g.players[my].ally; };
 const first = (a, t) => {
   const g = G(), p = PERSON.includes(a) && g.players[t];
-  return p && ['probe', 'raid', 'fan', 'check', 'reveal'].includes(a) && g.players[g.players[g.me].boss ?? g.me].ally === t ? 'partner' : p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.unknown ? 'no_bone' : a === 'reveal' && !p.held.length && !p.fresh ? 'need_find' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && !p.proof ? 'need_proof' : a === 'lean' && G().players[G().me].case ? 'own_case' : a === 'lean' && !p.bench ? 'need_case' : a === 'lean' && p.bench[1] >= p.bench[0] - 1 ? 'bought'
+  return p && ['probe', 'raid', 'fan', 'check', 'reveal'].includes(a) && g.players[g.players[g.me].boss ?? g.me].ally === t ? 'partner' : p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.unknown ? 'no_bone' : a === 'reveal' && !p.held.length && !p.fresh ? 'need_find' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && !p.proof ? p.bench ? 'need_proof' + p.bench[0] : 'need_proof' : a === 'lean' && G().players[G().me].case ? 'own_case' : a === 'lean' && !p.bench ? 'need_case' : a === 'lean' && p.bench[1] >= p.bench[0] - 1 ? 'bought'
     : a === 'build' && g.districts[t].level > 2 ? 'built_max' : ['recruit', 'campaign'].includes(a) && friendly(t) ? 'ally_land' : a === 'campaign' && team(t) < g.team ? 'need_team' : '';
 };
 const planFull = () => G().orders.filter(o => !FREE.includes(o.a)).length >= G().max + G().players[G().me].revenge.length;

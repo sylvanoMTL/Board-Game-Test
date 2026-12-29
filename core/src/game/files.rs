@@ -30,10 +30,15 @@ impl Game {
         let mut to = vec![p, self.side(p)];
         to.dedup();
         for q in to {
+            let left = self.players[t].dirt.clone();
             let f = self.file(q, t);
             f.bones.extend(bone);
             if let Some(d) = &dirt {
-                (f.week, f.dirt) = (week, d.clone());
+                // A look that finds nothing does not erase what was found before and still counts.
+                f.dirt.retain(|x| x.0 != "planted" && left.contains(x));
+                if !d.is_empty() || f.dirt.is_empty() {
+                    (f.week, f.dirt) = (week, d.clone());
+                }
             }
         }
     }
@@ -143,6 +148,9 @@ impl Game {
                 else if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
                 else { (Some(Act::Raid), "raid") });
+        } else if q.case.as_ref().map_or(false, |c| c.step > 1) {
+            // Everybody knows that there is something.
+            list.push((Some(Act::Probe), "public"));
         } else if file.map_or(false, |f| f.week > 0 && f.dirt.is_empty() && self.round <= f.week + 3) {
             list.push((None, "nothing"));
         } else {
