@@ -6,7 +6,7 @@
 
 <p align="center"><b>
 <a href="#jouer">▶ Jouer</a> &nbsp;·&nbsp;
-<a href="https://github.com/sylvanoMTL/Board-Game-Test/wiki/Home">📖 Guide illustré</a> &nbsp;·&nbsp;
+<a href="docs/guide/README.md">📖 Guide illustré</a> &nbsp;·&nbsp;
 <a href="README.md">🇬🇧 English</a>
 </b></p>
 
@@ -79,13 +79,13 @@ Du duel rapide en 8 semaines à la grande campagne de 24 : taille de la ville, t
 
 | 📖 Dans le guide | |
 |---|---|
-| [Premiers pas](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Premiers-pas) | Installer, inviter, régler |
-| [Une semaine de campagne](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Une-semaine-de-campagne) | Le plateau, le plan, le bilan |
-| [La ville et ses quartiers](https://github.com/sylvanoMTL/Board-Game-Test/wiki/La-ville-et-ses-quartiers) | Influence, constructions, 36 pouvoirs spéciaux |
-| [Voix et argent](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Voix-et-argent) | Thèmes, meetings, donateurs |
-| [Magouilles et justice](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Magouilles-et-justice) | Squelettes, scandales, police, prison |
-| [Alliances et vote](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Alliances-et-vote) | Adjoints, deux tours, total final |
-| [Conseils et questions](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Conseils-et-questions) | Première partie, plusieurs façons de gagner |
+| [Premiers pas](docs/guide/Premiers-pas.md) | Installer, inviter, régler |
+| [Une semaine de campagne](docs/guide/Une-semaine-de-campagne.md) | Le plateau, le plan, le bilan |
+| [La ville et ses quartiers](docs/guide/La-ville-et-ses-quartiers.md) | Influence, constructions, 36 pouvoirs spéciaux |
+| [Voix et argent](docs/guide/Voix-et-argent.md) | Thèmes, meetings, donateurs |
+| [Magouilles et justice](docs/guide/Magouilles-et-justice.md) | Squelettes, scandales, police, prison |
+| [Alliances et vote](docs/guide/Alliances-et-vote.md) | Adjoints, deux tours, total final |
+| [Conseils et questions](docs/guide/Conseils-et-questions.md) | Première partie, plusieurs façons de gagner |
 
 **Un problème ?** Dans le jeu, cliquez sur **?** puis **Signaler un problème**, et joignez le fichier à un [message](https://github.com/sylvanoMTL/Board-Game-Test/issues). Il contient la version et le déroulement de la partie, sans les noms.
 

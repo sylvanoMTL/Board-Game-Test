@@ -6,7 +6,7 @@
 
 <p align="center"><b>
 <a href="#play">▶ Play</a> &nbsp;·&nbsp;
-<a href="https://github.com/sylvanoMTL/Board-Game-Test/wiki/Home">📖 Illustrated guide</a> &nbsp;·&nbsp;
+<a href="docs/guide/README.md">📖 Illustrated guide</a> &nbsp;·&nbsp;
 <a href="README.fr.md">🇫🇷 Français</a>
 </b></p>
 
@@ -79,13 +79,13 @@ From a quick duel of 8 weeks to a campaign of 24 weeks: city size, time, number 
 
 | 📖 In the guide | |
 |---|---|
-| [Getting started](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Getting-started) | Install, invite, settings |
-| [A week of campaign](https://github.com/sylvanoMTL/Board-Game-Test/wiki/A-week-of-campaign) | The board, the plan, the results |
-| [The city and its districts](https://github.com/sylvanoMTL/Board-Game-Test/wiki/The-city-and-its-districts) | Influence, buildings, 36 special powers |
-| [Votes and money](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Votes-and-money) | Themes, meetings, donors |
-| [Dirty tricks and justice](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Dirty-tricks-and-justice) | Skeletons, scandals, police, jail |
-| [Alliances and the vote](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Alliances-and-the-vote) | Deputies, two rounds, final total |
-| [Tips and questions](https://github.com/sylvanoMTL/Board-Game-Test/wiki/Tips-and-questions) | First game, several ways to win |
+| [Getting started](docs/guide/Getting-started.md) | Install, invite, settings |
+| [A week of campaign](docs/guide/A-week-of-campaign.md) | The board, the plan, the results |
+| [The city and its districts](docs/guide/The-city-and-its-districts.md) | Influence, buildings, 36 special powers |
+| [Votes and money](docs/guide/Votes-and-money.md) | Themes, meetings, donors |
+| [Dirty tricks and justice](docs/guide/Dirty-tricks-and-justice.md) | Skeletons, scandals, police, jail |
+| [Alliances and the vote](docs/guide/Alliances-and-the-vote.md) | Deputies, two rounds, final total |
+| [Tips and questions](docs/guide/Tips-and-questions.md) | First game, several ways to win |
 
 **Found a problem?** In the game, click **?** then **Report a problem**, and attach the file to an [issue](https://github.com/sylvanoMTL/Board-Game-Test/issues). It holds the version and what happened, without the names.
 

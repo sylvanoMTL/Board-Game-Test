@@ -1,0 +1,54 @@
+[← Contents](README.md)
+
+# Getting started
+
+## Install the game
+
+Only one person needs it. The others open a link, on a computer or a phone.
+
+1. Sign in to GitHub (a free account), open the [latest main version](https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and click the first line.
+2. At the bottom of the page, under **Artifacts**, download **Coalition-Windows.exe** or **Coalition-Linux**.
+3. Open the `.zip` file, then double-click the program. The game opens in your browser.
+
+> [!NOTE]
+> Windows may warn about an unknown app, and ask to allow the network. Accept, or your friends cannot join.
+
+<p align="center"><img src="../img/home.en.webp" width="820" alt="Home page"></p>
+
+## Play with friends
+
+Click **Play with friends**. Share the link, or let people scan the QR code: everybody must be on the same internet box, by Wi-Fi or cable.
+
+<p align="center"><img src="../img/room.en.webp" width="820" alt="The room, with the QR code and the settings"></p>
+
+Somebody cannot join? Try another of the addresses shown. The link starts with `http://`: that is normal at home, nothing goes out to the internet.
+
+**From far away**, or if a browser insists on `https`: the game must run on a small server. The repository is ready for [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test) (free plan) and for any host that accepts a `Dockerfile`. Do it once; then everybody uses the same address.
+
+## Settings
+
+| Setting | Choices |
+|---|---|
+| Mode | Everyone for themselves, two teams, or all together against Meridian |
+| Bots | 0 to 31, easy, normal or hard |
+| Length | 8 to 24 weeks |
+| Time per week | 30 to 90 seconds, or no limit |
+| City size | 3 × 3 to 6 × 6 districts |
+| Actions per week | 3 to 8 |
+| To pass the first round | 10% of the votes, as in France, or 25% |
+| Meridian | With or without this company that buys districts |
+| Number of cities | Several linked cities, or one map for up to 32 players |
+
+<p align="center"><img src="../img/crowd.en.webp" width="820" alt="32 candidates on the same map"></p>
+
+## Before the first week
+
+**Choose 3 themes**, in turn. A popular theme brings more, but its votes are shared.
+
+<p align="center"><img src="../img/themes.en.webp" width="420" alt="Choosing the themes"></p>
+
+**Choose 3 skeletons** for your closet. The bigger the story, the more money it brought you… and the more votes it costs if a rival finds it.
+
+<p align="center"><img src="../img/closet.en.webp" width="760" alt="Choosing the skeletons"></p>
+
+➡️ Next: [a week of campaign](A-week-of-campaign.md)
