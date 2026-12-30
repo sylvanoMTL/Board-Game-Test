@@ -65,7 +65,7 @@ Two rounds, as in French cities. Voters of those who are out choose the closest 
 
 **Only one person downloads the game.** The others open the link, on a computer or a phone, on the same Wi-Fi or cable. To play from far away, it runs on a small server:
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Magouilles-et-Chatiments)
 
 <p align="center"><img src="docs/img/phones.en.webp" width="760" alt="The game on a phone"></p>
 

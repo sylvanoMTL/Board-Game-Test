@@ -23,7 +23,7 @@ Click **Play with friends**. Share the link, or let people scan the QR code: eve
 
 Somebody cannot join? Try another of the addresses shown. The link starts with `http://`: that is normal at home, nothing goes out to the internet.
 
-**From far away**, or if a browser insists on `https`: the game must run on a small server. The repository is ready for [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test) (free plan) and for any host that accepts a `Dockerfile`. Do it once; then everybody uses the same address.
+**From far away**, or if a browser insists on `https`: the game must run on a small server. The repository is ready for [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Magouilles-et-Chatiments) (free plan) and for any host that accepts a `Dockerfile`. Do it once; then everybody uses the same address.
 
 ## Settings
 

@@ -65,7 +65,7 @@ Deux tours, comme en France. Les électeurs des éliminés choisissent les idée
 
 **Une seule personne télécharge le jeu.** Les autres ouvrent le lien, sur ordinateur ou sur téléphone, avec la même box. Pour jouer à distance, il tourne sur un petit serveur :
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Magouilles-et-Chatiments)
 
 <p align="center"><img src="docs/img/phones.fr.webp" width="760" alt="Le jeu sur téléphone"></p>
 

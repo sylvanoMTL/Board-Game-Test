@@ -23,7 +23,7 @@ Cliquez sur **Jouer entre amis**. Partagez le lien, ou faites scanner le QR code
 
 Quelqu’un n’y arrive pas ? Essayez une autre des adresses affichées. Le lien commence par `http://` : c’est normal à la maison, rien ne sort sur internet.
 
-**À distance**, ou si un navigateur exige `https` : le jeu doit tourner sur un petit serveur. Le dépôt est prêt pour [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Board-Game-Test) (offre gratuite) et pour tout hébergeur qui accepte un `Dockerfile`. C’est à faire une fois ; ensuite, tout le monde utilise la même adresse.
+**À distance**, ou si un navigateur exige `https` : le jeu doit tourner sur un petit serveur. Le dépôt est prêt pour [Render](https://render.com/deploy?repo=https://github.com/sylvanoMTL/Magouilles-et-Chatiments) (offre gratuite) et pour tout hébergeur qui accepte un `Dockerfile`. C’est à faire une fois ; ensuite, tout le monde utilise la même adresse.
 
 ## Les réglages
 
