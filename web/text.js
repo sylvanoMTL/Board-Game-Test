@@ -453,6 +453,7 @@ const TEXT = {
   serve: ['Help the city', 'Aider la ville'],
   serve_x: ['Pay to solve the crisis together. If enough players do: +3 votes for you.', 'Payez pour résoudre la crise ensemble. Si assez de joueurs le font : +3 voix pour vous.'],
   relief: ['A big gift to the city', 'Un grand don à la ville'], relief_x: ['Everybody will know it. You win votes and credibility for what your gift really repairs.', 'Tout le monde le saura. Vous gagnez des voix et de la crédibilité selon ce que votre don répare vraiment.'],
+  relief_faith: ['credibility +{n}', 'crédibilité +{n}'], relief_enough: ['No need: a smaller gift repairs everything', 'Inutile : un plus petit don répare déjà tout'],
   relief_gain: ['health +{n}%', 'santé +{n} %'], relief_help: ['and {k} points of help', 'et {k} points d’aide'], relief_full: ['The city is in perfect health', 'La ville est en pleine forme'],
   r_relief: ['{p} makes a big gift to the city: health +{n}%', '{p} fait un grand don à la ville : santé +{n} %'], c_relief: ['gifts', 'dons'],
   serve_y: ['No crisis now: the city gets healthier, +2 votes for you. At 0 health it goes bankrupt.', 'Pas de crise : la ville va mieux, +2 voix pour vous. À 0 de santé, elle fait faillite.'],

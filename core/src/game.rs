@@ -531,6 +531,8 @@ const RELIEF: [(i32, i32); 3] = [(10, 2), (20, 5), (30, 10)];
 const RESCUE: i32 = 6;
 /// Votes for each point of health repaired by a gift.
 const THANKS: i32 = 2;
+/// Credibility for a gift, and again for each point of health repaired.
+const PRAISE: i32 = 2;
 /// Weeks before the same company gives again.
 const DONOR_REST: u32 = 5;
 /// Legal gift of the people of a district to whoever leads it, for each size of its buildings.
@@ -1152,7 +1154,8 @@ impl Game {
             Act::Expert => !twice && self.round >= me.expert,
             Act::Agent => !twice && self.round >= me.agent && self.mode != Mode::Coop,
             Act::Posters => !twice && t < POSTERS.len(),
-            Act::Relief => !twice && t < RELIEF.len() && (self.city < MAX_CITY || self.need() > 0),
+            // In a crisis, more money is more help. Without one, no gift larger than what is broken.
+            Act::Relief => !twice && t < RELIEF.len() && (self.need() > 0 || self.city + if t > 0 { RELIEF[t - 1].1 } else { 0 } < MAX_CITY),
             Act::Propaganda | Act::Foreign => !twice,
             Act::Donor => district && same == 0 && self.districts[t].owner == Some(p as u8) && self.round >= self.districts[t].rest,
             // Only somebody with power there can give them a contract.
@@ -2631,7 +2634,7 @@ impl Game {
             let part = (RELIEF[t].1 * done + asked / 2) / asked;
             self.players[p].votes += self.reach(THANKS * part);
             self.players[p].served += 1;
-            self.believe(p, 2 + 2 * part);
+            self.believe(p, PRAISE * (1 + part));
             self.say("relief", Some(p), None, 100 * part / MAX_CITY);
         }
         for (p, _) in with(Act::Export) {
@@ -3378,7 +3381,7 @@ impl Game {
             "strings": STRINGS, "guess": self.guess, "debate": (0..THEMES).map(|t| self.seen(t)).collect::<Vec<_>>(), "tied": self.players[me].themes.iter().filter(|&&t| self.tied(me, t)).collect::<Vec<_>>(), "caught": CAUGHT, "gift": GIFT, "doubt": DOUBT, "jackpot": JACKPOT,
             "expert": q.expert.saturating_sub(self.round) + foresee as u32, "trend": if foresee { self.aim.iter().zip(&self.debate).map(|(a, d)| (a - d > 12) as i32 - (a - d < -12) as i32).collect() } else { vec![] }, "boom": self.boom.first().filter(|_| foresee), "shone": self.shone,
             "agent": q.agent.saturating_sub(self.round) + (self.round <= q.agent) as u32, "deeds": deeds, "plotting": plots.len(), "plots": if spy { plots } else { vec![] },
-            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS + self.has(self.side(me), GARDENS) as i32, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
+            "halls": (0..3).map(|t| (HALLS[t].1, HALLS[t].2)).collect::<Vec<_>>(), "topics": topics, "attract": ATTRACT, "give_up": GIVE_UP, "team": TEAM, "recruits": RECRUITS + self.has(self.side(me), GARDENS) as i32, "per_vote": PER_VOTE, "per_pay": PER_PAY, "reserve": RESERVE * self.actions as i32, "idle": IDLE, "relief": RELIEF.map(|x| 100 * x.1 / MAX_CITY), "rescue": RESCUE, "praise": RELIEF.map(|x| PRAISE * (1 + x.1.min(MAX_CITY - self.city))), "thanks": self.reach(THANKS), "leader": LEADER / 10, "crew_why": self.crew_why[me],
             "gain": (0..self.districts.len()).map(|d| self.gain(team, d) / 10).collect::<Vec<_>>(), "pays": (0..self.districts.len()).map(|d| self.pays(d)).collect::<Vec<_>>(),
             "desk": self.desk(me),
             "rates": (0..self.players.len()).map(|t| self.transfer(me, t)).collect::<Vec<_>>(),

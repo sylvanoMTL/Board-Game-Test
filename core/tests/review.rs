@@ -525,3 +525,15 @@ fn a_false_rumour_has_a_fixed_price() {
         assert_eq!(lost.iter().sum::<i32>(), -(weeks as i32));
     }
 }
+
+/// No money wasted: a gift larger than what is broken is not proposed, except in a crisis.
+#[test]
+fn a_gift_fits_what_is_broken() {
+    let mut g = game(5, Mode::Rivals, 6);
+    g.players[0].money = 100;
+    for (city, sizes) in [(4, 3), (7, 2), (8, 1), (10, 0)] {
+        g.city = city;
+        assert!(g.need() == 0);
+        assert_eq!((0..3).filter(|&t| g.allowed(0, &[], o(Act::Relief, t), false)).count(), sizes, "health {city}");
+    }
+}
