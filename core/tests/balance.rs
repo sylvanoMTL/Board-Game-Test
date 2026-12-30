@@ -1,6 +1,6 @@
 //! Bots play many games: checks the rules hold and prints the balance.
 //! See the figures with: cargo test --release -- --nocapture
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 use std::collections::BTreeMap;
 
 fn play(n: usize, mode: Mode, rounds: u32, size: usize, seed: u64) -> (Game, usize) {

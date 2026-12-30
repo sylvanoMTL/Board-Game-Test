@@ -1,6 +1,6 @@
 //! An inspector: many games between bots and wild players, who try anything the game allows.
 //! After each week, what everybody sees has to make sense.
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -257,7 +257,7 @@ fn play(seed: u64, all: &mut Notes) -> u32 {
     weeks
 }
 
-/// More games: GAMES=20000 FROM=1000 cargo test --release -p coalition-core --test logic -- --nocapture
+/// More games: GAMES=20000 FROM=1000 cargo test --release -p magouilles-core --test logic -- --nocapture
 #[test]
 fn everything_makes_sense() {
     let read = |k: &str, or: u64| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(or);

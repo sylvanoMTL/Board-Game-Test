@@ -1,6 +1,6 @@
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 // Is one district critical? Give it to the same candidate all along, and count the wins.
-// cargo test --release -p coalition-core --test places -- --ignored --nocapture
+// cargo test --release -p magouilles-core --test places -- --ignored --nocapture
 // MODE: tricks (the rivals attack a lot), hunter (the candidate does), rival (a rival holds the place). GAMES: how many. FROM: first district.
 fn run(hold: Option<usize>, mode: &str, c: u64, games: u64) -> [i32; 5] {
     let mut r = [0; 5];

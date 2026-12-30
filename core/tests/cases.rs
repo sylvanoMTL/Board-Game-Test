@@ -1,5 +1,5 @@
 //! Plays whole games and checks that nothing about a case is forgotten, or kept too long.
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 
 #[test]
 fn cases_and_files_stay_in_step() {

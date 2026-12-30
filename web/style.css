@@ -378,3 +378,5 @@ a.button { padding: 6px 10px; border-radius: 10px; background: #f1ecdf; text-dec
 .foe:has(> .bench) { grid-template-columns: 1fr auto; align-items: center; } .foe:has(> .bench) > :not(.rival, .bench) { grid-column: 1 / -1; }
 .bench { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 10px; background: #dce7fb; color: #1d3f8f; text-align: start; } .bench.judge { background: #e9e1f7; color: #4c2f80; }
 .bench .ico { width: 22px; height: 22px; } .bench b, .bench small { display: block; font-size: 13px; line-height: 1.2; } .look { outline: 3px solid #f2b01e; border-radius: 14px; }
+/* The whole name of the game when there is room, two letters otherwise. */
+#top .brief { display: none; } @media (max-width: 1360px) { #top .full { display: none; } #top .brief { display: inline; } }

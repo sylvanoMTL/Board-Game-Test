@@ -18,6 +18,7 @@ jobs:
           sed -i -E "s#\]\(README\.md\)#](https://github.com/$GITHUB_REPOSITORY/wiki)#g
             s#\]\(([A-Za-z-]+)\.md\)#](https://github.com/$GITHUB_REPOSITORY/wiki/\1)#g
             s#\"\.\./img/#\"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/img/#g
+            s#\]\(\.\./\.\./\.\./\.\./#](https://github.com/$GITHUB_REPOSITORY/#g
             /^# /d" docs/guide/*.md
           cp docs/guide/*.md wiki/
           mv wiki/README.md wiki/Home.md

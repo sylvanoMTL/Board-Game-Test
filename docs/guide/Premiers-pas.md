@@ -6,8 +6,8 @@
 
 Une seule personne en a besoin. Les autres ouvrent un lien, sur ordinateur ou sur téléphone.
 
-1. Connectez-vous à GitHub (compte gratuit), ouvrez la [dernière version principale](https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) et cliquez sur la première ligne.
-2. En bas de la page, sous **Artifacts**, téléchargez **Coalition-Windows.exe** ou **Coalition-Linux**.
+1. Connectez-vous à GitHub (compte gratuit), ouvrez la [dernière version principale](../../../../actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) et cliquez sur la première ligne.
+2. En bas de la page, sous **Artifacts**, téléchargez **Magouilles-et-Chatiments-Windows.exe** ou **Magouilles-et-Chatiments-Linux**.
 3. Ouvrez le fichier `.zip` téléchargé, puis double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
 
 > [!NOTE]

@@ -36,6 +36,6 @@
 
 **A friend cannot join.** Same internet box for all, network allowed in Windows, and try another of the addresses shown.
 
-**Where are my games?** In the folder `Coalition-parties`, next to the program. Nothing is sent, and there are no names inside.
+**Where are my games?** In the folder `Magouilles-parties`, next to the program. Nothing is sent, and there are no names inside.
 
-**I found a problem.** Click **?**, then **Report a problem**: a file is saved with what is on the screen and the version number. Attach it to a [message here](https://github.com/sylvanoMTL/Board-Game-Test/issues).
+**I found a problem.** Click **?**, then **Report a problem**: a file is saved with what is on the screen and the version number. Attach it to a [message here](../../../../issues).

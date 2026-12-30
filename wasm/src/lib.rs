@@ -1,6 +1,6 @@
 //! The same hub inside the browser: play against bots without any server.
 //! JavaScript writes a message in memory, calls `receive`, then reads `poll`.
-use coalition_core::hub::Hub;
+use magouilles_core::hub::Hub;
 use std::cell::RefCell;
 
 thread_local! {

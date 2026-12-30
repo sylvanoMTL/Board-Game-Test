@@ -91,34 +91,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "coalition"
-version = "0.1.0"
-dependencies = [
- "axum",
- "coalition-core",
- "futures-util",
- "if-addrs",
- "qrcode",
- "serde",
- "tokio",
-]
-
-[[package]]
-name = "coalition-core"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "coalition-wasm"
-version = "0.1.0"
-dependencies = [
- "coalition-core",
-]
-
-[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -333,6 +305,34 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "magouilles"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "if-addrs",
+ "magouilles-core",
+ "qrcode",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "magouilles-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "magouilles-wasm"
+version = "0.1.0"
+dependencies = [
+ "magouilles-core",
+]
 
 [[package]]
 name = "matchit"

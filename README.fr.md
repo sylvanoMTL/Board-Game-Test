@@ -1,7 +1,7 @@
-<p align="center"><img src="docs/img/banner.fr.webp" width="100%" alt="Coalition : gagnez la ville, faites des alliés, surveillez vos arrières"></p>
+<p align="center"><img src="docs/img/banner.fr.webp" width="100%" alt="Magouilles et Châtiments : ma ville, mon siège, mon argent !"></p>
 
 <p align="center">
-<a href="https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml"><img src="https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
+<a href="../../actions/workflows/build.yml"><img src="../../actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
 </p>
 
 <p align="center"><b>
@@ -10,7 +10,7 @@
 <a href="README.md">🇬🇧 English</a>
 </b></p>
 
-<p align="center">Un jeu de stratégie sur la politique d’une ville, de <b>1 à 32 joueurs</b> sur la même carte.<br>Tout le monde joue en même temps. Aucune violence, mais beaucoup de mauvaise foi.</p>
+<p align="center"><b>Magouilles et Châtiments</b> (<i>Bribe and Punishment</i> en anglais) est un jeu de stratégie sur la politique d’une ville, de <b>1 à 32 joueurs</b>.<br>Tout le monde joue en même temps. Aucune violence, mais beaucoup de mauvaise foi.</p>
 
 <p align="center"><img src="docs/img/city.fr.webp" width="760" alt="Une campagne, semaine après semaine"><br>
 <sub>Une campagne entière : les couleurs montrent qui dirige chaque quartier.</sub></p>
@@ -57,7 +57,7 @@ Deux tours, comme en France. Les électeurs des éliminés choisissent les idée
 
 ## Jouer
 
-1. Ouvrez la [dernière version](https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), cliquez sur la première ligne, puis téléchargez **Coalition-Windows.exe** ou **Coalition-Linux** en bas de la page. *(GitHub demande de se connecter : le compte est gratuit.)*
+1. Ouvrez la [dernière version](../../actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), cliquez sur la première ligne, puis téléchargez **Magouilles-et-Chatiments-Windows.exe** ou **Magouilles-et-Chatiments-Linux** en bas de la page. *(GitHub demande de se connecter : le compte est gratuit.)*
 2. Ouvrez le fichier `.zip` et double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
 3. Cliquez sur **Jouer entre amis** et faites scanner le QR code. Ou jouez seul·e, contre 31 robots au plus.
 
@@ -87,7 +87,7 @@ Du duel rapide en 8 semaines à la grande campagne de 24 : taille de la ville, t
 | [Alliances et vote](docs/guide/Alliances-et-vote.md) | Adjoints, deux tours, total final |
 | [Conseils et questions](docs/guide/Conseils-et-questions.md) | Première partie, plusieurs façons de gagner |
 
-**Un problème ?** Dans le jeu, cliquez sur **?** puis **Signaler un problème**, et joignez le fichier à un [message](https://github.com/sylvanoMTL/Board-Game-Test/issues). Il contient la version et le déroulement de la partie, sans les noms.
+**Un problème ?** Dans le jeu, cliquez sur **?** puis **Signaler un problème**, et joignez le fichier à un [message](../../issues). Il contient la version et le déroulement de la partie, sans les noms.
 
 <details><summary><b>Pour les développeurs</b></summary>
 

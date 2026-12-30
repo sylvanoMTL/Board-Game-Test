@@ -1,4 +1,4 @@
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 
 fn city(n: usize, seed: u64) -> Game {
     let people: Vec<_> = (0..n).map(|i| (format!("P{i}"), 0)).collect();

@@ -13,12 +13,12 @@ jobs:
         os: ${{ fromJSON(github.ref_type == 'tag' && '["windows-latest", "ubuntu-latest", "macos-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
-      FILE: ${{ matrix.os == 'windows-latest' && 'coalition.exe' || 'coalition' }}
-      NAME: ${{ matrix.os == 'windows-latest' && 'Coalition-Windows.exe' || matrix.os == 'macos-latest' && 'Coalition-macOS' || 'Coalition-Linux' }}
+      FILE: ${{ matrix.os == 'windows-latest' && 'magouilles.exe' || 'magouilles' }}
+      NAME: ${{ matrix.os == 'windows-latest' && 'Magouilles-et-Chatiments-Windows.exe' || matrix.os == 'macos-latest' && 'Magouilles-et-Chatiments-macOS' || 'Magouilles-et-Chatiments-Linux' }}
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --release -p coalition-core
-      - run: cargo build --release -p coalition
+      - run: cargo test --release -p magouilles-core
+      - run: cargo build --release -p magouilles
       - shell: bash
         run: cp "target/release/$FILE" "$NAME"
       - uses: actions/upload-artifact@v4
@@ -33,8 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t coalition .
+      - run: docker build -t magouilles .
       - run: |
-          docker run -d -p 8080:8080 coalition
+          docker run -d -p 8080:8080 magouilles
           sleep 2
-          curl -fs localhost:8080 | grep -q Coalition
+          curl -fs localhost:8080 | grep -q Magouilles

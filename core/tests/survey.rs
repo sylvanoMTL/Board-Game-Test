@@ -1,8 +1,8 @@
 //! What is each action worth? Many games with the settings of the menu, where each bot loves or refuses
 //! one action, drawn at random. A measure, not a check:
-//! GAMES=10000 cargo test --release -p coalition-core --test survey -- --ignored --nocapture
+//! GAMES=10000 cargo test --release -p magouilles-core --test survey -- --ignored --nocapture
 //! To look closer: ACTS=Recruit,Posters PLAYERS=4
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 use std::collections::BTreeMap;
 
 const TRIED: [Act; 36] = [

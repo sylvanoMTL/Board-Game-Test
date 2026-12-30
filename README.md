@@ -1,7 +1,7 @@
-<p align="center"><img src="docs/img/banner.en.webp" width="100%" alt="Coalition: win the city, make allies, watch your back"></p>
+<p align="center"><img src="docs/img/banner.en.webp" width="100%" alt="Bribe and Punishment: my city, my seat, my money!"></p>
 
 <p align="center">
-<a href="https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml"><img src="https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
+<a href="../../actions/workflows/build.yml"><img src="../../actions/workflows/build.yml/badge.svg?branch=main" alt="build"></a>
 </p>
 
 <p align="center"><b>
@@ -10,7 +10,7 @@
 <a href="README.fr.md">🇫🇷 Français</a>
 </b></p>
 
-<p align="center">A strategy board game about city politics, for <b>1 to 32 players</b> on one map.<br>Everybody plays at the same time. No violence, but plenty of bad faith.</p>
+<p align="center"><b>Bribe and Punishment</b> (<i>Magouilles et Châtiments</i> in French) is a strategy board game about city politics, for <b>1 to 32 players</b>.<br>Everybody plays at the same time. No violence, but plenty of bad faith.</p>
 
 <p align="center"><img src="docs/img/city.en.webp" width="760" alt="One campaign, week after week"><br>
 <sub>A whole campaign: the colours show who leads each district.</sub></p>
@@ -57,7 +57,7 @@ Two rounds, as in French cities. Voters of those who are out choose the closest 
 
 ## Play
 
-1. Open the [latest version](https://github.com/sylvanoMTL/Board-Game-Test/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), click the first line, then download **Coalition-Windows.exe** or **Coalition-Linux** at the bottom of the page. *(GitHub asks you to sign in: the account is free.)*
+1. Open the [latest version](../../actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), click the first line, then download **Magouilles-et-Chatiments-Windows.exe** or **Magouilles-et-Chatiments-Linux** at the bottom of the page. *(GitHub asks you to sign in: the account is free.)*
 2. Open the `.zip` file and double-click the program. The game opens in your browser.
 3. Click **Play with friends** and let them scan the QR code. Or play alone against up to 31 bots.
 
@@ -87,7 +87,7 @@ From a quick duel of 8 weeks to a campaign of 24 weeks: city size, time, number 
 | [Alliances and the vote](docs/guide/Alliances-and-the-vote.md) | Deputies, two rounds, final total |
 | [Tips and questions](docs/guide/Tips-and-questions.md) | First game, several ways to win |
 
-**Found a problem?** In the game, click **?** then **Report a problem**, and attach the file to an [issue](https://github.com/sylvanoMTL/Board-Game-Test/issues). It holds the version and what happened, without the names.
+**Found a problem?** In the game, click **?** then **Report a problem**, and attach the file to an [issue](../../issues). It holds the version and what happened, without the names.
 
 <details><summary><b>For developers</b></summary>
 

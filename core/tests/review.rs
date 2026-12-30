@@ -1,5 +1,5 @@
 //! One check for each incoherence found while playing or reading the rules.
-use coalition_core::{game::*, hub::Hub};
+use magouilles_core::{game::*, hub::Hub};
 use serde_json::{json, Value};
 
 fn game(n: usize, mode: Mode, round: u32) -> Game {
@@ -422,7 +422,7 @@ fn a_failed_look_keeps_the_proof() {
     let (mut kept, mut failed) = (0, 0);
     for seed in 0..60 {
         let mut g = game(4, Mode::Rivals, 12);
-        g.rng = coalition_core::rng::Rng(seed);
+        g.rng = magouilles_core::rng::Rng(seed);
         (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
         g.players[0].files = vec![];
         let look = |g: &mut Game| { g.players[0].orders = vec![o(Act::Probe, 1)]; g.resolve() };

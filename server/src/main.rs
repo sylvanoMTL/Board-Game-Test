@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use coalition_core::hub::{Hub, VERSION};
+use magouilles_core::hub::{Hub, VERSION};
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::HashMap,
@@ -65,7 +65,7 @@ fn lan(port: u16) -> Vec<String> {
 
 /// The games played are kept in a folder next to the program, one file each.
 fn folder() -> PathBuf {
-    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default().join("Coalition-parties")
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default().join("Magouilles-parties")
 }
 /// File names, the last game first: 0012_Port-Clair_cf5fe02.json
 fn games() -> Vec<String> {
@@ -156,7 +156,9 @@ async fn main() {
             return open_browser("http://localhost:8080");
         }
     };
-    println!("\n  COALITION\n");
+    // The games played before the new name of the program.
+    if !folder().exists() { let _ = std::fs::rename(folder().with_file_name("Coalition-parties"), folder()); }
+    println!("\n  MAGOUILLES ET CHÂTIMENTS / BRIBE AND PUNISHMENT\n");
     println!("  You / Vous          : http://localhost:{}", port.unwrap_or(8080));
     for link in lan(port.unwrap_or(8080)) {
         println!("  Same network / Même box : {link}");

@@ -2,10 +2,10 @@
 # Builds dist/index.html: the whole game in one file, to play alone against bots.
 set -e
 cd "$(dirname "$0")"
-cargo build --release -p coalition-wasm --target wasm32-unknown-unknown
+cargo build --release -p magouilles-wasm --target wasm32-unknown-unknown
 python3 - <<'PY'
 import base64, os
-wasm = base64.b64encode(open("target/wasm32-unknown-unknown/release/coalition_wasm.wasm", "rb").read()).decode()
+wasm = base64.b64encode(open("target/wasm32-unknown-unknown/release/magouilles_wasm.wasm", "rb").read()).decode()
 read = lambda f: open("web/" + f, encoding="utf-8").read()
 page = read("index.html").replace('<link rel="stylesheet" href="style.css">', "<style>" + read("style.css") + "</style>")
 page = page.replace('<script src="text.js"></script>', f'<script>window.WASM="{wasm}"</script><script src="text.js"></script>')

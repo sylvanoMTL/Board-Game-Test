@@ -1,4 +1,4 @@
-use coalition_core::hub::Hub;
+use magouilles_core::hub::Hub;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="../img/banner.fr.webp" width="1000" alt="Coalition"></p>
+<p align="center"><img src="../img/banner.fr.webp" width="1000" alt="Magouilles et Châtiments / Bribe and Punishment"></p>
 
 <table><tr><td width="50%" valign="top">
 

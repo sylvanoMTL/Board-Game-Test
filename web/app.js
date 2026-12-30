@@ -49,7 +49,7 @@ function keepLog(log) {
   if (logTo === 'report') return sendReport(log);
   const text = JSON.stringify(log);
   if (logTo === 'copy') return navigator.clipboard.writeText(text).then(() => toast(T('log_copied')), () => toast(T('log_no')));
-  keepFile('coalition', log.version, text);
+  keepFile('magouilles', log.version, text);
 }
 function keepFile(what, version, text) {
   const name = `${what}-${version.replace(/[^\w+]+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(/\W/g, '')}.json`;
@@ -150,7 +150,7 @@ const who = i => `<span class="who" style="--c:${G().players[i]?.press ? PRESS_C
 
 // ---- Screens ----
 function draw() {
-  document.documentElement.lang = LANGS[lang];
+  document.documentElement.lang = LANGS[lang]; document.title = T('title');
   const t = S?.table;
   document.body.classList.toggle('playing', !!t);
   drawTop();
@@ -169,14 +169,14 @@ function drawTop() {
     mid = `<span class="stat">${esc(t.city)}<small class="keep">${T('round', { n: `${g.round}/${g.rounds}` })}</small></span>${need}
       <button class="stat city" data-do="page:city" aria-label="${T('city')} ${g.city}/10">${icon('city')}<small>${T('city_short')}</small><span class="hearts ${cityMood(g)}">${'<i class="on"></i>'.repeat(Math.max(0, g.city))}${'<i></i>'.repeat(10 - Math.max(0, g.city))}</span><b class="health ${cityMood(g)}">${10 * Math.max(0, g.city)}%</b></button>`;
   }
-  put('top', `<span class="logo">Coalition</span>${mid}<span class="grow"></span>
+  put('top', `<span class="logo">${t ? `<span class="full">${T('title')}</span><span class="brief">${T('title_short')}</span>` : T('title')}</span>${mid}<span class="grow"></span>
     ${t ? btn('say', icon('say'), '" aria-label="' + T('say_title')) + btn('mute', icon(muted ? 'mute' : 'sound'), '" aria-label="' + T('sound')) : ''}
     ${btn('help', icon('help'), '" aria-label="' + T('how'))}${btn('lang', LANGS[1 - lang].toUpperCase())}${S ? btn('leave', `<span class="wide">${T('leave')}</span><span class="thin">✕</span>`, '" aria-label="' + T('leave')) : ''}`);
 }
 
 function drawHome() {
   const invited = room || location.hash.slice(1);
-  put('main', `<div class="home"><div><h1>Coalition</h1><p class="tag">${T('tagline')}</p>${heroCity()}</div>
+  put('main', `<div class="home"><div><h1>${T('title')}</h1><p class="tag">${T('tagline')}</p>${heroCity()}</div>
     <div class="card panel"><div class="me">${btn('look', portrait(look, look % 8), '" aria-label="' + T('change_look'))}
       <label>${T('your_name')}<input id="name" maxlength="14" autocomplete="nickname" value="${esc(name)}"></label></div>
     ${invited && !LOCAL ? btn('join', `${T('join')} ${esc(invited)}`, 'go') + `<input id="code" type="hidden" value="${esc(invited)}">` : ''}
@@ -209,7 +209,7 @@ function drawLobby() {
     ${s.mode === 'coop' ? '' : `<label>Meridian${pickOne('corp', [[1, T('corp_on')], [0, T('corp_off')]])}</label>`}
     ${s.mode === 'rivals' ? `<label>${T('threshold')}${pickOne('qualify', [[10, T('threshold10')], [25, T('threshold25')]])}</label>` : ''}
     <label>${T('tables')}${pickOne('tables', [[0, T('auto')], ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n])])}</label></div>
-    <p class="soft version">Coalition ${S.version}</p><p class="soft">${s.secs ? T('about_min', { n: Math.ceil(s.rounds * (s.secs + 12) / 60) }) + '. ' : ''}${T('tables_note')}</p>
+    <p class="soft version">${T('title')} ${S.version}</p><p class="soft">${s.secs ? T('about_min', { n: Math.ceil(s.rounds * (s.secs + 12) / 60) }) + '. ' : ''}${T('tables_note')}</p>
     ${host ? btn('start', T('start'), 'go', total < 2) : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}</div></div>`);
 }
 
@@ -867,10 +867,10 @@ function gamesSheet() {
 function gameSheet(n, g) {
   const people = g.seats.map((s, i) => i).filter(i => g.seats[i] === 'person'), top = w => Math.max(...w.players.map(p => p.votes));
   const did = l => [...new Set(l.map(o => o[0]))].map(a => { const k = l.filter(o => o[0] === a).length; return T(PLEAS.includes(a) ? 'plea_' + a : a) + (k > 1 ? ` ×${k}` : ''); }).join(', ');
-  $('help').innerHTML = `<h2>${gameName(n)}</h2><p class="soft">Coalition ${esc(g.version)}. ${T('players_n', { n: g.seats.length })}, ${T('weeks_n', { n: g.settings.rounds })}.</p>${people.map((i, k) => `${people.length > 1 ? `<h3>${T('person_n', { n: k + 1 })}</h3>` : ''}<p>${g.end ? T(g.end.firsts.includes(i) ? 'game_won' : g.end.winners.includes(i) ? 'game_with' : 'game_lost') : T('game_open')}</p>
+  $('help').innerHTML = `<h2>${gameName(n)}</h2><p class="soft">${T('title')} ${esc(g.version)}. ${T('players_n', { n: g.seats.length })}, ${T('weeks_n', { n: g.settings.rounds })}.</p>${people.map((i, k) => `${people.length > 1 ? `<h3>${T('person_n', { n: k + 1 })}</h3>` : ''}<p>${g.end ? T(g.end.firsts.includes(i) ? 'game_won' : g.end.winners.includes(i) ? 'game_with' : 'game_lost') : T('game_open')}</p>
     <table class="score weeks"><tr>${['col_week', 'row_votes', 'col_best', 'col_money', 'row_secrets', 'col_acts'].map(c => `<th>${T(c)}</th>`).join('')}</tr>${g.weeks.map(w => { const p = w.players[i]; return `<tr><td>${w.week}</td><td>${p.votes}</td><td>${top(w)}</td><td>${usd(p.money)}</td><td>${p.secrets + (p.bones?.length ?? 0)}</td><td>${did(p.orders)}</td></tr>`; }).join('')}</table>`).join('')}<div class="row">${btn('games', T('to_games'))}${btn('okhelp', 'OK', 'go')}</div>`;
 }
-const logBox = () => `<div class="logbox"><p class="soft">${T('log_x')} Coalition ${S.version}</p><div class="row">${btn('log:save', T('log_save'))}${btn('log:copy', T('log_copy'))}</div></div>`;
+const logBox = () => `<div class="logbox"><p class="soft">${T('log_x')} ${T('title')} ${S.version}</p><div class="row">${btn('log:save', T('log_save'))}${btn('log:copy', T('log_copy'))}</div></div>`;
 
 function hear(s) {
   const p = document.createElement('p'), v = { t: s.t === null ? '' : esc(pname(s.t)) };

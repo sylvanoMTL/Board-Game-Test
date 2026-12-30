@@ -1,5 +1,5 @@
 [package]
-name = "coalition-wasm"
+name = "magouilles-wasm"
 version = "0.1.0"
 edition = "2021"
 
@@ -7,4 +7,4 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-coalition-core = { path = "../core" }
+magouilles-core = { path = "../core" }

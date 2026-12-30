@@ -1,5 +1,5 @@
 //! How many candidates are still in the race, week after week, and why the others left. A measure, not a check.
-use coalition_core::{bot, game::*, rng::Rng};
+use magouilles_core::{bot, game::*, rng::Rng};
 use std::collections::BTreeMap;
 
 #[test]

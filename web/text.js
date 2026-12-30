@@ -3,7 +3,8 @@
 const LANGS = ['en', 'fr'];
 const TEXT = {
   // Home
-  tagline: ['Win the city. Make friends. Watch your back.', 'Gagnez la ville. Faites des alliés. Surveillez vos arrières.'],
+  title: ['Bribe and Punishment', 'Magouilles et Châtiments'], title_short: ['B&P', 'M&C'],
+  tagline: ['My city, my seat, my money!', 'Ma ville, mon siège, mon argent !'],
   your_name: ['Your name', 'Votre nom'],
   player: ['Player', 'Joueur'],
   change_look: ['Change portrait', 'Changer de portrait'],
@@ -14,8 +15,8 @@ const TEXT = {
   join: ['Join', 'Rejoindre'],
   code: ['Room code', 'Code de la partie'],
   how: ['How to play', 'Comment jouer'],
-  solo_only: ['This page is the solo version. To play with friends, one of you opens the Coalition app and shares the link.',
-    'Cette page est la version solo. Pour jouer entre amis, l’un de vous ouvre l’application Coalition et partage le lien.'],
+  solo_only: ['This page is the solo version. To play with friends, one of you opens the game on a computer and shares the link.',
+    'Cette page est la version solo. Pour jouer entre amis, l’un de vous ouvre le jeu sur un ordinateur et partage le lien.'],
   // Lobby
   invite_title: ['Invite your friends', 'Invitez vos amis'],
   invite_wifi: ['On the same internet box, by Wi-Fi or cable, scan this or open the whole link. It starts with http://, not https: normal between computers at home, and nothing goes out to the internet.', 'Sur la même box, en Wi-Fi ou par câble, scannez ce code ou ouvrez le lien entier. Il commence par http://, pas https : c’est normal entre appareils de la maison, et rien ne sort sur internet.'],
@@ -244,7 +245,7 @@ const TEXT = {
   log_saved: ['Saved in your downloads: {f}', 'Enregistré dans vos téléchargements : {f}'], log_copied: ['Copied', 'Copié'], log_no: ['Not possible here', 'Impossible ici'],
   nobody_known: ['Anonymous', 'Anonyme'],
   duel_history: ['Past attacks', 'Attaques passées'], duel_in: ['Against you', 'Contre vous'], duel_out: ['By you', 'De vous'], duel_free: ['free', 'gratuit'], duel_best: ['Advice', 'Conseil'],
-  duel_hit: ['attacked you {n} times', 'vous a attaqué·e {n} fois'], duel_weeks: ['wk', 'sem.'],
+  duel_hit: ['attacked you {n} time(s)', 'vous a attaqué·e {n} fois'], duel_weeks: ['wk', 'sem.'],
   duel_on: ['Keep going against {p}:', 'Continuez contre {p} :'], duel_back: ['{p} attacked you. Strike back:', '{p} vous a attaqué. Ripostez :'], duel_new: ['Weaken {p}:', 'Affaiblir {p} :'],
   duel_kinds: ['Planned this week: {n} kind(s) of attack, damage ×{k}.', 'Prévu cette semaine : {n} sorte(s) d’attaque, dégâts ×{k}.'], duel_more: ['One more kind: ×{k}!', 'Une autre sorte : ×{k} !'],
   adv_combo: ['Together in the same week, these attacks hit much harder: two kinds ×2, three ×4, four ×8.', 'Ensemble la même semaine, ces attaques frappent bien plus fort : deux sortes ×2, trois ×4, quatre ×8.'],
