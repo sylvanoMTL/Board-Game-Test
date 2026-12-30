@@ -10,7 +10,7 @@ pub const LOUD: i32 = 75;
 pub struct File {
     pub p: u8,
     pub week: u32,                        // last look, 0 = never
-    pub dirt: Vec<(&'static str, u32)>,   // secrets found then; empty = nothing
+    pub dirt: Vec<Dirt>,                  // secrets found then; empty = nothing
     pub bones: Vec<u16>,                  // skeletons dug up
     pub quiet: Vec<u16>,                  // those that a bribe kept out of the papers
 }
@@ -25,7 +25,7 @@ impl Game {
         &mut list[i]
     }
     /// Write down what a look into the affairs of `t` found. A deputy tells the candidate.
-    pub(super) fn note(&mut self, p: usize, t: usize, dirt: Option<Vec<(&'static str, u32)>>, bone: Option<u16>) {
+    pub(super) fn note(&mut self, p: usize, t: usize, dirt: Option<Vec<Dirt>>, bone: Option<u16>) {
         let week = self.round;
         let mut to = vec![p, self.side(p)];
         to.dedup();
@@ -57,7 +57,7 @@ impl Game {
         self.owned(self.side(p) as u8, Some(WORKS)) > 0 || self.sectors() <= WORKS as usize
     }
     pub fn proof(&self, p: usize, t: usize) -> bool {
-        let real = |d: &(&'static str, u32)| d.0 != "planted" && self.players[t].dirt.contains(d);
+        let real = |d: &Dirt| d.0 != "planted" && self.players[t].dirt.contains(d);
         [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.dirt.iter().any(real)))
     }
 

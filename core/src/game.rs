@@ -355,7 +355,7 @@ pub struct Player {
     pub votes: i32,
     pub money: i32,
     pub secrets: i32,
-    pub dirt: Vec<(&'static str, u32)>, // where the secrets come from: kind, week
+    pub dirt: Vec<Dirt>, // where the secrets come from
     pub story: Option<Story>,
     pub case: Option<Case>,
     pub peace: u32, // no new case before the end of this week
@@ -398,6 +398,7 @@ pub struct Player {
     pub record: i32,      // times found guilty
     pub jail: bool,
     pub struck: bool,     // false accusation from jail: silent for good
+    pub rumours: Vec<(u8, u32)>, // spread by this person: about whom, and the week
     pub revenge: Vec<(u8, u32)>, // who looked into their affairs, and the week to answer
     pub helped: Vec<u8>,
     pub style: Option<(&'static [Act], i32)>, // what a bot prefers, see `bot::STYLES`, and how much
@@ -439,6 +440,9 @@ pub struct District {
     pub with: Option<u8>, // built here while cooperating with the leader: they share the rent
 }
 
+/// A bribe: its kind, the week, and the number of its funny name.
+pub type Dirt = (&'static str, u32, u16);
+
 /// A scandal that everybody will read next week, unless its victim reacts.
 #[derive(Clone, Serialize, Debug)]
 pub struct Story {
@@ -451,7 +455,7 @@ pub struct Story {
     pub secrets: i32,
     pub fake: bool,         // costs nothing
     pub author: Option<u8>, // who made up a false story; never shown
-    pub dirt: Vec<(&'static str, u32)>,
+    pub dirt: Vec<Dirt>,
     pub bones: Vec<u16>, // the skeletons found
 }
 impl Story {
@@ -588,6 +592,7 @@ const HELP: (i32, i32) = (2, 3);
 /// One line of the round report. The client owns the words (EN/FR).
 #[derive(Clone, Serialize, Debug)]
 pub struct Line {
+    pub tale: Option<(&'static str, u16)>, // the bribe it is about
     pub k: &'static str,
     pub p: Option<u8>,
     pub t: Option<u8>,
@@ -667,6 +672,7 @@ pub struct Game {
     pub free_probe: bool,
     pub rumour: i32, // shady deals made last round, anonymous
     pub log: Vec<Line>,
+    tales: Vec<&'static str>, // each bribe has its own funny name: how many of each kind so far
     pub ripples: Vec<Ripple>, // to send, emptied by the hub
     pub inbox: Vec<Ripple>,   // received, applied at the end of the round
     pub starters: usize,
@@ -734,7 +740,7 @@ impl Game {
                 built: 0,
                 bones: vec![],
                 offer: vec![],
-                favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
+                favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, rumours: vec![], revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None,
                 orders: vec![],
             })
             .collect();
@@ -824,6 +830,7 @@ impl Game {
             free_probe: false,
             rumour: 0,
             log: vec![],
+            tales: vec![],
             ripples: vec![],
             inbox: vec![],
             starters: n,
@@ -857,7 +864,7 @@ impl Game {
         let mut p = self.players[0].clone();
         p = Player {
             name, look, votes: 0, money: 0, guest: false, secrets: 0, dirt: vec![], story: None, case: None, peace: 0, press: true, hot: false, themes: vec![], doubts: vec![], swapped: false, busy: 0, visit: None, bet: None, meeting: None, fame: 0, expert: 0, agent: 0, plot: None, idea: None, asks: false, informed: false, cred: 0, endorsed: None,
-            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], offer: vec![], favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
+            served: 0, pacts: 0, boss: None, pool: 0, trust: 0, planter: None, built: 0, bones: vec![], offer: vec![], favours: vec![], seat: None, first: 0, heat: 0, brought: 0, covered: 0, record: 0, jail: false, struck: false, rumours: vec![], revenge: vec![], helped: vec![], files: vec![], style: None, faith: FAITH, path: vec![], routine: 0, fickle: 0, scars: vec![], donors: [0; SECTORS], carry: None, orders: vec![], agenda: p.agenda, team: 2,
         };
         self.players.push(p);
         self.polls.push(0);
@@ -986,7 +993,7 @@ impl Game {
     /// The skeletons that `p` can still get rid of by coming clean, in the order they go, with their price:
     /// what others planted, then the fresh ones, the most urgent first. After a few weeks, it is too late.
     /// A rigged building is there for all to see: it costs more, like a new floor.
-    pub fn amends(&self, p: usize) -> Vec<(i32, (&'static str, u32))> {
+    pub fn amends(&self, p: usize) -> Vec<(i32, Dirt)> {
         let mut l: Vec<_> = self.players[p].dirt.iter().copied()
             .filter(|d| d.0 == "planted" || d.1 > 0 && self.round <= d.1 + PAY_BACK.2)
             .map(|d| (if d.0 == "planted" { 0 } else if d.0 == "favor" { PAY_BACK.0 + self.floors(p) } else { PAY_BACK.0 }, d)).collect();
@@ -1157,6 +1164,10 @@ impl Game {
         let who: Vec<_> = (0..self.players.len()).filter(|&q| q != p && same(q)).collect();
         if who.iter().any(|&q| self.side(q) == self.side(p)) {
             return Some("ally");
+        }
+        // The same people, the same victim: nobody listens before some weeks.
+        if o.a == Act::Smear && (0..self.players.len()).any(|q| self.side(q) == self.side(p) && self.players[q].rumours.iter().any(|r| r.0 == o.t && self.round < r.1 + SCAR)) {
+            return Some("told");
         }
         let places = match o.a {
             Act::Raid | Act::Lean => 1,
@@ -1432,7 +1443,11 @@ impl Game {
     }
 
     fn stash(&mut self, p: usize, kind: &'static str, n: i32) {
-        (0..n).for_each(|_| self.hide(p, kind));
+        if n > 0 {
+            self.tales.push(kind);
+            let tale = self.tales.iter().filter(|k| **k == kind).count() as u16 + self.players[0].bones.first().copied().unwrap_or(0);
+            (0..n).for_each(|_| self.hide(p, kind, tale));
+        }
     }
     /// Secrets that an action leaves behind.
     pub fn sin(&self, p: usize, o: Order) -> i32 {
@@ -1450,10 +1465,10 @@ impl Game {
             _ => 0,
         }
     }
-    fn hide(&mut self, p: usize, kind: &'static str) {
+    fn hide(&mut self, p: usize, kind: &'static str, tale: u16) {
         self.players[p].secrets += 1;
         let week = self.round;
-        self.players[p].dirt.push((kind, week));
+        self.players[p].dirt.push((kind, week, tale));
     }
 
     /// Last week's stories: silence was bought, or they come out now.
@@ -1469,8 +1484,10 @@ impl Game {
                 // False: nothing to lose. A complaint finds the author.
                 over[p] = true;
                 self.players[p].trust = self.round + 3;
-                if answer != Some(Act::Sue) {
-                    self.scar(p, s.author, false);
+                // One vote a week. After a complaint, it is over in a week.
+                let sued = answer == Some(Act::Sue);
+                self.scar(p, s.author, sued, Some(if sued { 1 } else { SCAR }));
+                if !sued {
                     // A whole false scandal is more convincing than a rumour.
                     self.believe(p, if s.dirt.is_empty() { 0 } else { -BLOW / 2 });
                 }
@@ -1524,7 +1541,7 @@ impl Game {
             self.say(line, Some(p), None, loss);
             self.spoils(p, &s.finders, loss);
             over[p] = line == "hush";
-            self.scar(p, s.by.or(s.author), s.by.is_some());
+            self.scar(p, s.by.or(s.author), s.by.is_some(), None);
             if s.secrets >= RESIGN_AT && line == "scandal" && (self.players[p].press || self.crowded()) {
                 self.doomed += !self.players[p].press as usize;
                 fallen.push(p);
@@ -1757,7 +1774,7 @@ impl Game {
                     // Killed in the egg. The secrets are still there, and the bribes are new ones.
                     self.players[p].peace = self.round + PEACE;
                     self.stash(p, "bribe", traces(c.paid));
-                    self.scar(p, c.by, true);
+                    self.scar(p, c.by, true, None);
                     self.say("hush", Some(p), None, 0);
                     continue;
                 }
@@ -1781,6 +1798,7 @@ impl Game {
                 c.left += 1;
                 c.trail.push((self.round, "step", None, c.step));
                 self.say("case", Some(p), Some(c.step as usize), loss);
+                self.expose(p);
                 self.spoils(p, &c.finders, loss);
                 self.stain("case", 1);
                 self.players[p].case = Some(c);
@@ -1792,8 +1810,9 @@ impl Game {
                 self.shade(p);
             }
             self.say(if trial { "trial" } else { "confess" }, Some(p), None, loss);
+            self.expose(p);
             self.spoils(p, &c.finders, loss);
-            self.scar(p, c.by, true);
+            self.scar(p, c.by, true, None);
             let q = &mut self.players[p];
             q.record += 1;
             q.dirt.retain(|d| d.0 == "planted");
@@ -1828,7 +1847,12 @@ impl Game {
 
     fn say(&mut self, k: &'static str, p: Option<usize>, t: Option<usize>, n: i32) {
         let u = |x: usize| x.min(255) as u8;
-        self.log.push(Line { k, p: p.map(u), t: t.map(u), n });
+        self.log.push(Line { k, p: p.map(u), t: t.map(u), n, tale: None });
+    }
+    /// The last line was about the latest bribe of `t`: say its name.
+    fn expose(&mut self, t: usize) {
+        let tale = self.players[t].dirt.iter().rev().find(|d| d.0 != "planted").map(|d| (d.0, d.2));
+        self.log.last_mut().unwrap().tale = tale;
     }
 
     /// The candidates are alone in the city.
@@ -2206,6 +2230,7 @@ impl Game {
         // Fake rumours. At most two hurt the same person in a round.
         let mut hurt = vec![0; self.players.len()]; // votes at stake
         for &(p, t) in &smears {
+            self.players[p].rumours.push((t as u8, self.round));
             if shield[t] {
                 self.players[side[p]].votes -= 3;
                 self.say("smear_shield", Some(p), Some(t), 3);
@@ -2271,6 +2296,7 @@ impl Game {
                 source[t] = ("probe", Some(p as u8));
                 finders[t].push(p as u8);
                 self.say("probe_ok", Some(p), Some(t), gain);
+                self.expose(t);
                 self.note(p, t, Some(self.players[t].dirt.clone()), None);
                 self.aid(p, "probe", t, gain, 0);
             } else {
@@ -2287,6 +2313,7 @@ impl Game {
                 finders[t].push(p as u8);
                 self.players[p].cred += 2;
                 self.say("check_ok", Some(p), Some(t), 2);
+                self.expose(t);
                 self.note(p, t, Some(self.players[t].dirt.clone()), None);
             } else {
                 self.say("check_no", Some(p), Some(t), 0);
@@ -2301,6 +2328,7 @@ impl Game {
             let new = real[t] > 0 && !shield[t] && !self.proof(p, t) && self.rng.below(old + real[t] as usize) >= old;
             if new {
                 self.say("dig_new", Some(p), Some(t), 0);
+                self.expose(t);
                 self.note(p, t, Some(self.players[t].dirt.clone()), None);
             } else if next.is_some() {
                 self.say("dig", Some(p), Some(t), 0);
@@ -2370,6 +2398,7 @@ impl Game {
                 self.players[side[p]].votes += 2;
                 self.aid(p, "raid", t, 2, 0);
                 self.say("raid_ok", Some(p), Some(t), loot);
+                self.expose(t);
                 self.shade(t);
                 self.note(p, t, Some(self.players[t].dirt.clone()), None);
             } else {
@@ -2494,7 +2523,7 @@ impl Game {
         for &(p, t) in &frames {
             self.players[t].planter = Some(p as u8);
             self.aid(p, "frame", t, 0, 0);
-            self.hide(t, "planted");
+            self.hide(t, "planted", 0);
         }
 
         self.book("scandal");

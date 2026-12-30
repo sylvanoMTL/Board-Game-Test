@@ -45,8 +45,8 @@ fn a_better_rank_helps_in_the_final() {
 fn the_past_follows_to_the_final() {
     let (mut old, mut g) = (city(4, 1), city(4, 2));
     let q = &mut old.players[1];
-    (q.dirt, q.bones, q.faith) = (vec![("deal", 7), ("planted", 8)], vec![3], 50);
-    old.players[0].files = vec![File { p: 1, week: 9, dirt: vec![("deal", 7)], bones: vec![4], quiet: vec![] }];
+    (q.dirt, q.bones, q.faith) = (vec![("deal", 7, 0), ("planted", 8, 0)], vec![3], 50);
+    old.players[0].files = vec![File { p: 1, week: 9, dirt: vec![("deal", 7, 0)], bones: vec![4], quiet: vec![] }];
     let (votes, money, crew) = (g.players[2].votes, g.players[2].money, g.crew(2));
     g.carry(2, &old.players[1], "Valmont", 0);
     g.carry(3, &old.players[0], "Valmont", 1);

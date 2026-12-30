@@ -140,6 +140,8 @@ function beep(f, long = .12) {
 const shown = {};
 function put(id, html) {
   const e = $(id);
+  // English: « Found: 80% », not « Found : 80 % ».
+  if (!lang) html = html.replace(/ :(?=[ <])/g, ':').replace(/(\d) %/g, '$1%');
   if (e && (shown[id] !== html || !e.innerHTML)) { shown[id] = html; e.innerHTML = html; return true; }
 }
 const btn = (act, html, cls = '', off = false) => `<button data-do="${act}" class="${cls}" ${off ? 'disabled' : ''}>${html}</button>`;
@@ -663,14 +665,13 @@ const truceLine = (g, p) => { const t = g.desk.truce, mine = g.players[p].ally =
 const bulk = b => Math.floor(b / 160), clash = b => BONES[b][0].split(' ').map(Number);
 // What it was about: the week chooses the words.
 // What coming clean removes: already chosen, and next.
-const cleaned = () => { const g = G(), n = g.orders.filter(o => o.a === 'clean').length, name = ([, d]) => `${T('dirt_' + d[0])} (${T('round', { n: d[1] })})`, on = g.amends.slice(0, n), next = g.amends[n]; return (on.length ? `<small>${T('clean_goes')} ${on.map(name).join(', ')}</small>` : '') + (next && can('clean', 0) ? `<small>${T('clean_next')} ${name(next)}</small>` : ''); };
-const jokes = (k, w) => { const l = T('fun_' + k); return Array.isArray(l) ? ` : ${[...new Set(w.map(x => l[x % l.length]))].join(', ')}` : ''; };
+const cleaned = () => { const g = G(), n = g.orders.filter(o => o.a === 'clean').length, name = ([, d]) => `${sinName(d)} (${T('round', { n: d[1] })})`, on = g.amends.slice(0, n), next = g.amends[n]; return (on.length ? `<small>${T('clean_goes')} ${on.map(name).join(', ')}</small>` : '') + (next && can('clean', 0) ? `<small>${T('clean_next')} ${name(next)}</small>` : ''); };
+const tale = (k, n) => SCHEMES[k]?.[n % SCHEMES[k].length][lang] ?? '';
+const sinName = ([k, , n]) => tale(k, n) || T('dirt_' + k), sinKind = ([k, w]) => `${k === 'planted' ? '' : T('dirt_' + k) + ', '}${w ? T('round', { n: w }) : T('before_final')}`;
+const grouped = list => list.filter((d, i) => list.findIndex(x => x + '' === d + '') === i).map(d => [d, list.filter(x => x + '' === d + '').length]);
 // Mine, one by one, with the weeks left to give the money back.
-const myDirt = (g, list) => list.length ? `<ul>${list.filter((d, i) => list.findIndex(x => x + '' === d + '') === i).map(d => { const same = list.filter(x => x + '' === d + '').length, n = d[1] ? d[1] + g.pay_back[2] - g.round + 1 : 0, free = d[0] === 'planted'; return `<li>${T('dirt_' + d[0])}${same > 1 ? ` × ${same}` : ''} <span class="soft">(${d[1] ? T('round', { n: d[1] }) : T('before_final')})</span> <span class="${n > 0 || free ? 'up' : 'down'}">${free ? '' : T(n > 1 ? 'dirt_left' : n === 1 ? 'dirt_last' : 'dirt_late', { n })}</span></li>`; }).join('')}</ul>` : '';
-const dirtList = list => {
-  const kinds = [...new Set(list.map(d => d[0]))];
-  return list.length ? `<ul>${kinds.map(k => { const w = list.filter(d => d[0] === k).map(d => d[1]); return `<li>${T('dirt_' + k)}${jokes(k, w)}${w.length > 1 ? ` × ${w.length}` : ''} <span class="soft">(${w.filter(x => x).length ? T('round', { n: [...new Set(w)].map(x => x || T('before_final')).join(', ') }) : T('before_final')})</span></li>`; }).join('')}</ul>` : '';
-};
+const myDirt = (g, list) => list.length ? `<ul>${grouped(list).map(([d, k]) => { const n = d[1] ? d[1] + g.pay_back[2] - g.round + 1 : 0, free = d[0] === 'planted'; return `<li>${sinName(d)}${k > 1 ? ` × ${k}` : ''} <span class="soft">(${sinKind(d)})</span> <span class="${n > 0 || free ? 'up' : 'down'}">${free ? '' : T(n > 1 ? 'dirt_left' : n === 1 ? 'dirt_last' : 'dirt_late', { n })}</span></li>`; }).join('')}</ul>` : '';
+const dirtList = list => list.length ? `<ul>${grouped(list).map(([d, k]) => `<li>${sinName(d)}${k > 1 ? ` × ${k}` : ''} <span class="soft">(${sinKind(d)})</span></li>`).join('')}</ul>` : '';
 // All the skeletons in one place: mine, and those I keep about the others.
 function boxSheet(g) {
   const me = g.players[g.me], bone = (b, note, cls) => `<li>${T('bone' + b)} <span class="${cls}">(${note})</span></li>`;
@@ -776,7 +777,7 @@ function drawSheet(t, g) {
   $('shade').hidden = !closable && !picking() && !facing() && !['draft', 'report'].includes(t.phase);
   // The same page stays where it was scrolled; a new one starts at the top, or at the person just opened.
   const at = open?.page ?? (open ? Object.entries(open)[0] + '' : ''), keep = at && at === shownPage ? $('sheet').scrollTop : 0;
-  if (put('sheet', html)) { $('sheet').scrollTop = keep; if (reveal) $('sheet').querySelector('.foe.on')?.scrollIntoView({ block: 'start' }); }
+  if (put('sheet', html)) { $('sheet').querySelector('details.all')?.addEventListener('toggle', e => detailed = e.target.open); $('sheet').scrollTop = keep; if (reveal) $('sheet').querySelector('.foe.on')?.scrollIntoView({ block: 'start' }); }
   shownPage = at; reveal = false;
 }
 
@@ -806,6 +807,17 @@ function boardSheet(g) {
 }
 // Colour of the city health: fine, under half, or in danger.
 const cityMood = g => g.city <= 2 ? 'low' : g.city < 5 ? 'half' : '';
+// What everybody wants to know first, the most important first.
+const FACTS = ['jail', 'storm', 'trial', 'resign', 'confess', 'skeleton', 'eve', 'scandal', 'accuse_ok', 'join', 'exposed', 'broke', 'truce', 'comeback', 'city_low', 'crisis_no', 'crisis_ok'];
+const STRIKES = ['raid_ok', 'raid_no', 'probe_ok', 'probe_no', 'fan', 'reveal', 'judge'];
+const FACE = { jail: 'block', trial: 'judge', confess: 'judge', skeleton: 'secrets', dug: 'secrets', join: 'people', truce: 'pact', crisis_ok: 'city', crisis_no: 'city', city_low: 'city', raid_ok: 'raid', probe_ok: 'probe', smear: 'smear', reveal: 'reveal', probe_no: 'probe', raid_no: 'raid' };
+let detailed = false;
+// The race: the part of the votes of each one, as if the vote were today, and what moved since last week.
+function race(g) {
+  const all = g.players.map((p, i) => ({ i, v: Math.max(0, p.votes), was: Math.max(0, i === g.me ? p.votes - g.ledger.reduce((s, l) => s + l[1], 0) : (p.path[p.path.length - 2] ?? [p.votes])[0]) })).filter(x => !g.players[x.i].press).sort((a, b) => b.v - a.v);
+  const sum = k => Math.max(1, all.reduce((s, x) => s + x[k], 0)), now = sum('v'), old = sum('was'), pass = g.first_vote && g.round <= g.first_vote ? g.qualify : 0, top = Math.max(pass, 100 * all[0]?.v / now);
+  return all.length < 2 ? '' : `<div class="race"><h3>${icon('votes')} ${T('race')}</h3>${pass ? `<p class="soft">${T('race_x', { k: pass })}</p>` : ''}<div>${all.map(({ i, v, was }) => { const n = 100 * v / now, move = Math.round(n) - Math.round(100 * was / old); return `<div class="${i === g.me ? 'self' : ''}">${portrait(g.players[i].look, i)}<span>${esc(pname(i))}</span><i><i style="width:${100 * n / top}%;background:${color(i)}"></i>${pass ? `<u style="left:${100 * pass / top}%"></u>` : ''}</i><b>${Math.round(n)}${lang ? '\u00A0' : ''}%</b><em class="${move > 0 ? 'up' : 'down'}">${move ? `${move > 0 ? '+' : '−'}${Math.abs(move)}` : ''}</em></div>`; }).join('')}</div></div>`;
+}
 function reportSheet(t, g) {
   const onPlace = ['recruit', 'accident', 'campaign', 'corp', 'corp_build', 'block_ok', 'block_no', 'build', 'build_no', 'spotlight', 'freed', 'donor'];
   // Why did my votes, my money and the city change? Always said first.
@@ -821,7 +833,9 @@ function reportSheet(t, g) {
   // What touches me comes first.
   const mine = l => l.p !== g.me && l.t === g.me && !onPlace.includes(l.k) && !['divert', 'bet', 'bet_no', 'boomed', 'star', 'theme_up', 'theme_down', 'caught', 'sector', 'case', ...HALL].includes(l.k);
   const me = g.players[g.me], planted = me.dirt?.filter(d => d[0] === 'planted' && d[1] === g.round - (t.phase === 'report' && !g.outcome ? 1 : 0)).length;
-  const alarm = (me.case ? `<p class="cityline hot">${icon('fan')} <b>${T('case_title')}</b> ${T('story_soon')}</p>` : '') + (me.story ? `<p class="cityline hot">${icon('fan')} <b>${T('story_title')}</b> ${T('story_' + me.story.why, { p: me.story.by === null ? '' : who(me.story.by) })} ${T('story_soon')}</p>` : '') + (planted ? `<p class="cityline hot">${icon('secrets')} ${T('planted_now')}</p>` : '');
+  const sins = (me.dirt ?? []).filter(d => d[0] !== 'planted' && d[1] === (g.outcome ? g.round : g.round - 1));
+  const fact = (pic, html, cls = '') => `<p class="${cls}">${icon(pic)}<span>${html}</span></p>`;
+  const alarms = [me.case && fact('judge', `<b>${T('case_title')}${lang ? '\u00A0' : ''}:</b> ${T('story_soon')}`, 'hot'), me.story && fact('fan', `<b>${T('story_title')}</b> ${T('story_' + me.story.why, { p: me.story.by === null ? '' : who(me.story.by) })} ${T('story_soon')}`, 'hot'), planted && fact('secrets', T('planted_now'), 'hot')].filter(Boolean);
   // All the bets share one line, and the themes in the spotlight another.
   const hot = g.log.filter(l => l.k === 'bet'), stars = g.log.filter(l => l.k === 'star'), voices = t => hot.filter(h => h.t === t).length;
   // So do all the campaigns of one person, and the moves of Meridian.
@@ -829,12 +843,23 @@ function reportSheet(t, g) {
   // The same line twice: once is enough, with how many times.
   const twins = l => g.log.filter(m => m.k === l.k && m.p === l.p && m.t === l.t && m.n === l.n);
   const lines = g.log.filter(l => !vote.includes(l) && !hot.slice(1).includes(l) && !stars.slice(1).includes(l) && same(l)[0] === l && twins(l)[0] === l).sort((a, b) => mine(b) - mine(a) || QUIET.includes(a.k) - QUIET.includes(b.k));
-  return `<h2 class="band">${T('week_title', { n: g.outcome ? g.round : g.round - 1 })}${g.outcome ? '' : `<small>${toVote(g).n > 1 ? toVote(g).n + ' ' : ''}${toVote(g).text}</small>`}</h2><div>${result}${alarm}${discoveries(g)}${teamReport(g)}${belief}${city}${week}</div><div><h3>${T('report')}</h3><div class="lines">${lines.map((l, i) => {
+  const words = l => {
     const v = { n: l.n };
     if (l.p !== null) v.p = who(l.p);
     if (l.k === 'donor') v.d = `<b>${donor(l.t)}</b> (${place(l.t)})`; else if (onPlace.includes(l.k)) v.d = `<b>${[...new Set(same(l).map(m => place(m.t)))].join(', ')}</b>`; else if (l.k === 'bet') v.x = hot.map(h => `${who(h.p)} ${T('theme' + h.t)} <b>+${h.n}</b> ${T(h.n === 1 ? 'vote' : 'votes')}${voices(h.t) > 1 ? ` (${T('shared', { n: voices(h.t) })})` : ''}`).join(', '); else if (l.k === 'star') v.x = stars.map(s => `<b>${T('theme' + s.t)}</b>`).join(', '); else if (['divert', 'boomed', 'bet_no'].includes(l.k)) v.x = T('theme' + l.t); else if (HALL.includes(l.k)) v.x = hall(l.t); else if (l.k === 'caught') (v.x = T('theme' + l.t), v.w = T('bone' + l.n)); else if (['theme_up', 'theme_down'].includes(l.k)) v.x = same(l).map(m => `${T('theme' + m.t)} <b>${m.n}/5</b>`).join(', '); else if (['case', 'talk'].includes(l.k)) v.x = `<b>${T('court' + (l.k === 'case' ? l.t : l.n))}</b>`; else if (l.k === 'lean') v.x = `<b>${T('lean' + l.t)}</b>`; else if (l.k === 'skeleton') v.x = T('bone' + l.n); else if (l.k === 'sector') v.s = T('sector' + l.t); else if (l.t !== null) v.t = who(l.t);
-    return `<p class="${HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : ''}" style="animation-delay:${Math.min(i, 14) * .18}s">${T('r_' + l.k + (l.k === 'twist' && l.p === null || ['late', 'pact_no'].includes(l.k) && !l.n ? '0' : ''), v)}${twins(l).length > 1 && !['late', 'talk_void'].includes(l.k) && same(l).length === 1 ? ` <b>×${twins(l).length}</b>` : ''}</p>`;
-  }).join('')}</div></div>${btn('next', t.ready[g.me] ? '✓' : T('go_on'), 'go', t.ready[g.me])}`;
+    const name = l.tale ? tale(...l.tale) : '';
+    return T('r_' + l.k + (l.k === 'twist' && l.p === null || ['late', 'pact_no'].includes(l.k) && !l.n ? '0' : ''), v) + (name ? ` (${name})` : '') + (twins(l).length > 1 && !['late', 'talk_void'].includes(l.k) && same(l).length === 1 ? ` <b>×${twins(l).length}</b>` : '');
+  };
+  const tone = l => HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : '';
+  // The facts of the week: my troubles, jail and trials, scandals, who attacks whom, alliances. The rest waits below.
+  const near = l => mine(l) || l.p === g.me && STRIKES.includes(l.k);
+  const facts = lines.filter(l => mine(l) && tone(l) && !(l.k === 'reveal' && me.story) || l.p === g.me && STRIKES.includes(l.k) || FACTS.includes(l.k) && !(l.k === 'scandal' && lines.some(m => m.k === 'skeleton' && m.p === l.p))).sort((a, b) => near(b) - near(a) || FACTS.indexOf(a.k) - FACTS.indexOf(b.k)).slice(0, 7 - alarms.length);
+  const court = g.players.map((p, i) => [p.bench, i]).filter(([b, i]) => b && i !== g.me).map(([b, i]) => `${who(i)} (${T('court' + b[0]).toLowerCase()})`).join(', ');
+  const blows = [...new Set(lines.filter(l => STRIKES.includes(l.k) && l.p !== null && l.t !== null && l.p !== l.t && !facts.includes(l)).map(l => `${who(l.p)} → ${who(l.t)}`))];
+  const news = facts.map(l => fact(FACE[l.k] ?? 'fan', words(l), tone(l))).join('') + (court ? fact('judge', `<b>${T('fact_court')}</b> ${court}`) : '') + (blows.length ? fact('smear', `<b>${T('fact_blows')}</b> ${blows.slice(0, 6).join(', ')}${blows.length > 6 ? ' …' : ''}`) : '');
+  const rest = lines.filter(l => !facts.includes(l));
+  return `<h2 class="band">${T('week_title', { n: g.outcome ? g.round : g.round - 1 })}${g.outcome ? '' : `<small>${toVote(g).n > 1 ? toVote(g).n + ' ' : ''}${toVote(g).text}</small>`}</h2><div class="headlines"><h3>${icon('campaign')} ${T('facts')}</h3>${alarms.join('') + news || `<p>${T('facts_none')}</p>`}</div>
+    <div>${result || race(g)}${belief}${city}${discoveries(g)}</div><div>${week}${sins.length ? `<div class="file"><b>${icon('secrets')} ${T('week_sins')}</b>${dirtList(sins)}</div>` : ''}${teamReport(g)}<details class="all" ${detailed ? 'open' : ''}><summary>${T('report')} (${rest.length})</summary><div class="lines">${rest.map(l => `<p class="${tone(l)}">${words(l)}</p>`).join('')}</div></details></div>${btn('next', t.ready[g.me] ? '✓' : T('go_on'), 'go', t.ready[g.me])}`;
 }
 // From the cities to the final: what each rank brings.
 const gifts = l => l.map((n, k) => n ? `<b class="up">${k === 1 ? usd(n, 1) : '+' + n}${k > 2 ? ' %' : ''}</b> ${k > 2 ? T('faith') : k === 1 ? '' : icon(['votes', '', 'recruit'][k])}` : '').join(' ') || '–';

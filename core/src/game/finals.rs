@@ -46,7 +46,7 @@ impl Game {
         q.money += money;
         q.faith = (old.faith + faith).clamp(40, 100);
         // The truth and the skeletons follow, week 0 = before. What was planted does not.
-        q.dirt = old.dirt.iter().filter(|d| d.0 != "planted").map(|d| (d.0, 0)).collect();
+        q.dirt = old.dirt.iter().filter(|d| d.0 != "planted").map(|d| (d.0, 0, d.2)).collect();
         q.secrets = q.dirt.len() as i32;
         q.bones = old.bones.clone();
         q.carry = Some(Carry { city: city.into(), rank, prize: [votes, money, crew, faith] });
@@ -59,7 +59,7 @@ impl Game {
     pub fn remember(&mut self, p: usize, old: &Player, moved: impl Fn(u8) -> Option<usize>) {
         for f in &old.files {
             let Some(t) = moved(f.p) else { continue };
-            let dirt = f.dirt.iter().filter(|d| d.0 != "planted" && self.players[t].dirt.iter().any(|x| x.0 == d.0)).map(|d| (d.0, 0)).collect();
+            let dirt = f.dirt.iter().filter(|d| d.0 != "planted" && self.players[t].dirt.iter().any(|x| (x.0, x.2) == (d.0, d.2))).map(|d| (d.0, 0, d.2)).collect();
             self.players[p].files.push(File { p: t as u8, week: 0, dirt, bones: f.bones.clone(), quiet: f.quiet.clone() });
         }
     }

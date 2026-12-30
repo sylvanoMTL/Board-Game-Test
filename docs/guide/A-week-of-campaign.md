@@ -39,7 +39,10 @@ With several people, the week ends as soon as everybody is ready, never before 1
 
 ## 3. The results
 
-On the left, where your votes and your money come from. On the right, what happened in the city.
+- **Facts of the week**, at the top: a scandal about you, who goes to jail, who faces the judge, who attacks whom, who joins whom.
+- **If the vote were today**: the part of the votes of each one, and what moved since last week. The line shows what it takes to pass the first round.
+- **Your week**: where your votes and your money come from, then your bribes of the week, each with its own name.
+- **Everything else**: tap to read every event in the city.
 
 <p align="center"><img src="../img/report.en.webp" width="640" alt="The results of the week"></p>
 

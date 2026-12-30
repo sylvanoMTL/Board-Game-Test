@@ -39,7 +39,10 @@ Une action grisée dit toujours pourquoi : souvent, il faut d’abord faire autr
 
 ## 3. Le bilan
 
-À gauche, d’où viennent vos voix et votre argent. À droite, ce qui s’est passé en ville.
+- **Faits marquants**, tout en haut : un scandale contre vous, qui va en prison, qui passe devant le juge, qui attaque qui, qui s’allie.
+- **Si on votait aujourd’hui** : la part des voix de chacun, et ce qui a bougé depuis la semaine dernière. Le trait montre ce qu’il faut pour passer le premier tour.
+- **Votre semaine** : d’où viennent vos voix et votre argent, puis vos magouilles de la semaine, chacune avec son petit nom.
+- **Tout le reste** : touchez pour lire chaque événement de la ville.
 
 <p align="center"><img src="../img/report.fr.webp" width="640" alt="Le bilan de la semaine"></p>
 

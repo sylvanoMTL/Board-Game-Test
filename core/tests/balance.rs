@@ -675,8 +675,8 @@ fn places_have_powers() {
     let raid = |t| Order { a: Act::Raid, t };
     give(&mut g, HOSPITAL, 0);
     assert!(!g.allowed(0, &[], raid(1), false), "no proof, no police");
-    (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1)]);
-    g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1)], bones: vec![], quiet: vec![] });
+    (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1, 0)]);
+    g.players[0].files.push(File { p: 1, week: 2, dirt: vec![("deal", 1, 0)], bones: vec![], quiet: vec![] });
     assert!(g.allowed(0, &[], raid(1), false) && price(&g, "raid") == 4);
     let seized = |g: &Game| {
         let mut g = g.clone();
@@ -890,12 +890,12 @@ fn scandals_warn_before_they_strike() {
     assert!(!g.allowed(0, &[], o(Act::Probe, 1), false), "the start is quiet");
     g.round = 3;
     g.deck = vec![Event::Boom; 12];
-    (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1), ("deal", 2)]);
+    (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1, 0), ("deal", 2, 0)]);
     g.set_orders(0, &[o(Act::Probe, 1), o(Act::Smear, 2)], false);
     // Secrets are found more often when there are many, never when there are none.
     let hits = |n: i32| (0..300).filter(|&seed| {
         let mut t = g.clone();
-        (t.rng, t.players[1].secrets, t.players[1].dirt) = (Rng(seed), n, vec![("deal", 1); n as usize]);
+        (t.rng, t.players[1].secrets, t.players[1].dirt) = (Rng(seed), n, vec![("deal", 1, 0); n as usize]);
         t.resolve();
         t.players[1].case.is_some()
     }).count();
@@ -935,7 +935,7 @@ fn scandals_warn_before_they_strike() {
     assert!((3..20).contains(&paid.players[1].secrets), "buried, but the bribes leave new secrets: {}", paid.players[1].secrets);
     // Say nothing: police, judge, trial. Half of the money is taken, and a career can end.
     let mut mute = g.clone();
-    (mute.players[1].secrets, mute.players[1].dirt) = (RESIGN_AT, vec![("deal", 2); RESIGN_AT as usize]);
+    (mute.players[1].secrets, mute.players[1].dirt) = (RESIGN_AT, vec![("deal", 2, 0); RESIGN_AT as usize]);
     for step in [2, 3] {
         (mute.city, mute.deck) = (10, vec![Event::Boom; 12]);
         mute.resolve();
@@ -1514,7 +1514,7 @@ fn an_eye_for_an_eye() {
         (g.players[p].votes, g.players[p].money, g.players[p].bones) = (100, 60, vec![0, 160, 320]);
     }
     let line = |g: &Game, p: usize, k: &str| g.ledger[p].iter().find(|l| l.0 == k).map_or((0, 0), |l| (l.1, l.2));
-    let guilty = |g: &mut Game, p: usize, n: i32| (g.players[p].secrets, g.players[p].dirt) = (n, vec![("deal", 1); n as usize]);
+    let guilty = |g: &mut Game, p: usize, n: i32| (g.players[p].secrets, g.players[p].dirt) = (n, vec![("deal", 1, 0); n as usize]);
     // One secret always comes out in the end, sooner with more of them, later with friends.
     let weeks = |n: i32, cover: bool| {
         let mut g = g.clone();
@@ -1671,7 +1671,7 @@ fn a_file_on_each_rival() {
         g.players[p].themes = (0..3).map(|k| (p * 3 + k) as u8).collect();
     }
     g.districts.iter_mut().for_each(|d| d.owner = None);
-    (g.players[1].secrets, g.players[1].dirt) = (4, vec![("deal", 1), ("bribe", 2), ("deal", 3), ("deal", 4)]);
+    (g.players[1].secrets, g.players[1].dirt) = (4, vec![("deal", 1, 0), ("bribe", 2, 0), ("deal", 3, 0), ("deal", 4, 0)]);
     assert_eq!(first(&g, 1), Some((Some(Act::Probe), "look")), "first a proof");
     // Found for sure, with the police in reach.
     g = (0..99).map(|seed| { let mut t = g.clone(); t.rng = Rng(seed); t.set_orders(0, &[o(Act::Probe, 1), o(Act::Dig, 2), o(Act::Probe, 3)], false); t.resolve(); t }).find(|t| t.players[1].case.is_some()).unwrap();
@@ -1909,7 +1909,7 @@ fn storms() {
                 // Somebody with something to hide, and a rival who does it all.
                 let q = &mut g.players[0];
                 (q.bones, q.hot, q.story, q.money) = (vec![160], true, None, q.money.max(25));
-                if q.secrets == 0 { (q.secrets, q.dirt) = (1, vec![("deal", 3)]) }
+                if q.secrets == 0 { (q.secrets, q.dirt) = (1, vec![("deal", 3, 0)]) }
                 q.orders.retain(|x| !x.a.answer() && !matches!(x.a, Act::Clean | Act::Divert));
                 for p in 1..4 { g.players[p].orders.retain(|x| !(x.a.attack() && x.t == 0)) }
                 g.players[1].money += 20;

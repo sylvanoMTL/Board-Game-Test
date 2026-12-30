@@ -7,6 +7,8 @@
 - **A skeleton** is an old bribe, from before the campaign: 3 at the start. When it comes out, it costs votes.
 - **A bribe** is made during the campaign: one or more for each dirty trick or dirty deal. When it comes out, it opens a **case**, up to the trial.
 
+Each bribe gets a name, to remember it: *“A car park without cars”*, *“A lifetime of cheese”*… The day it comes out, the whole city learns that name.
+
 **The box of skeletons** shows what is hidden at home, what you know about the others, and who is with the police or the judge.
 
 <p align="center"><img src="../img/bench.en.webp" width="460" alt="The box of skeletons"></p>
@@ -36,6 +38,8 @@ Several kinds of attacks on the same person in the same week start a **storm**: 
 | Fake a scandal | $15 | 2 |
 | Help from abroad | free | 3 |
 | Bribe the police or the judge | $30 | 4 |
+
+**Rumours.** A false one costs its target 1 vote a week for 6 weeks, or a single week if they file a complaint. Your side can only spread one about the same person every 6 weeks.
 
 > [!WARNING]
 > A false story can turn against its author: the victim may file a complaint.

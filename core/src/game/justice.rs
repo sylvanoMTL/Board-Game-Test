@@ -12,7 +12,7 @@ const LADDER: (i32, i32) = (60, 60);
 /// The same for the fine, in percent of the money.
 const FINE: (i32, i32) = (50, 25);
 /// A rumour that somebody survived costs 1 vote a week, during this time.
-const SCAR: u32 = 6;
+pub const SCAR: u32 = 6;
 /// Whoever was helped by somebody in jail: votes lost in percent, and suspicion.
 pub const STAIN: (i32, i32) = (8, 25);
 /// Votes lost by a candidate, in percent, when the police search a deputy, or at the trial.
@@ -29,6 +29,7 @@ pub struct Scar {
     pub known: bool, // does the victim know who it was?
     pub lost: i32,
     pub weeks: u32,
+    pub fake: bool, // a false story costs less
 }
 
 impl Game {
@@ -111,20 +112,22 @@ impl Game {
         }
     }
 
-    /// `p` survived what `by` started, but people remember.
-    pub(super) fn scar(&mut self, p: usize, by: Option<u8>, known: bool) {
+    /// `p` survived what `by` started, but people remember: for 6 weeks, or for these weeks if it was false.
+    pub(super) fn scar(&mut self, p: usize, by: Option<u8>, known: bool, lie: Option<u32>) {
         let Some(by) = by.filter(|&b| b as usize != p && !self.players[b as usize].jail) else { return };
         let list = &mut self.players[p].scars;
         match list.iter_mut().find(|s| s.by == by) {
-            Some(s) => (s.weeks, s.known) = (SCAR, s.known || known),
-            None => list.push(Scar { by, known, lost: 0, weeks: SCAR }),
+            // The truth hurts more than a lie.
+            Some(s) if lie.is_some() && !s.fake && s.weeks > 0 => {}
+            Some(s) => (s.weeks, s.known, s.fake) = (lie.unwrap_or(SCAR), s.known || known, lie.is_some()),
+            None => list.push(Scar { by, known, lost: 0, weeks: lie.unwrap_or(SCAR), fake: lie.is_some() }),
         }
     }
     pub(super) fn ache(&mut self) {
         for p in self.active() {
             let (mut n, votes) = (0, self.players[p].votes.max(0));
             for s in self.players[p].scars.iter_mut().filter(|s| s.weeks > 0).take(2) {
-                let loss = 1 + votes / 200;
+                let loss = if s.fake { 1 } else { 1 + votes / 200 };
                 (s.weeks, s.lost) = (s.weeks - 1, s.lost + loss);
                 n += loss;
             }

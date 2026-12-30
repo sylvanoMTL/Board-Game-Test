@@ -482,3 +482,188 @@ const BONES = `
 15 8|A museum of old age, with real pensioners in the window|Un musée du troisième âge, avec de vrais retraités en vitrine
 15 13|The Christmas parcels of the elderly, sold at the market|Les colis de Noël des aînés, revendus au marché
 `.trim().split('\n').map(l => l.split('|'));
+
+// Each bribe of the campaign also has its own name, to remember it.
+const SCHEMES = {};
+`
+deal|Scooters nobody ever saw|Des trottinettes que personne n’a jamais vues
+deal|A car park without cars|Un parking sans voitures
+deal|Golden paper clips|Des trombones en or
+deal|Invisible Christmas lights|Des guirlandes de Noël invisibles
+deal|A consultant who does not exist|Un consultant qui n’existe pas
+deal|Very expensive sand|Du sable hors de prix
+deal|Forty umbrellas for the desert|Quarante parapluies pour le désert
+deal|A snow plough for the beach|Un chasse-neige pour la plage
+deal|The statue that arrived without its head|La statue livrée sans la tête
+deal|Left shoes only, in bulk|Un lot de chaussures, toutes du pied gauche
+deal|A very tired racehorse|Un cheval de course très fatigué
+deal|Three tons of confetti, already used|Trois tonnes de confettis déjà lancés
+deal|A coffee machine for the price of a flat|Une machine à café au prix d’un appartement
+deal|A yacht registered as a pedalo|Un yacht déclaré comme pédalo
+deal|A company whose office is a letter box|Une société dont le siège est une boîte aux lettres
+deal|Bottled air from the mountains|De l’air des montagnes en bouteille
+deal|Second-hand fireworks|Des feux d’artifice d’occasion
+deal|The lottery won three times in a row|Le loto gagné trois fois de suite
+deal|A diamond found in a kebab|Un diamant trouvé dans un kebab
+deal|The invoice written on a napkin|La facture écrite sur une serviette en papier
+favor|A lift in a building without floors|Un ascenseur dans un immeuble sans étage
+favor|Windows that open onto a wall|Des fenêtres qui donnent sur un mur
+favor|Concrete that was mostly sand|Du béton fait surtout de sable
+favor|A permit signed by the mayor’s dog|Un permis signé par le chien du maire
+favor|A crane lent by the brother-in-law|Une grue prêtée par le beau-frère
+favor|A car park with a single space, already reserved|Un parking d’une seule place, déjà réservée
+favor|The staircase that stops halfway|L’escalier qui s’arrête à mi-chemin
+favor|A balcony with no door|Un balcon sans porte
+favor|The tower that leans, but only a little|La tour qui penche, mais juste un peu
+favor|Walls made of painted cardboard|Des murs en carton peint
+favor|The swimming pool in the foundations|La piscine cachée dans les fondations
+favor|A roof sold as an option|Un toit vendu en option
+favor|Plans drawn on a pizza box|Des plans dessinés sur une boîte à pizza
+favor|The architect was a plumber|L’architecte était plombier
+favor|A safety report written before the building|Un rapport de sécurité écrit avant l’immeuble
+favor|Doors for people under one metre|Des portes pour les moins d’un mètre
+favor|The site manager on a permanent siesta|Le chef de chantier en sieste permanente
+favor|A lawn painted over a rubbish dump|Une pelouse peinte sur une décharge
+favor|Bricks borrowed from the school|Des briques empruntées à l’école
+favor|The friend’s villa, built with what was left|La villa du copain, bâtie avec les restes
+kickback|Benches paid as thrones|Des bancs payés comme des trônes
+kickback|A tunnel that goes nowhere|Un tunnel qui ne mène nulle part
+kickback|The same road repaired five times|La même rue refaite cinq fois
+kickback|A fountain without water|Une fontaine sans eau
+kickback|Streetlights that light the factory|Des lampadaires qui éclairent l’usine
+kickback|Plastic trees, watered every day|Des arbres en plastique, arrosés chaque jour
+kickback|A roundabout with a single exit|Un rond-point avec une seule sortie
+kickback|The bridge over the car park|Le pont au-dessus du parking
+kickback|Traffic lights that are always red|Des feux de circulation toujours au rouge
+kickback|A contract won by the only candidate|Un marché gagné par l’unique candidat
+kickback|Ten thousand pens that do not write|Dix mille stylos qui n’écrivent pas
+kickback|A study on the study of studies|Une étude sur l’étude des études
+kickback|The bicycle path through the lake|La piste cyclable qui traverse le lac
+kickback|Official flags with a spelling mistake|Des drapeaux officiels avec une faute d’orthographe
+kickback|Giraffe feeders in the park|Des mangeoires à girafes dans le parc
+kickback|The golden bin of the main square|La poubelle dorée de la grand-place
+kickback|A canteen that serves only caviar|Une cantine qui ne sert que du caviar
+kickback|A logo that cost as much as a school|Un logo au prix d’une école
+kickback|The software that adds up wrong|Le logiciel qui se trompe dans les additions
+kickback|A clock tower that is always at noon|Une horloge toujours à midi
+bribe|An envelope in a cake|Une enveloppe dans un gâteau
+bribe|A watch forgotten on purpose|Une montre oubliée exprès
+bribe|A lifetime of cheese|Du fromage à vie
+bribe|A very lucky tombola|Une tombola très chanceuse
+bribe|A suitcase left at the station|Une valise laissée à la gare
+bribe|A painting signed by nobody|Un tableau signé par personne
+bribe|A cruise for the editor’s cat|Une croisière pour le chat de la rédaction
+bribe|Sausages stuffed with banknotes|Des saucisses fourrées aux billets
+bribe|A very well paid crossword|Une grille de mots croisés très bien payée
+bribe|The tip of the century|Le pourboire du siècle
+bribe|A piano, delivered at night|Un piano livré en pleine nuit
+bribe|A loyalty card for silence|Une carte de fidélité pour se taire
+bribe|Bank notes between the pages of a cookbook|Des billets entre les pages d’un livre de cuisine
+bribe|An all-inclusive holiday for the witness|Des vacances tout compris pour le témoin
+bribe|A ham with a double bottom|Un jambon à double fond
+bribe|Chocolates that weigh two kilos each|Des chocolats de deux kilos pièce
+bribe|A cheque in the name of Santa Claus|Un chèque au nom du père Noël
+bribe|A massage chair for the whole newsroom|Un fauteuil massant pour toute la rédaction
+bribe|The birthday present, eight months early|Le cadeau d’anniversaire, huit mois trop tôt
+bribe|A teddy bear that rustles|Un ours en peluche qui fait un bruit de billets
+lie|“It was my twin”|« C’était mon jumeau »
+lie|“The dog ate the file”|« Le chien a mangé le dossier »
+lie|“My account was hacked”|« Mon compte a été piraté »
+lie|“I was at the dentist”|« J’étais chez le dentiste »
+lie|“Those are not my shoes”|« Ces chaussures ne sont pas à moi »
+lie|“It was a joke”|« C’était de l’humour »
+lie|“I thought it was my own money”|« Je croyais que c’était mon argent »
+lie|“I do not know this person”, said in their pool|« Je ne connais pas cette personne », dit dans sa piscine
+lie|“The photo was taken from the wrong side”|« La photo est prise du mauvais côté »
+lie|“I was sleepwalking”|« Je faisais une crise de somnambulisme »
+lie|“It is a family tradition”|« C’est une tradition familiale »
+lie|“The suitcase was already there”|« La valise était déjà là »
+lie|“I never read what I sign”|« Je ne lis jamais ce que je signe »
+lie|“It was for charity”, address unknown|« C’était pour une bonne œuvre », adresse inconnue
+lie|“My phone wrote that by itself”|« Mon téléphone a écrit ça tout seul »
+lie|“I was not born yet”|« C’était avant ma naissance »
+lie|“It was a very big loan from my mother”|« C’est un très gros prêt de ma mère »
+lie|“That is my accountant’s handwriting”|« C’est l’écriture de mon comptable »
+lie|“I thought it was a costume party”|« Je croyais que c’était une soirée déguisée »
+lie|“A goat did it”|« C’est la faute d’une chèvre »
+propaganda|A crowd made of extras|Une foule de figurants
+propaganda|A photo with too many hands|Une photo avec trop de mains
+propaganda|Ten thousand robots in love|Dix mille robots amoureux
+propaganda|A fake grandmother in tears|Une fausse grand-mère en larmes
+propaganda|A survey of the family, at Sunday lunch|Un sondage en famille, au repas du dimanche
+propaganda|A rainbow added by computer|Un arc-en-ciel ajouté par ordinateur
+propaganda|The baby kissed forty times for the camera|Le bébé embrassé quarante fois pour la caméra
+propaganda|A cured patient who was never ill|Un malade guéri qui n’a jamais été malade
+propaganda|An interview with a mirror|Une interview face au miroir
+propaganda|Applause recorded at a football match|Des applaudissements enregistrés au stade
+propaganda|The song with the same name 112 times|La chanson qui répète le même nom 112 fois
+propaganda|A nature documentary filmed in the living room|Un documentaire animalier tourné au salon
+propaganda|A prize with one jury member: the winner|Un prix avec un seul juré : le gagnant
+propaganda|Free balloons with a very big smile|Des ballons gratuits au très grand sourire
+propaganda|The parrot who recites the programme|Le perroquet qui récite le programme
+propaganda|A rescue at sea, in the bath|Un sauvetage en mer, tourné dans la baignoire
+propaganda|A horoscope that says who to vote for|Un horoscope qui dit pour qui voter
+propaganda|The kitten hired for the poster|Le chaton embauché pour l’affiche
+propaganda|A quote by Einstein about the campaign|Une citation d’Einstein sur la campagne
+propaganda|The victory parade, before the vote|Le défilé de la victoire, avant le vote
+foreign|A very friendly ambassador|Un ambassadeur très amical
+foreign|A parcel without a stamp|Un colis sans timbre
+foreign|A phone that only calls abroad|Un téléphone qui n’appelle que l’étranger
+foreign|A troll farm on holiday|Une usine à trolls en vacances
+foreign|A crate marked “caviar”|Une caisse marquée « caviar »
+foreign|A choir of spies|Une chorale d’espions
+foreign|A submarine in the marina|Un sous-marin au port de plaisance
+foreign|Twelve tourists with the same moustache|Douze touristes avec la même moustache
+foreign|A nesting doll with a cheque inside|Une poupée gigogne avec un chèque dedans
+foreign|The cultural exchange with no culture|L’échange culturel sans culture
+foreign|A satellite above the bakery|Un satellite au-dessus de la boulangerie
+foreign|The translator who never translates|L’interprète qui ne traduit jamais
+foreign|A pigeon with a diplomatic passport|Un pigeon avec un passeport diplomatique
+foreign|A bank on an island of forty people|Une banque sur une île de quarante habitants
+foreign|Ice skates sent by a hot country|Des patins à glace offerts par un pays chaud
+foreign|A generous prince, by e-mail|Un prince très généreux, par e-mail
+foreign|The folk dancers with earpieces|Les danseurs folkloriques à oreillette
+foreign|A chess club that never plays|Un club d’échecs qui ne joue jamais
+foreign|Oil in the town fountain|Du pétrole dans la fontaine
+foreign|A fishing boat with thirty antennas|Un bateau de pêche avec trente antennes
+trick|An anonymous letter, signed out of habit|Une lettre anonyme, signée par habitude
+trick|A borrowed moustache|Une moustache empruntée
+trick|A meeting in the car park, level −3|Un rendez-vous au parking, niveau −3
+trick|A photo montage made on a Sunday|Un montage photo fait un dimanche
+trick|A phone call with a funny voice|Un appel avec une drôle de voix
+trick|A file found in a bin|Un dossier trouvé dans une poubelle
+trick|The microphone in the flowerpot|Le micro dans le pot de fleurs
+trick|A pizza delivered to the archives|Une pizza livrée aux archives
+trick|The dog walker who takes notes|Le promeneur de chiens qui prend des notes
+trick|A witness paid by the word|Un témoin payé au mot
+trick|A key made of soap|Une clé moulée dans du savon
+trick|A fake plumber at the courthouse|Un faux plombier au tribunal
+trick|A wig left at the scene|Une perruque oubliée sur place
+trick|Sunglasses at midnight|Des lunettes de soleil à minuit
+trick|A stamp carved in a potato|Un tampon taillé dans une patate
+trick|The confession written in advance|Des aveux écrits à l’avance
+trick|A parrot trained to accuse|Un perroquet dressé pour accuser
+trick|The evidence bought at a toy shop|Des preuves achetées au magasin de jouets
+trick|The van marked “not the police”|La camionnette marquée « pas la police »
+trick|A file photocopied with a thumb on it|Un dossier photocopié avec un pouce dessus
+visit|A handshake with something inside|Une poignée de main bien garnie
+visit|The briefcase that stayed behind|La mallette restée sur la chaise
+visit|A lunch that lasted until Tuesday|Un déjeuner qui a duré jusqu’à mardi
+visit|The visitor nobody wrote down|Le visiteur que personne n’a noté
+visit|An orchid with an envelope|Une orchidée avec une enveloppe
+visit|A favour “between friends”|Un service « entre amis »
+visit|The box of cigars with no cigars|La boîte de cigares sans cigares
+visit|A gift too heavy for the lift|Un cadeau trop lourd pour l’ascenseur
+visit|A golf lesson at 3 a.m.|Une leçon de golf à 3 heures du matin
+visit|The business card worth a fortune|La carte de visite qui vaut une fortune
+visit|A coffee with ten thousand sugars|Un café avec dix mille sucres
+visit|The hat that was not empty|Le chapeau qui n’était pas vide
+visit|A donation from an extinct family|Un don d’une famille disparue
+visit|The curtain that coughed|Le rideau qui toussait
+visit|A book with no pages, only notes|Un livre sans pages, rien que des billets
+visit|The helicopter on the town hall|L’hélicoptère sur la mairie
+visit|A very generous parking meter|Un parcmètre très généreux
+visit|The secret door behind the bookcase|La porte dérobée derrière la bibliothèque
+visit|A fur coat in July|Un manteau de fourrure en juillet
+visit|“You never saw me”|« Vous ne m’avez jamais vu »
+`.trim().split('\n').map(l => l.split('|')).forEach(([k, en, fr]) => (SCHEMES[k] ??= []).push([en, fr]));

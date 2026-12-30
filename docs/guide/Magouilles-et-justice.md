@@ -7,6 +7,8 @@
 - **Un squelette** est une vieille magouille, d’avant la campagne : 3 au départ. S’il sort, il coûte des voix.
 - **Une magouille** se fait pendant la campagne : une ou plusieurs par coup bas ou affaire d’argent sale. Si elle sort, elle ouvre une **affaire**, jusqu’au procès.
 
+Chaque magouille reçoit un nom, pour s’en souvenir : *« Un parking sans voitures »*, *« Du fromage à vie »*… Le jour où elle sort, c’est ce nom que toute la ville découvre.
+
 **La boîte à squelettes** montre ce qui se cache chez vous, ce que vous savez des autres, et qui est chez la police ou le juge.
 
 <p align="center"><img src="../img/bench.fr.webp" width="460" alt="La boîte à squelettes"></p>
@@ -29,13 +31,15 @@ Plusieurs sortes d’attaques sur la même personne la même semaine déclenchen
 
 | En coulisses | Prix | Magouilles pour vous |
 |---|---|---|
-| Lancer une rumeur | 7$ | aucun, ce ne sont que des mots |
+| Lancer une rumeur | 7$ | aucune, ce ne sont que des mots |
 | Propagande | 7$ | 1 |
 | Truquer un sondage | 10$ | 1 |
 | Provoquer un événement | 10$ | 1 |
 | Monter un faux scandale | 15$ | 2 |
 | Aide de l’étranger | gratuit | 3 |
 | Soudoyer la police ou le juge | 30$ | 4 |
+
+**La rumeur.** Fausse, elle coûte 1 voix par semaine à sa cible pendant 6 semaines, ou une seule semaine si elle porte plainte. Votre camp ne peut en lancer une sur la même personne que toutes les 6 semaines.
 
 > [!WARNING]
 > Une fausse histoire se retourne contre son auteur : la victime peut porter plainte.
