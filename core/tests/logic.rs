@@ -83,7 +83,7 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
         note(all, (0..=100).contains(&q.faith), "credibility out of 0 to 100", at(p));
         note(all, q.secrets == q.dirt.len() as i32, "secrets do not match the list", at(p));
         note(all, q.case.is_none() || q.real() > 0, "a case without a secret", at(p));
-        note(all, !q.hot || q.story.is_some() || q.case.is_some() || g.log.iter().any(|l| l.t == Some(p as u8) && l.k == "raid_ok"), "in the news for nothing", at(p));
+        note(all, !q.hot || q.story.is_some() || q.case.is_some() || q.sham.is_some() || g.log.iter().any(|l| l.t == Some(p as u8) && l.k == "raid_ok"), "in the news for nothing", at(p));
         note(all, q.themes.len() <= 3 && { let mut t = q.themes.clone(); t.sort(); t.dedup(); t.len() == q.themes.len() }, "themes twice or too many", at(p));
         if let Some(b) = q.boss {
             note(all, !g.players[b as usize].press && !g.players[b as usize].jail, "deputy of somebody out of the race", at(p));
@@ -167,7 +167,7 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
                 if matches!(a, "raid" | "fan" | "lean") {
                     let q = other.unwrap();
                     note(all, a != "fan" || q.hot, "can fan without a scandal", at(p));
-                    note(all, a != "lean" || q.case.is_some(), "can bribe the judge without a case", at(p));
+                    note(all, a != "lean" || q.case.is_some() || q.sham.is_some(), "can bribe the judge without a case", at(p));
                 }
             }
             note(all, t("cash").as_i64().unwrap() >= 0, "cash below zero", at(p));

@@ -26,6 +26,8 @@ fn cases_and_files_stay_in_step() {
                     assert!(was.players[p].case.as_ref().map_or(true, |b| (b.step, b.left, b.trail.len()) != (c.step, c.left, c.trail.len())), "{id}: the case of {p} is stuck");
                     assert!(c.step < 2 || g.found(p) > 0, "{id}: the case of {p} is public, but nobody can find anything");
                 }
+                assert!(q.sham.is_none() || q.case.is_none() && q.cell.is_none() && !q.press, "{id}: {p} has a false case and something else");
+                assert!(q.cell.is_none() || q.case.is_none() && !q.press && g.outcome.is_none(), "{id}: {p} is in jail and elsewhere");
                 for t in 0..n {
                     let same = was.players[t].dirt.iter().all(|d| g.players[t].dirt.contains(d));
                     assert!(!was.proof(p, t) || g.proof(p, t) || !same || was.side(p) != g.side(p), "{id}: {p} forgot the proof about {t}");

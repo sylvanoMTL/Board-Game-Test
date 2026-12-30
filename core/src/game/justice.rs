@@ -161,6 +161,7 @@ impl Game {
         (q.votes, q.money, q.pool, q.cred, q.secrets, q.heat, q.case) = (0, 0, 0, 0, 0, 0, None);
         q.dirt.clear();
         q.scars.clear();
+        q.cell = None;
         for d in &mut self.districts {
             (d.inf[p], d.share[p]) = (0, 0);
             if d.owner == Some(p as u8) {

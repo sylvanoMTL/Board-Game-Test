@@ -12,7 +12,7 @@ You need a **common theme**. If there is none, the one who stays chooses one and
 - **Cooperate**: they promise to stand down later… and may lie. Meanwhile, you do not campaign in each other’s districts, but you can build there and share.
 - **Break up** at any time, on the page of the other person. It costs votes and credibility.
 
-2 deputies at most, 3 in the second round. **Deputies win with the mayor.**
+2 deputies at most, 3 in the second round. From the second one on, each brings half as many voters. **Deputies win with the mayor.**
 
 ## The vote
 

@@ -135,7 +135,7 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 .result b { width: 74px; overflow: hidden; text-overflow: ellipsis; } .result i { height: 12px; border-radius: 6px; flex: 0 1 auto; min-width: 0; } .result span, .result em, .result .face { flex: none; } .result b { flex: none; } .result em { margin-left: auto; font-style: normal; font-size: 13px; color: var(--good); font-weight: 700; }
 .result .first_out { opacity: .6; } .result .first_out em { color: var(--go); }
 #sheet dl { margin: 0; display: grid; gap: 8px; } #sheet dd { margin: 0; }
-#sheet > .go:last-child { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 16px var(--paper); }
+#sheet > .go:last-child { position: sticky; bottom: 0; margin-top: 8px; z-index: 1; box-shadow: 0 0 0 16px var(--paper); }
 .playing #top .city { flex: none; padding: 4px; }
 .power { background: #fdf0c4; border-radius: 10px; padding: 8px 12px; }
 .bars { display: grid; gap: 4px; }

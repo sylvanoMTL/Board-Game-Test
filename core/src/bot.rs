@@ -35,6 +35,11 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= g.hush(p) + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
+    // A false case: a complaint, unless one was just made. Then open books, see below.
+    let sue = Order { a: Act::Sue, t: 0 };
+    if me.sham.is_some() && me.money >= 3 && (level > 0 || mood) && g.allowed(p, &list, sue, linked) {
+        list.push(sue);
+    }
     // A case: pay as long as it is worth it, or else confess before it gets worse.
     if let Some(c) = &me.case {
         let rich = me.money >= g.toll(p) * c.left.min(2);
@@ -178,7 +183,8 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
             }
             // Bribe the judge of the strongest, but not with a full closet.
             if bold {
-                add(4 + ahead - dirt * 4, Act::Lean, i);
+                // Whoever sent the police or went to the judge without a proof had better make sure.
+                add(4 + ahead - dirt * 4 + g.bold(p, i) as i32 * 12, Act::Lean, i);
             }
             // In jail, only accuse somebody who smells bad.
             add(if g.smell(i) > 1 { 9 } else { -90 }, Act::Accuse, i);
@@ -202,8 +208,17 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let danger = 10 - g.city;
         // With a proof, the police find something.
         for t in 0..g.players.len() {
-            add([4, 9, 12][level.min(2)], Act::Raid, t);
+            let known = g.proof(p, t);
+            // On the word of a rumour, it is a bet: against somebody strong, whom people do not believe much.
+            let step = 2 + g.shaky(t) as i32;
+            let bet = 2 * level as i32 + (g.polls[t] - mean).clamp(-6, 4) + (top == Some(t)) as i32 * 20 - g.odds(t, step, false) / 12 - 90 * (me.asks || level == 0) as i32;
+            add(if known { [4, 10, 13][level.min(2)] } else { bet }, Act::Raid, t);
         }
+        // Accused for nothing: open books help the truth.
+        if me.sham.is_some() && !list.iter().any(|o| o.a == Act::Clean) {
+            add(14, Act::Clean, 0);
+        }
+        add(40, Act::Plead, 0);
         // Even easy bots care about the city.
         let serve = if g.need() > 0 { 9 + danger + (noise as i32 / 40).min(6) - lazy as i32 * 40 } else if g.city < 6 { danger * 3 } else { danger * 2 - 2 };
         let already = list.iter().filter(|o| o.a == Act::Serve).count() as i32;

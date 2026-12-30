@@ -22,7 +22,7 @@ Touchez son nom. « Ce que vous savez » résume vos trouvailles et conseille le
 1. **Fouiller son placard** (4$) : discret, on trouve toujours quelque chose, à garder pour plus tard.
 2. **Enquêter** (2$) : cherche une magouille, la preuve qu’exige la police.
 3. **Sortir ses squelettes** au bon moment : un scandale est plus gros quand la cible est peu crédible, peu populaire et faible dans les Médias. Vous gagnez une partie des électeurs perdus.
-4. **Envoyer la police** (4$), avec une preuve.
+4. **Envoyer la police** (4$), avec une preuve. Ou sur une simple rumeur, mais c’est un pari : voir [les fausses affaires](#les-fausses-affaires).
 5. **Attiser le scandale** (2$) tant qu’il fait la une.
 
 Plusieurs sortes d’attaques sur la même personne la même semaine déclenchent une **tempête** : les dégâts doublent à chaque fois, jusqu’à un quart de ses voix.
@@ -64,6 +64,26 @@ Vous êtes toujours prévenu avant, sauf la semaine d’un vote.
 - Les magouilles font monter les **soupçons**, qui finissent toujours en affaire.
 - **Jouer franc jeu** efface une magouille de 3 semaines au plus, pour 9$, jusqu’à 3 fois par semaine. Plus vieille, elle reste.
 - Les punitions s’additionnent. Avec 6 magouilles, ou dès la deuxième condamnation, c’est la **prison** : plus de voix, plus d’argent, plus d’influence. On peut encore accuser les autres.
+
+## Les fausses affaires
+
+Tant qu’une rumeur court, un rival qui dirige un quartier **Services** peut envoyer la police **sans preuve**. Si la cible cache des magouilles, c’est une vraie affaire. Sinon, l’affaire est fausse, et **personne d’autre que la cible ne le sait**. Un faux scandale suit le même chemin.
+
+| Chances que le mensonge éclate | Police | Juge |
+|---|---|---|
+| Crédibilité de la cible | la moitié | en entier |
+| La cible joue franc jeu cette semaine | +25 | +25 |
+| La cible a porté plainte | +15 | +15 |
+| Un pot-de-vin cette semaine | −40 | −40 |
+| Preuves fabriquées (faux scandale) | −20 | −20 |
+
+- **La police voit le mensonge** : l’auteur de la rumeur perd 3 % de ses voix, qui a envoyé la police 2 %. Qui a soudoyé la police perd 3 % et se retrouve avec une vraie affaire.
+- **Personne ne pousse l’affaire chez le juge** : elle est classée au bout de 2 semaines.
+- **Le juge voit le mensonge** : tous les participants passent devant lui, avec un chef d’accusation par rôle. Qui a tout fait cumule tout. Il leur reste les issues habituelles : acheter le silence, avouer, ou se faire enfoncer par un rival.
+- **Personne ne voit rien** : c’est l’**erreur judiciaire**. L’innocent va en prison 3 à 6 semaines, mais reste dans la course avec 2 actions par semaine. Crier son innocence fait gagner une semaine. Puis la vérité éclate : 100 % de crédibilité, toutes ses voix rendues et bien plus, une revanche contre chaque coupable. Les coupables, eux, passent devant le juge avec un chef d’accusation de plus.
+
+> [!TIP]
+> Une personne propre et crédible ne risque pas grand-chose. Une personne propre que plus personne ne croit est une proie facile.
 
 ## Vendetta
 

@@ -12,7 +12,7 @@ Il faut un **thème commun**. Sinon, celui qui reste en choisit un et l’autre 
 - **Coopérer** : elle promet de se désister plus tard… et peut mentir. En attendant, on ne fait pas campagne l’un chez l’autre, mais on peut y construire et partager.
 - **Rompre** est possible à tout moment, sur la page de l’autre. Cela coûte des voix et de la crédibilité.
 
-2 adjoints au plus, 3 au second tour. **Les adjoints gagnent avec le maire.**
+2 adjoints au plus, 3 au second tour. À partir du deuxième, chacun amène deux fois moins d’électeurs. **Les adjoints gagnent avec le maire.**
 
 ## Le vote
 

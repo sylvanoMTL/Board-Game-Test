@@ -22,7 +22,7 @@ Tap their name. “What you know” sums up what you found and advises the next 
 1. **Search the closet** ($4): discreet, you always find something, to keep for later.
 2. **Investigate** ($2): looks for a bribe, the proof that the police ask for.
 3. **Bring the skeletons out** at the right moment: a scandal is bigger when its victim is not believed, not popular and weak in the Media. You win a part of the voters lost.
-4. **Call the police** ($4), with a proof.
+4. **Call the police** ($4), with a proof. Or over a mere rumour, but that is a bet: see [false cases](#false-cases).
 5. **Fan the flames** ($2) while people talk about it.
 
 Several kinds of attacks on the same person in the same week start a **storm**: the damage doubles each time, up to a quarter of their votes.
@@ -64,6 +64,26 @@ You are always warned before, except in the week of a vote.
 - Bribes raise **suspicion**, which always ends in a case.
 - **Coming clean** removes a bribe of 3 weeks at most, for $9, up to 3 times a week. Older ones stay.
 - Punishments add up. With 6 bribes, or from the second conviction, it is **jail**: no votes, no money, no influence. You can still accuse others.
+
+## False cases
+
+While a rumour is going round, a rival who leads a **Services** district can call the police **without proof**. If the target hides bribes, it is a real case. If not, the case is false, and **nobody but the target knows it**. A fake scandal follows the same path.
+
+| Chances that the lie comes out | Police | Judge |
+|---|---|---|
+| Credibility of the target | half | all of it |
+| The target comes clean this week | +25 | +25 |
+| The target filed a complaint | +15 | +15 |
+| A bribe this week | −40 | −40 |
+| Planted evidence (fake scandal) | −20 | −20 |
+
+- **The police see the lie**: whoever started the rumour loses 3% of their votes, whoever called the police 2%. Whoever bribed the police loses 3% and gets a real case.
+- **Nobody pushes the case to the judge**: it is closed after 2 weeks.
+- **The judge sees the lie**: everybody who took part goes to court, with one charge for each part played. Whoever did it all adds it all up. The usual ways out remain: buy silence, confess, or be pushed down by a rival.
+- **Nobody sees anything**: this is a **miscarriage of justice**. The innocent goes to jail for 3 to 6 weeks, but stays in the race with 2 actions a week. Shouting their innocence saves one week. Then the truth comes out: 100% credibility, all their votes back and many more, a score to settle with each culprit. The culprits go to court with one more charge.
+
+> [!TIP]
+> Somebody clean and believed risks very little. Somebody clean whom nobody believes any more is easy prey.
 
 ## Vendetta
 

@@ -67,9 +67,9 @@ impl Game {
         let new = |d: &&Dirt| d.0 != "planted" && self.players[t].dirt.contains(d) && !known.contains(d);
         [p, self.side(p)].iter().flat_map(|&q| &self.players[q].files).filter(|f| f.p as usize == t).flat_map(|f| f.dirt.iter().rev()).find(new).copied()
     }
-    /// The police want a proof. The judge wants a new one.
+    /// The police want a proof, or at least a rumour. The judge wants a new one.
     pub fn brings(&self, p: usize, t: usize) -> bool {
-        if self.judge(t) { self.charge(p, t).is_some() } else { self.police(p) && self.proof(p, t) }
+        if self.judge(t) { self.charge(p, t).is_some() } else { self.police(p) && if let Some(s) = &self.players[t].sham { s.step == 2 } else { self.proof(p, t) || self.lead(t) || self.shaky(t) } }
     }
 
     /// Old skeletons of `t` that `p` or their candidate keeps for later: found, and not out yet.
@@ -118,7 +118,7 @@ impl Game {
     /// How honest `p` looks: only from what everybody knows. Hidden skeletons do not count, yet.
     pub fn honesty(&self, p: usize) -> i32 {
         let q = &self.players[p];
-        let case = q.case.as_ref().map_or(0, |c| if c.step > 1 { 30 } else { 15 });
+        let case = if q.sham.is_some() { 30 } else { q.case.as_ref().map_or(0, |c| if c.step > 1 { 30 } else { 15 }) };
         (100 - 25 * q.record - case - 10 * q.fickle as i32 - 10 * q.hot as i32).max(0)
     }
     /// The part of the voters lost in a scandal that `p` wins by bringing it out, in percent, and why.
@@ -159,7 +159,7 @@ impl Game {
                 else if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
                 else { (Some(Act::Raid), if q.case.as_ref().map_or(false, |c| c.step == 2) { "push" } else { "raid" }) });
-        } else if q.case.as_ref().map_or(false, |c| c.step > 1) {
+        } else if q.case.as_ref().map_or(false, |c| c.step > 1) && !self.shaky(t) {
             // Everybody knows that there is something.
             list.push((Some(Act::Probe), "public"));
         } else if file.map_or(false, |f| f.week > 0 && f.dirt.is_empty() && self.round <= f.week + 3) {
@@ -168,6 +168,10 @@ impl Game {
             // Without a clue, look first: the police cost votes when there is nothing.
             let clue = self.hint(p, t);
             list.push(match clue { Some(0) => (None, "clean"), Some(_) => (Some(Act::Probe), "smell"), None => (Some(Act::Probe), "look") });
+        }
+        // No proof, but a rumour, or a case that started with one: a bet.
+        if !self.proof(p, t) && self.brings(p, t) {
+            list.push((Some(Act::Raid), if self.shaky(t) { "bet_judge" } else { "bet" }));
         }
         if !q.press && self.unknown(p, t) > 0 {
             list.push((Some(Act::Dig), "dig"));

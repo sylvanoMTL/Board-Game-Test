@@ -626,6 +626,14 @@ foreign|The folk dancers with earpieces|Les danseurs folkloriques à oreillette
 foreign|A chess club that never plays|Un club d’échecs qui ne joue jamais
 foreign|Oil in the town fountain|Du pétrole dans la fontaine
 foreign|A fishing boat with thirty antennas|Un bateau de pêche avec trente antennes
+slander|A rumour whispered through a megaphone|Une rumeur chuchotée au mégaphone
+slander|A witness who was on holiday|Un témoin qui était en vacances
+slander|“My cousin’s hairdresser saw everything”|« Le coiffeur de ma cousine a tout vu »
+slander|A complaint written on a napkin|Une plainte écrite sur une serviette
+slander|A secret told to a parrot|Un secret confié à un perroquet
+slander|A photo of somebody else’s back|La photo de dos de quelqu’un d’autre
+slander|“I have proof, but at home”|« J’ai des preuves, mais chez moi »
+slander|An accusation copied from a TV series|Une accusation copiée d’une série télé
 trick|An anonymous letter, signed out of habit|Une lettre anonyme, signée par habitude
 trick|A borrowed moustache|Une moustache empruntée
 trick|A meeting in the car park, level −3|Un rendez-vous au parking, niveau −3
