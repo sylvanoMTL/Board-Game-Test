@@ -2959,6 +2959,7 @@ impl Game {
                 self.struck = Some(self.rng.below(self.districts.len()) as u8);
             }
             self.aim_corp();
+            self.sort_letters();
             self.visits();
             for r in std::mem::take(&mut self.inbox) {
                 self.receive(r);

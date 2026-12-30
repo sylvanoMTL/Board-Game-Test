@@ -236,7 +236,8 @@ impl Game {
         for t in std::mem::take(&mut self.truces) {
             let (lead, other) = (t.lead as usize, t.other as usize);
             if self.players[lead].press || self.players[other].press {
-                self.say("truce_end", Some(other), Some(lead), 0);
+                let (out, stays) = if self.players[lead].press { (lead, other) } else { (other, lead) };
+                self.say("truce_out", Some(out), Some(stays), 0);
             } else {
                 self.truces.push(t);
             }
@@ -245,6 +246,14 @@ impl Game {
         for q in &mut self.players {
             q.seat = q.seat.filter(|&s| !q.press && free[s as usize]);
         }
+    }
+    /// Before the new week: offers that nobody can accept any more disappear, above all when somebody is out.
+    /// Only a candidate who made another deal in the meantime has to face it.
+    pub(super) fn sort_letters(&mut self) {
+        let out = |p: u8| self.players[p as usize].press;
+        let gone = |l: &Letter| l.yes.is_none() && match self.void(l) { "" => false, "changed" => true, _ => out(l.from) || out(l.to) };
+        let kept = self.letters.iter().filter(|l| !gone(l)).copied().collect();
+        self.letters = kept;
     }
     /// Will `p` keep the promise?
     pub fn keep(&mut self, p: usize, yes: bool) {
@@ -329,6 +338,10 @@ impl Game {
             let person = |p: usize| self.people.get(p).copied().unwrap_or(false);
             let agreed = yes.contains(&(l.from, l.to)) || list.iter().any(same);
             let (lead, other) = l.sides();
+            // Two offers of bots at a time are enough for one person.
+            if !agreed && !person(l.from as usize) && person(l.to as usize) && self.letters.iter().filter(|x| x.to == l.to && !person(x.from as usize)).count() > 1 {
+                continue;
+            }
             if self.round < self.rounds && (person(l.to as usize) && !agreed || agreed && person(lead) && self.lacks(lead, other)) {
                 self.letters.push(Letter { yes: agreed.then_some(true), ..*l });
             } else if agreed {

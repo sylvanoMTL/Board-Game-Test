@@ -90,7 +90,7 @@ fn partners_who_leave_are_no_partners() {
     on_trial(&mut g, 1);
     g.truces = vec![Truce { lead: 0, other: 1, due: 20, keep: None }];
     g.resolve();
-    assert!(g.truces.is_empty() && said(&g, "truce_end"));
+    assert!(g.truces.is_empty() && said(&g, "truce_out"));
 }
 #[test]
 fn whoever_stands_down_brings_the_actions_of_the_week() {

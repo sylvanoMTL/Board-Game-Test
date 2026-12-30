@@ -108,6 +108,13 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
             if q.jail { note(all, g.view(p, false)["can"].as_array().unwrap().iter().all(|c| c[0] == "accuse"), "in jail but can act", at(p)) }
         }
     }
+    // Whoever is out of the race can only join a team, and takes nothing back.
+    for l in g.letters.iter().filter(|l| l.yes.is_none() && !over) {
+        let (from, to) = (&g.players[l.from as usize], &g.players[l.to as usize]);
+        note(all, !from.jail && !to.jail, "an offer from or to jail", at(l.from as usize));
+        note(all, !from.press || l.kind == Act::Pact && g.void(l) != "withdrawn", &format!("an offer of somebody out of the race: {:?} {}", l.kind, g.void(l)), at(l.from as usize));
+        note(all, g.void(l) != "changed", "an offer that nobody can accept", at(l.from as usize));
+    }
     // The news: the same thing is not told twice, and says what happened.
     for (i, l) in g.log.iter().enumerate() {
         let (a, b) = (l.p.map(|p| p as usize), l.t.map(|t| t as usize));
@@ -119,7 +126,7 @@ fn check(g: &Game, all: &mut Notes, id: &str, was: &Game, start: &[(i32, i32)]) 
             "jail" => note(all, person(a).unwrap().jail, "told in jail but free", at()),
             "comeback" => note(all, !person(a).unwrap().press || g.log.iter().any(|x| matches!(x.k, "jail" | "first_out" | "resign" | "join") && x.p == l.p), "runs again but out", at()),
             "join" => note(all, person(a).unwrap().boss.is_some() || g.log.iter().any(|x| matches!(x.k, "quit" | "jail") || matches!(x.k, "join" | "resign" | "first_out") && x.p == l.t), "joined nobody", at()),
-            "truce" => note(all, over || g.truces.iter().any(|x| Some(x.other as usize) == a && Some(x.lead as usize) == b) || g.log.iter().any(|x| matches!(x.k, "quit" | "truce_end" | "broke" | "join")), "cooperation told but not there", at()),
+            "truce" => note(all, over || g.truces.iter().any(|x| Some(x.other as usize) == a && Some(x.lead as usize) == b) || g.log.iter().any(|x| matches!(x.k, "quit" | "truce_end" | "truce_out" | "broke" | "join")), "cooperation told but not there", at()),
             // Nobody attacks somebody who was already in jail, nor their own team.
             "probe_ok" | "probe_no" | "probe_shield" | "dig" | "dig_new" | "reveal" | "raid_ok" | "raid_no" | "fan" | "check_ok" | "check_no" => {
                 let (Some(x), Some(y)) = (a, b.filter(|&y| y < n)) else { continue };

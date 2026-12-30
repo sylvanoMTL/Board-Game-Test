@@ -247,7 +247,7 @@ function drawGame() {
   $('side').classList.toggle('crowd', g.players.length > 8);
   put('side', order.map(i => {
     const p = g.players[i], info = [i === g.me ? T('you') : t.human[i] ? '' : T('bot'), p.boss !== null ? T('deputy', { p: esc(pname(p.boss)) }) : p.struck ? T('struck') : p.jail ? T('jail') : p.press ? T('press') : '', p.hot && g.players.length < 9 ? T('hot') : '', p.deputies.length ? `${icon('pact')} ${p.deputies.map(d => esc(pname(d))).join(', ')}` : '', p.team != null ? T('team_n', { n: p.team + 1 }) : ''].filter(Boolean).join(' · ');
-    return `<button class="pl ${t.ready[i] && t.phase === 'plan' ? 'done' : ''}" data-do="p:${i}">${portrait(p.look, i, p.press)}<span class="txt"><b>${p.hot ? icon('fan') : ''}${esc(p.name)}</b><span>${info}</span></span>${p.press ? '' : `<span class="v">${p.exact ? '' : '<small>≈</small>'}${p.votes}${p.crew == null ? '' : `<em title="${T('crew_n', { n: p.crew })}">${icon('crew')}${p.crew}</em>`}</span>`}</button>`;
+    return `<button class="pl ${t.ready[i] && t.phase === 'plan' ? 'done' : ''}" data-do="p:${i}">${portrait(p.look, i, p.press)}<span class="txt"><b>${p.hot ? icon('fan') : ''}${seat(p) ? icon(seat(p)) : ''}${esc(p.name)}</b><span>${info}</span></span>${p.press ? '' : `<span class="v">${p.exact ? '' : '<small>≈</small>'}${p.votes}${p.crew == null ? '' : `<em title="${T('crew_n', { n: p.crew })}">${icon('crew')}${p.crew}</em>`}</span>`}</button>`;
   }).join('') + (g.corp.on ? `<button class="pl corp" data-do="corp"><span class="m">M</span><span class="txt"><b>Meridian</b><span>${T('corp_led', { n: g.corp.led })}</span></span><span class="v">${g.corp.votes}</span></button>` : '')
     + (S.tables.length > 1 ? `<div class="card cities"><b title="${T('cities_x')}">${T('other_cities')}</b>${S.tables.map((x, i) => i === t.id ? '' : `<div><span>${esc(x.city)}</span><span>${x.top ? esc(x.top[1]) + ' ' + x.top[0] : ''}</span></div>`).join('')}</div>` : ''));
 
@@ -313,7 +313,7 @@ const plotLine = (g, d) => `<p class="${d.t === g.me ? 'hot' : ''}">${T(d.p === 
 // One place to keep after the same rival week after week, and to answer those who attack me.
 let prey = null;
 // Once the case is with the judge, the proof goes there instead of the police.
-const alias = (a, t) => a === 'raid' && G().players[t]?.bench?.[0] === 3 ? 'judge' : a;
+const alias = (a, t) => a === 'raid' && G().players[t]?.bench?.[0] === 3 ? 'judge' : a === 'pact' && G().players[G().me].press ? 'pact_out' : a;
 // Whom to bribe depends on where the case is.
 const label = (a, t) => a === 'lean' && G().players[t]?.bench ? T('lean_to', { x: T('lean' + G().players[t].bench[0]) }) : T(alias(a, t));
 const trail = p => p.trail?.length ? `<p><b>${T('trail')}</b></p><ul class="trail">${p.trail.map(([w, k, by, s]) => `<li><b>${T('trail_week', { n: w })}</b> : ${T('trail_' + k, { p: by === null ? '' : who(by) })} → ${T('court' + s)}</li>`).join('')}</ul>` : '';
@@ -392,7 +392,7 @@ function card(a, t = 0, wide = false) {
   const long = a === 'ally' ? '' : T(a === 'serve' && !g.need ? 'serve_y' : name + '_x', v), short = a === 'ally' ? T('g_ally', { x: g.players[t].common.length }) : T(a === 'serve' && !g.need ? 'g_serve_y' : 'g_' + name, v);
   const costs = many && list.length ? list.map(x => cost(a, a === 'meeting' ? x * g.debate.length : x)) : [], from = Math.min(...costs), pay = many ? from : t === null ? 0 : SITES.includes(a) && g.districts[t].level > 2 || ['dig', 'probe'].includes(a) && owed(t) ? 0 : cost(real, t), hs = many && a !== 'ally' ? list.map(x => hides(real, x)) : [hides(real, t ?? 0)], h = Math.min(...hs);
   const open_ = open.sub === a, act = many ? `sub:${a}` : ok ? `act:${real}:${t}` : n ? `drop:${g.orders.indexOf(mine[0])}` : '';
-  return `<div class="card3 f-${FAMILY[a]} ${n ? 'on' : ''} ${ok || n ? '' : 'no'} ${open_ ? 'open' : ''} ${wide ? 'wide' : ''}"><button data-do="${act || 'none'}" title="${long.replace(/<[^>]*>/g, '')}" ${act ? '' : 'disabled'} ${many ? `aria-expanded="${open_}"` : ''}>
+  return `<div class="card3 c-${a} f-${FAMILY[a]} ${n ? 'on' : ''} ${ok || n ? '' : 'no'} ${open_ ? 'open' : ''} ${wide ? 'wide' : ''}"><button data-do="${act || 'none'}" title="${long.replace(/<[^>]*>/g, '')}" ${act ? '' : 'disabled'} ${many ? `aria-expanded="${open_}"` : ''}>
     ${tile(a === 'ally' ? 'pact' : alias(real, t), FAMILY[a])}<span><b>${a === 'lean' ? label(a, t) : T(name)}</b>${why ? `<small class="why">${why}</small>` : ''}${explain || !why ? `<small>${explain ? long || short : short}</small>` : ''}${a === 'clean' ? cleaned() : ''}</span>
     <em>${!n && ok && FAMILY[a] === 'people' && nextBlow(g, t) === a ? `<u class="best">★ ${T('advised')}</u>` : ''}${n ? `<u class="yes">✓${n > 1 ? ` ×${n}` : ''}</u>` : ''}${pay > 0 && pay < 1e6 ? `<u class="gold">${from !== Math.max(...costs) && costs.length ? T('from') + ' ' : ''}${usd(pay)}</u>` : pay === 0 && ok && ['dig', 'probe', ...SITES].includes(a) ? `<u class="free">${T('duel_free')}</u>` : ''}${h && isFinite(h) ? `<u class="sin">${h < Math.max(...hs) ? T('from') + ' ' : ''}+${h}${icon('secrets')}</u>` : ''}${many ? `<u class="arrow">${open_ ? '▴' : '▾'}</u>` : ''}</em></button>${n && ok && !many ? `<button class="less" data-do="drop:${g.orders.indexOf(mine[0])}" aria-label="${T('remove')} ${T(a)}">−</button>` : ''}</div>${open_ ? `<div class="sub">${subPanel(a, t, list)}</div>` : ''}`;
 }
@@ -432,7 +432,7 @@ const PAGE = {
   // Everybody else, one card each: those who just attacked me come first, and one card is open.
   people(g, me) {
     const i = open.p ?? quarry(g), wounds = myWounds(g), hidden = wounds.filter(d => d.p === null);
-    const hot = p => (g.players[p].jail ? -9000 : g.players[p].press ? -5000 : 0) + me.revenge.includes(p) * 1000 + wounds.filter(d => d.p === p).length * 10;
+    const hot = p => (g.players[p].jail ? -9000 : g.players[p].press ? -5000 : 0) + me.revenge.includes(p) * 1000 + !!seat(g.players[p]) * 500 + wounds.filter(d => d.p === p).length * 10;
     return (me.revenge.length ? `<p class="cityline nice">${T('riposte', { p: me.revenge.map(who).join(', '), n: me.revenge.length })}</p>` : '')
       + g.players.map((p, k) => k).filter(k => k !== g.me).sort((a, b) => hot(b) - hot(a) || g.players[b].votes - g.players[a].votes).map(p => personCard(g, p, p === i)).join('')
       + (hidden.length ? `<p class="fact"><b>${T('nobody_known')}</b> : ${blows(hidden)}. ${g.agent || !mayDo('agent') ? '' : `<button class="link" data-do="page:info">${T('agent')} ›</button>`}</p>` : '');
@@ -448,13 +448,16 @@ const PAGE = {
     + (g.mode === 'coop' ? '' : `<h3>${T('plots_title')}</h3>` + (g.agent ? `<p class="soft">${T('agent_on', { n: g.agent })}</p><div class="lines plotlist">${g.plots.map(d => plotLine(g, d)).join('') || `<p>${T('no_plot')}</p>`}</div>` : `<p>${T('plotting', { n: g.plotting })}</p>`) + (explain ? `<p class="soft">${T('plots_x')}</p>` : '')
       + `<details><summary>${T('deeds_title')} : ${g.deeds.length}</summary><div class="lines plotlist">${g.deeds.map(d => plotLine(g, d)).join('') || `<p>${T('no_deed')}</p>`}</div></details>`),
 };
+// Who is with the police or the judge: one tap leads to the bribe.
+const seat = p => p.bench && !p.jail && !p.struck ? (p.bench[0] === 3 ? 'judge' : 'raid') : '';
+const badge = i => { const k = seat(G().players[i]); return k ? `<button class="bench ${k}" data-do="bench:${i}">${icon(k)}<span><b>${T('court' + (k === 'judge' ? 3 : 2))}</b>${can('lean', i) ? `<small>${T('bribe_go')} ›</small>` : G().orders.some(o => o.a === 'lean' && o.t === i) ? `<small>${T('bribe_done')} ✓</small>` : ''}</span></button>` : ''; };
 // One person: what I know, then what I can do.
 function personCard(g, i, on) {
   const p = g.players[i], me = g.players[g.me], by = myWounds(g).filter(d => d.p === i), mine = myHits(g, i), kinds = new Set(g.orders.filter(o => o.t === i && KIND[o.a]).map(o => KIND[o.a])).size, best = p.advice.find(x => x[1] !== 'combo' && (!x[0] || can(x[0], i) || g.orders.some(o => o.a === x[0] && o.t === i)));
   const foe = !p.jail && g.mode !== 'coop' && !(g.mode === 'teams' && p.team === me.team) && i !== me.boss && p.boss !== (me.boss ?? g.me);
   const state = p.boss !== null ? T('deputy', { p: esc(pname(p.boss)) }) : p.struck ? T('struck') : p.jail ? T('jail') : p.press ? T('press') : `${p.exact ? '' : '≈'}${p.votes} ${T(p.votes === 1 ? 'vote' : 'votes')}`;
   const only = a => p.jail ? false : a === 'ally' ? !p.press : ['endorse', 'donate'].includes(a) ? !p.press : a === 'accuse' ? true : p.press ? ['probe', 'raid', 'lean'].includes(a) && foe && (!me.press || me.boss !== null) : foe;
-  return `<div class="foe ${on ? 'on' : ''}"><button class="rival" data-do="prey:${i}" aria-expanded="${on}">${portrait(p.look, i, p.press)}<span><b>${esc(p.name)}</b><small>${state}</small></span>${by.length ? `<em>${T('duel_hit', { n: by.length })}</em>` : ''}</button>`
+  return `<div class="foe ${on ? 'on' : ''}"><button class="rival" data-do="prey:${i}" aria-expanded="${on}">${portrait(p.look, i, p.press)}<span><b>${esc(p.name)}</b><small>${state}</small></span>${by.length ? `<em>${T('duel_hit', { n: by.length })}</em>` : ''}</button>${badge(i)}`
     + (!on ? '' : (foe && p.boss !== null ? `<p class="cityline">${icon('raid')} ${T('deputy_fall', { p: `<b>${esc(pname(p.boss))}</b>`, n: g.stain })}</p>` : '') + (p.press ? '' : `<p class="facts"><span>${T('faith')} <b>${p.faith} %</b></span><span class="${p.honesty < 65 ? 'hot' : ''}">${T('honesty')} <b>${p.honesty} %</b></span>${p.crew ? `<span>${icon('crew')} <b>${p.crew}</b></span>` : ''}${p.smell === null || p.jail || p.bench ? '' : `<span class="${p.smell > 1 ? 'hot' : ''}">${T('smell' + p.smell)}</span>`}</p>`)
       + (p.fickle ? `<p class="cityline hot">${T('fickle_x', { n: p.fickle })}</p>` : '')
       + (p.doubts.length ? `<p class="cityline hot">${T('doubts_of')} ${p.doubts.map(d => `<b>${T('theme' + d[0])}</b> (${T(d[2])}, ${T('doubt_until', { n: d[1] })})`).join(', ')}</p>` : '')
@@ -533,10 +536,10 @@ function drawMap(g, night) {
 // ---- Sheet ----
 function action(a, t) {
   const g = G(), ok = can(a, t), me = a === 'rig' && t === g.me ? '_me' : '';
-  const text = a === 'serve' && !g.need ? 'serve_y' : a === 'break' && (g.players[t].boss === g.me || g.players[g.me].boss === t) ? 'break_team_x' : a + me + '_x';
+  const text = a === 'serve' && !g.need ? 'serve_y' : a === 'break' && (g.players[t].boss === g.me || g.players[g.me].boss === t) ? 'break_team_x' : alias(a, t) + me + '_x';
   const n = { recruit: g.recruits, campaign: g.gain[t], foreign: g.abroad, propaganda: g.reach.propaganda, dig: g.players[t]?.unknown, reveal: g.players[t]?.echo?.[0], build: (g.districts[t]?.level ?? 0) + 3, clean: g.pay_back[0], promise: g.desk.due, trust: g.desk.due, break: g.players[t]?.part }[a];
   const why = ok ? '' : whyNot(a, t);
-  return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(a + me)}<small>${T(text, { n, k: ['promise', 'trust'].includes(a) ? g.desk.support : a === 'break' ? g.desk.word : a === 'clean' ? g.pay_back[1] : g.floor, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { n: why === 'need_team' ? g.team : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
+  return `<button class="act" data-do="act:${a}:${t}" ${ok ? '' : 'disabled'}>${icon(a)}<span>${T(alias(a, t) + me)}<small>${T(text, { n, k: ['promise', 'trust'].includes(a) ? g.desk.support : a === 'break' ? g.desk.word : a === 'clean' ? g.pay_back[1] : g.floor, r: a === 'pact' ? g.rates[t][0] : '' })}</small>${ok || why === 'plan_full' ? '' : `<small class="why">${T(why, { n: why === 'need_team' ? g.team : g.quiet + 1 })}</small>`}</span>${price(a, t)}</button>`;
 }
 // The donors of a district: the bigger the buildings, the bigger the donors.
 const donor = (t, l = G().districts[t].level) => (lang ? DONORS_FR : DONORS)[G().districts[t].sector][t % G().cols % 6][Math.min(l, 2)];
@@ -621,12 +624,12 @@ function deskSheet(g, what) {
   }
   if (what === 'letter') {
     const l = d.letters[0], p = who(l.p), far = l.bridges.length > 0, sel = l.bridges.includes(bridge) ? bridge : null, x = g.players[l.p];
-    return top(face(l.p), T('letter_' + l.kind, { p }), l.void ? '' : T(`letter_${l.kind}_x`, { p, r: l.rate, n: l.votes, m: l.money, w: d.due, k: d.support }))
-      + `<p class="soft">${x.exact ? '' : '≈'}${x.votes} ${T(x.votes === 1 ? 'vote' : 'votes')}, ${T('against_you', { n: g.players[g.me].votes })}</p>`
+    return top(face(l.p), T('letter_' + l.kind + (x.press ? '_out' : ''), { p }), l.void ? '' : T(`letter_${l.kind}${x.press ? '_out' : ''}_x`, { p, r: l.rate, n: l.votes, m: l.money, w: d.due, k: d.support }))
+      + (x.press ? '' : `<p class="soft">${x.exact ? '' : '≈'}${x.votes} ${T(x.votes === 1 ? 'vote' : 'votes')}, ${T('against_you', { n: g.players[g.me].votes })}</p>`)
       + (l.void ? '' : l.common.length ? `<div><b>${T('common')}</b>${chips(l.common)}</div>` : far ? `<div><p class="cityline"><b>${T('no_common')}</b> ${T(l.lead ? 'you_choose' : 'they_choose', { p })} ${T('one_action')}</p>${l.lead ? chips(l.bridges, sel, 'bridge') : ''}</div>` : '')
       + (l.void ? `<p class="cityline hot"><b>${T('void_' + l.void, { p })}</b> ${T(`void_${l.void}_x`, { p })}</p>` : '')
       + (l.void ? `<div class="in1">${l.void === 'withdrawn' ? btn(`answer:${l.p}:0`, `${T('expose')}<small>${T('expose_x', { p, n: d.exposed, k: d.refuse })}</small>`, 'go') : l.void === 'changed' ? btn(`answer:${l.p}:0`, T('void_ok'), 'go') : btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`
-      : `<div class="in2">${btn(`answer:${l.p}:1`, `${T('accept')}<small>${T('accept_x', { n: d.agree })}</small>`, 'go', far && l.lead && sel === null)}${btn(`answer:${l.p}:0`, `${T('refuse')}<small>${T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`);
+      : `<div class="in2">${btn(`answer:${l.p}:1`, `${T('accept')}<small>${T(x.press ? 'accept_out' : 'accept_x', { n: d.agree })}</small>`, 'go', far && l.lead && sel === null)}${btn(`answer:${l.p}:0`, `${T('refuse')}<small>${x.press ? T('refuse_out') : T('refuse_x', { p, n: d.refuse })}</small>`)}</div>`);
   }
   const v = d.visit, k = v.kind, th = t => `<b>${T('theme' + t)}</b>`, short = v.money < 0 && g.cash + v.money < 0, clash = v.against !== null && g.players[g.me].themes.includes(v.against);
   return top(icon({ gift: 'donor', shady: 'deal', petition: 'recruit' }[k]), k === 'petition' ? T('visit_people', { d: place(v.d) }) : `${k === 'shady' ? donor(v.d, 2) : donor(v.d)} (${place(v.d)})`, T('visit_' + k))
@@ -674,8 +677,10 @@ function boxSheet(g) {
   const mine = me.press ? [] : me.bones, known = i => me.known[i], by = i => known(i) === null ? T('box_safe') : known(i).length ? T('box_known_by', { p: known(i).map(who).join(', ') }) : T('box_known');
   const foe = i => { const p = g.players[i], f = p.file; return `<div class="file"><button class="rival" data-do="p:${i}">${portrait(p.look, i)}<span><b>${esc(p.name)}</b><small>${p.unknown ? T('box_unknown', { n: p.unknown }) : T('box_nothing')}</small></span></button>${f ? found(g, f) : ''}${p.held.length || p.fresh ? cards(['reveal', 'dig'], i) : cards(['dig'], i)}</div>`; };
   const all = g.players.map((_, i) => i).filter(i => i !== g.me && !g.players[i].press && g.players[i].boss === null && (me.boss ?? g.me) !== i && g.mode !== 'coop').sort((a, b) => g.players[b].held.length + g.players[b].fresh - g.players[a].held.length - g.players[a].fresh);
+  const tried = g.players.map((_, i) => i).filter(i => i !== g.me && seat(g.players[i]) && g.players[i].boss !== (me.boss ?? g.me) && i !== me.boss).sort((a, b) => g.players[b].bench[0] - g.players[a].bench[0]);
   return head(`<i class="tile f-shield">${icon('secrets')}</i>`, T('box'), T('box_x'))
     + `<div class="box"><section class="file"><h3>${T('box_mine')} : ${mine.length + me.secrets}</h3>${mine.length + me.secrets ? '' : `<p>${T('box_empty')}</p>`}${mine.length ? `<b>${T('my_bones')}</b><ul>${mine.map((b, i) => bone(b, by(i), known(i) === null ? 'soft' : 'why')).join('')}</ul>` : ''}${mine.some((_, i) => known(i) !== null) ? `<p class="cityline hot">${T('box_guard', { n: me.echo[0] })} ${echoWhy(me.echo)}</p>` : ''}${me.secrets ? `<b>${T('my_secrets')}</b>${dirtList(me.dirt)}${me.press ? '' : stakes(me)}` : ''}</section>`
+    + (tried.length ? `<h3>${T('box_court')}</h3>${tried.map(i => `<div class="file"><div class="foe"><button class="rival" data-do="p:${i}">${portrait(g.players[i].look, i, g.players[i].press)}<span><b>${esc(g.players[i].name)}</b></span></button>${badge(i)}</div>${steps(g.players[i].bench[0])}${mayDo('lean') ? cards(['lean'], i) : ''}</div>`).join('')}` : '')
     + (all.length && mayDo('dig') ? `<h3>${T('box_others')}</h3>${all.map(foe).join('')}` : '') + '</div>';
 }
 function storySheet(g) {
@@ -770,7 +775,7 @@ function drawSheet(t, g) {
   $('sheet').classList.toggle('center', facing());
   $('shade').hidden = !closable && !picking() && !facing() && !['draft', 'report'].includes(t.phase);
   // The same page stays where it was scrolled; a new one starts at the top, or at the person just opened.
-  const at = open?.page ?? '', keep = at && at === shownPage ? $('sheet').scrollTop : 0;
+  const at = open?.page ?? (open ? Object.entries(open)[0] + '' : ''), keep = at && at === shownPage ? $('sheet').scrollTop : 0;
   if (put('sheet', html)) { $('sheet').scrollTop = keep; if (reveal) $('sheet').querySelector('.foe.on')?.scrollIntoView({ block: 'start' }); }
   shownPage = at; reveal = false;
 }
@@ -828,7 +833,7 @@ function reportSheet(t, g) {
     const v = { n: l.n };
     if (l.p !== null) v.p = who(l.p);
     if (l.k === 'donor') v.d = `<b>${donor(l.t)}</b> (${place(l.t)})`; else if (onPlace.includes(l.k)) v.d = `<b>${[...new Set(same(l).map(m => place(m.t)))].join(', ')}</b>`; else if (l.k === 'bet') v.x = hot.map(h => `${who(h.p)} ${T('theme' + h.t)} <b>+${h.n}</b> ${T(h.n === 1 ? 'vote' : 'votes')}${voices(h.t) > 1 ? ` (${T('shared', { n: voices(h.t) })})` : ''}`).join(', '); else if (l.k === 'star') v.x = stars.map(s => `<b>${T('theme' + s.t)}</b>`).join(', '); else if (['divert', 'boomed', 'bet_no'].includes(l.k)) v.x = T('theme' + l.t); else if (HALL.includes(l.k)) v.x = hall(l.t); else if (l.k === 'caught') (v.x = T('theme' + l.t), v.w = T('bone' + l.n)); else if (['theme_up', 'theme_down'].includes(l.k)) v.x = same(l).map(m => `${T('theme' + m.t)} <b>${m.n}/5</b>`).join(', '); else if (['case', 'talk'].includes(l.k)) v.x = `<b>${T('court' + (l.k === 'case' ? l.t : l.n))}</b>`; else if (l.k === 'lean') v.x = `<b>${T('lean' + l.t)}</b>`; else if (l.k === 'skeleton') v.x = T('bone' + l.n); else if (l.k === 'sector') v.s = T('sector' + l.t); else if (l.t !== null) v.t = who(l.t);
-    return `<p class="${HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : ''}" style="animation-delay:${Math.min(i, 14) * .18}s">${T('r_' + l.k + (l.k === 'twist' && l.p === null || l.k === 'late' && !l.n ? '0' : ''), v)}${twins(l).length > 1 && !['late', 'talk_void'].includes(l.k) && same(l).length === 1 ? ` <b>×${twins(l).length}</b>` : ''}</p>`;
+    return `<p class="${HOT.includes(l.k) ? 'hot' : NICE.includes(l.k) ? 'nice' : ''}" style="animation-delay:${Math.min(i, 14) * .18}s">${T('r_' + l.k + (l.k === 'twist' && l.p === null || ['late', 'pact_no'].includes(l.k) && !l.n ? '0' : ''), v)}${twins(l).length > 1 && !['late', 'talk_void'].includes(l.k) && same(l).length === 1 ? ` <b>×${twins(l).length}</b>` : ''}</p>`;
   }).join('')}</div></div>${btn('next', t.ready[g.me] ? '✓' : T('go_on'), 'go', t.ready[g.me])}`;
 }
 // From the cities to the final: what each rank brings.
@@ -910,6 +915,7 @@ const DO = {
   d(i) { open = { d: +i }; draw(); },
   // Myself: my own situation. Somebody else: their card.
   p(i) { if (+i === G().me) return DO.page(pages().includes('shield') ? 'shield' : 'info'); prey = +i; reveal = true; open = { page: 'people', p: +i }; draw(); },
+  bench(i) { DO.p(i); const c = $('sheet').querySelector('.foe.on .c-lean'); c?.scrollIntoView({ block: 'center' }); c?.classList.add('look'); },
   page(k) { reveal = k === 'people'; if (k === 'people') prey = attacker() ?? prey; open = { page: k }; draw(); },
   sub(a) { const k = FAMILY[a]; open = open?.page === k ? { ...open, sub: open.sub === a ? null : a } : { page: k, sub: MANY[a] ? a : null }; draw(); },
   explain() { explain = !explain; save('explain', explain ? '1' : '0'); shownPage = ''; draw(); },
