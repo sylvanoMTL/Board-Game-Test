@@ -59,7 +59,7 @@ Vous êtes toujours prévenu avant, sauf la semaine d’un vote.
 
 ## La justice
 
-**Presse → Police → Juge → Procès.** Une personne n’a qu’**une affaire à la fois** : envoyer la police l’amène tout de suite chez la police, et une preuve de plus la fait passer chez le juge. Chaque **nouvelle magouille** trouvée devient un chef d’accusation de plus : la peine monte de 25 % à chaque fois, jusqu’à +100 %. La même preuve ne compte qu’une fois. À chaque étape, on peut payer le silence ou tout avouer : le plus tôt coûte le moins cher. Un rival peut soudoyer la police, puis le juge, pour alourdir la note.
+**Presse → Police → Juge → Procès.** Une personne n’a qu’**une affaire à la fois** : envoyer la police l’amène tout de suite chez la police, et une preuve de plus la fait passer chez le juge. Chaque **nouvelle magouille** apportée à la police ou au juge devient un chef d’accusation de plus : la peine monte de 25 % à chaque fois, jusqu’à +100 %. La même preuve ne compte qu’une fois. À chaque étape, on peut payer le silence ou tout avouer : le plus tôt coûte le moins cher. Un rival peut soudoyer la police, puis le juge, pour alourdir la note.
 
 - Les magouilles font monter les **soupçons**, qui finissent toujours en affaire.
 - **Jouer franc jeu** efface une magouille de 3 semaines au plus, pour 9$, jusqu’à 3 fois par semaine. Plus vieille, elle reste.

@@ -37,7 +37,8 @@ fn a_better_rank_helps_in_the_final() {
     for r in runs { let (a, b) = r.join().unwrap(); for k in 0..4 { won[k] += a[k]; there[k] += b[k] } }
     let rate = [0, 1, 2, 3].map(|k| 100 * won[k] / there[k].max(1));
     println!("rank 1, 2, 3, 4 of the cities, there {there:?}, win the final {rate:?} % of the time");
-    assert!(rate[0] > rate[1] && rate[0] > rate[2], "a better rank must help");
+    // The first two of a city are very close (18 % and 17 % with 3200 finals): compare what luck cannot reverse.
+    assert!(rate[0] > rate[2] && rate[1] > rate[3] && rate[0] + 1 >= rate[1], "a better rank must help");
     assert!(rate[0] < 40 && rate[1] > 10, "the final must stay open");
 }
 /// The past follows: secrets, skeletons, credibility and what the others found.

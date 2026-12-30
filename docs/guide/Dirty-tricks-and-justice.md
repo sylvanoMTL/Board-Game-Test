@@ -59,7 +59,7 @@ You are always warned before, except in the week of a vote.
 
 ## Justice
 
-**Press → Police → Judge → Trial.** Each person has only **one case at a time**: calling the police brings it to the police at once, and another proof sends it to the judge. Each **new bribe** found is one more charge: penalties go up by 25% each time, up to +100%. The same proof counts only once. At each step, you can pay for silence or confess: the sooner, the cheaper. A rival can bribe the police, then the judge, to make the bill heavier.
+**Press → Police → Judge → Trial.** Each person has only **one case at a time**: calling the police brings it to the police at once, and another proof sends it to the judge. Each **new bribe** brought to the police or the judge is one more charge: penalties go up by 25% each time, up to +100%. The same proof counts only once. At each step, you can pay for silence or confess: the sooner, the cheaper. A rival can bribe the police, then the judge, to make the bill heavier.
 
 - Bribes raise **suspicion**, which always ends in a case.
 - **Coming clean** removes a bribe of 3 weeks at most, for $9, up to 3 times a week. Older ones stay.

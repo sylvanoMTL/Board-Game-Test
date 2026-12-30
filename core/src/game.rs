@@ -563,7 +563,7 @@ pub struct Case {
     pub by: Option<u8>,
     pub finders: Vec<u8>, // everybody who brought it out
     pub paid: i32, // for silence, so far
-    pub charges: Vec<Dirt>, // bribes found so far: each one after the first adds a quarter to the penalties
+    pub charges: Vec<Dirt>, // what the case is about, and what rivals brought since: each one after the first adds a quarter to the penalties
     pub trail: Vec<(u32, &'static str, Option<u8>, i32)>, // week, what happened, by whom, step after it
     pub bought: i32, // bribes paid by rivals: each adds as much again to the price of silence and to the penalties
 }
@@ -1756,11 +1756,11 @@ impl Game {
     }
     /// Somebody found real secrets: a new case, or an old one that gets worse.
     /// A search by the police brings the case to the police at once.
-    /// Another bribe found during a case is one more charge.
+    /// Another bribe brought to them during a case is one more charge.
     fn accuse(&mut self, p: usize, why: &'static str, by: Option<u8>, police: bool) {
         let q = &mut self.players[p];
         let known = q.case.as_ref().map_or(&[][..], |c| &c.charges);
-        let new = q.dirt.iter().rev().find(|d| d.0 != "planted" && !known.contains(d)).copied().filter(|_| q.case.is_none() || by.is_some());
+        let new = q.dirt.iter().rev().find(|d| d.0 != "planted" && !known.contains(d)).copied().filter(|_| q.case.is_none() || police);
         match &mut q.case {
             Some(c) => {
                 (c.step, c.left) = ((c.step + 1).min(3), c.left + (c.step < 3 || new.is_some()) as i32);

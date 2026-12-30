@@ -551,7 +551,7 @@ const spoils = t => G().districts[t].level >= G().big && G().players[G().me].the
 const nextDonor = t => { const l = G().districts[t].level; return l < 3 ? `<br><span class="soft">${T('next_donor', { x: l < 2 ? donor(t, l + 1) : donor(t), n: G().next_gifts[l + 1] })}</span>` : ''; };
 // One action with several choices: explained once, then one small button per choice.
 // What a gift repairs: never more than what is broken.
-const relief = (g, t) => { const n = Math.min(g.relief[t], 100 - 10 * g.city); return `${n > 0 ? `${T('relief_gain', { n })}, +${g.thanks * n / 10} ${icon('votes')}, ${T('relief_faith', { n: g.praise[t] })}` : T('relief_full')}<br>${g.need ? ` ${T('relief_help', { k: g.rescue * (t + 1) })}<br>` : ''}${usd(-cost('relief', t))}`; };
+const relief = (g, t) => { const n = Math.min(g.relief[t], 100 - 10 * g.city); return `${n > 0 ? `${T('relief_gain', { n })}, ${T('relief_faith', { n: g.praise[t] })}, +${g.thanks * n / 10} ${icon('votes')}` : T('relief_full')}<br>${g.need ? ` ${T('relief_help', { k: g.rescue * (t + 1) })}<br>` : ''}${usd(-cost('relief', t))}`; };
 const planned = (a, t) => G().orders.some(o => o.a === a && o.t === t);
 // One choice: tap to plan it, tap again to remove it.
 const option = (a, t, ok, html) => { const k = G().orders.findIndex(o => o.a === a && o.t === t); return `<button data-do="${k < 0 ? `act:${a}:${t}` : `drop:${k}`}" class="${k < 0 ? '' : 'on'}" ${ok || k >= 0 ? '' : 'disabled'}>${html}</button>`; };
