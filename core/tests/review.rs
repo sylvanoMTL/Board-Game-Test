@@ -17,7 +17,7 @@ fn o(a: Act, t: usize) -> Order { Order { a, t: t as u8 } }
 /// `p` will be judged this week, with enough secrets for jail.
 fn on_trial(g: &mut Game, p: usize) {
     (g.players[p].secrets, g.players[p].dirt) = (RESIGN_AT, vec![("deal", 1, 0); RESIGN_AT as usize]);
-    g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+    g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
 }
 fn said(g: &Game, k: &str) -> bool { g.log.iter().any(|l| l.k == k) }
 
@@ -43,9 +43,9 @@ fn nobody_pays_for_being_right_too_late() {
 #[test]
 fn a_case_keeps_its_trail() {
     let mut g = game(5, Mode::Rivals, 6);
-    (g.players[1].secrets, g.players[1].dirt) = (4, vec![("deal", 1, 0); 4]);
+    (g.players[1].secrets, g.players[1].dirt) = (4, vec![("deal", 1, 0), ("deal", 1, 0), ("lie", 2, 1), ("lie", 2, 1)]);
     g.players[0].files = vec![File { p: 1, week: 5, dirt: vec![("deal", 1, 0)], bones: vec![], quiet: vec![] }];
-    g.players[1].case = Some(Case { step: 1, left: 2, why: "probe", by: Some(2), finders: vec![], paid: 0, files: 0, trail: vec![(5, "probe", Some(2), 1)], bought: 0 });
+    g.players[1].case = Some(Case { step: 1, left: 2, why: "probe", by: Some(2), finders: vec![], paid: 0, charges: vec![], trail: vec![(5, "probe", Some(2), 1)], bought: 0 });
     g.districts[0].owner = Some(0);
     g.districts[0].sector = WORKS;
     g.players[0].orders = vec![o(Act::Raid, 1)];
@@ -53,14 +53,18 @@ fn a_case_keeps_its_trail() {
     g.resolve();
     let c = g.players[1].case.clone().unwrap();
     assert_eq!(c.trail.iter().map(|x| (x.1, x.2, x.3)).collect::<Vec<_>>(), [("probe", Some(2), 1), ("step", None, 2), ("raid", Some(0), 3)]);
-    // Everybody sees it, and the file makes the judge harder. Silence takes one more week.
+    assert!(c.charges == [("lie", 2, 1)] && c.extra() == 0, "one charge weighs nothing more");
+    // Everybody sees it, and a second bribe makes the judge harder. Silence takes one more week.
     assert!(g.judge(1) && g.view(3, false)["players"][1]["trail"].as_array().unwrap().len() == 3);
     g.players[1].money = 200;
     g.players[1].orders = vec![o(Act::Bribe, 0)];
     g.players[0].orders = vec![o(Act::Raid, 1)];
     g.resolve();
     let d = g.players[1].case.as_ref().unwrap();
-    assert!(d.files == 1 && d.left >= c.left && g.harm(1) > harm);
+    assert!(d.charges.len() == 2 && d.extra() == 1 && d.left >= c.left && g.harm(1) > harm);
+    // The same proof counts once.
+    g.players[1].dirt.retain(|d| d.0 != "bribe");
+    assert!(g.charge(0, 1).is_none() && !g.allowed(0, &[], o(Act::Raid, 1), false));
 }
 #[test]
 fn nobody_follows_somebody_to_jail() {
@@ -193,7 +197,7 @@ fn judges_can_be_bribed() {
     (g.players[1].secrets, g.players[1].dirt) = (2, vec![("deal", 1, 0); 2]);
     let ask = |g: &Game| g.allowed(0, &[], o(Act::Lean, 1), false);
     assert!(!ask(&g), "no case");
-    g.players[1].case = Some(Case { step: 1, left: 2, why: "tip", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+    g.players[1].case = Some(Case { step: 1, left: 2, why: "tip", by: None, finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
     assert!(!ask(&g), "nobody knows yet");
     g.players[1].case.as_mut().unwrap().step = 2;
     let (toll, harm) = (g.toll(1), g.harm(1));
@@ -215,7 +219,7 @@ fn judges_can_be_bribed() {
     // Too late if silence was bought for good: the money comes back.
     let mut g = game(5, Mode::Rivals, 6);
     (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1, 0)]);
-    g.players[1].case = Some(Case { step: 2, left: 1, why: "tip", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+    g.players[1].case = Some(Case { step: 2, left: 1, why: "tip", by: None, finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
     (g.players[0].orders, g.players[1].orders) = (vec![o(Act::Lean, 1)], vec![o(Act::Bribe, 0)]);
     g.resolve();
     assert!(said(&g, "late") && g.players[0].secrets == 0);
@@ -347,7 +351,7 @@ fn the_police_visit_deputies() {
     let mut g = game(5, Mode::Rivals, 8);
     (g.players[1].press, g.players[1].boss, g.players[1].helped) = (true, Some(2), vec![2]);
     (g.players[1].secrets, g.players[1].dirt, g.players[1].money) = (RESIGN_AT, vec![("deal", 1, 0); RESIGN_AT as usize], 20);
-    g.players[1].case = Some(Case { step: 1, left: 2, why: "probe", by: Some(0), finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+    g.players[1].case = Some(Case { step: 1, left: 2, why: "probe", by: Some(0), finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
     g.players[2].votes = 200;
     assert!(!g.allowed(0, &[], o(Act::Raid, 1), false), "no proof yet");
     g.players[0].files = vec![File { p: 1, week: g.round, dirt: vec![("deal", 1, 0)], bones: vec![], quiet: vec![] }];
@@ -358,6 +362,20 @@ fn the_police_visit_deputies() {
     g.resolve();
     assert!(g.log.iter().any(|l| l.k == "shade" && l.p == Some(2) && l.n > 2), "{:?}", g.log);
     assert!(g.players[1].case.as_ref().map_or(false, |c| c.step == 3), "a step on its own, another with the police");
+}
+
+/// The police come: the case is with the police, not with the press. A second time, it goes to the judge.
+#[test]
+fn the_police_open_the_case_at_the_police() {
+    let mut g = game(5, Mode::Rivals, 8);
+    (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 1, 0)]);
+    g.players[0].files = vec![File { p: 1, week: g.round, dirt: vec![("deal", 1, 0)], bones: vec![], quiet: vec![] }];
+    (g.districts[0].owner, g.districts[0].sector) = (Some(0), WORKS);
+    assert!(!g.corrupt(1), "nobody to bribe yet");
+    g.set_orders(0, &[o(Act::Raid, 1)], false);
+    g.resolve();
+    assert_eq!(g.players[1].case.as_ref().map(|c| c.step), Some(2), "{:?}", g.log);
+    assert!(g.corrupt(1));
 }
 
 /// Somebody who arrives during the first week is press, and does not stop the game.

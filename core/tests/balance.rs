@@ -1550,7 +1550,7 @@ fn an_eye_for_an_eye() {
     assert_eq!(line(&g, 1, "scar"), (-1, 0));
     // A first small case: a fine. A second one: jail, and the ones they helped suffer too.
     let trial = |g: &mut Game, p: usize| {
-        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+        g.players[p].case = Some(Case { step: 3, left: 1, why: "tip", by: None, finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
         g.city = 10;
         g.resolve();
     };
@@ -2174,7 +2174,7 @@ fn the_rich_pay_more() {
     let mut g = Game::new(&[("A".into(), 0), ("B".into(), 0)], Mode::Rivals, 24, 0, 0, 4);
     let mut price = |money: i32| {
         g.players[0].money = money;
-        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+        g.players[0].case = Some(Case { step: 3, left: 1, why: "probe", by: None, finders: vec![], paid: 0, charges: vec![], trail: vec![], bought: 0 });
         (g.toll(0), g.habits(0))
     };
     let (poor, rich) = (price(20), price(720));

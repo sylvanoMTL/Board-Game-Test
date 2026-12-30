@@ -61,6 +61,17 @@ impl Game {
         [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.dirt.iter().any(real)))
     }
 
+    /// A proof that is not in the case yet: one more charge.
+    pub fn charge(&self, p: usize, t: usize) -> Option<Dirt> {
+        let known = self.players[t].case.as_ref().map_or(&[][..], |c| &c.charges);
+        let new = |d: &&Dirt| d.0 != "planted" && self.players[t].dirt.contains(d) && !known.contains(d);
+        [p, self.side(p)].iter().flat_map(|&q| &self.players[q].files).filter(|f| f.p as usize == t).flat_map(|f| f.dirt.iter().rev()).find(new).copied()
+    }
+    /// The police want a proof. The judge wants a new one.
+    pub fn brings(&self, p: usize, t: usize) -> bool {
+        if self.judge(t) { self.charge(p, t).is_some() } else { self.police(p) && self.proof(p, t) }
+    }
+
     /// Old skeletons of `t` that `p` or their candidate keeps for later: found, and not out yet.
     pub fn held(&self, p: usize, t: usize) -> Vec<u16> {
         let known = |b: &u16| [p, self.side(p)].iter().any(|&q| self.players[q].files.iter().any(|f| f.p as usize == t && f.bones.contains(b)));
@@ -143,11 +154,11 @@ impl Game {
             let vote = [self.first_vote(), Some(self.rounds)].contains(&Some(self.round + 1));
             list.push(if q.hot || vote || self.echo(t, Some(lead as u8)).0 >= LOUD { (Some(Act::Reveal), "reveal") } else { (None, "hold") });
         }
-        if self.proof(p, t) {
+        if self.proof(p, t) && (!self.judge(t) || self.charge(p, t).is_some()) {
             list.push(if self.judge(t) { (Some(Act::Raid), "judge") }
                 else if !self.police(p) { if q.press { (Some(Act::Probe), "again") } else { (None, "services") } }
                 else if q.case.as_ref().map_or(false, |c| c.step >= 2) && self.at_stake(t) { (Some(Act::Raid), "jail") }
-                else { (Some(Act::Raid), "raid") });
+                else { (Some(Act::Raid), if q.case.as_ref().map_or(false, |c| c.step == 2) { "push" } else { "raid" }) });
         } else if q.case.as_ref().map_or(false, |c| c.step > 1) {
             // Everybody knows that there is something.
             list.push((Some(Act::Probe), "public"));

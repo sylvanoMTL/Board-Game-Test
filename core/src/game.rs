@@ -561,10 +561,18 @@ pub struct Case {
     pub by: Option<u8>,
     pub finders: Vec<u8>, // everybody who brought it out
     pub paid: i32, // for silence, so far
-    pub files: i32, // brought to the judge by rivals: each adds a quarter to the penalties
+    pub charges: Vec<Dirt>, // bribes found so far: each one after the first adds a quarter to the penalties
     pub trail: Vec<(u32, &'static str, Option<u8>, i32)>, // week, what happened, by whom, step after it
     pub bought: i32, // bribes paid by rivals: each adds as much again to the price of silence and to the penalties
 }
+impl Case {
+    /// Quarters added to the penalties.
+    pub fn extra(&self) -> i32 {
+        (self.charges.len() as i32 - 1).clamp(0, CHARGES)
+    }
+}
+/// Charges that count after the first one.
+const CHARGES: i32 = 4;
 /// Share of the votes that a trial costs for each secret, and at most, in percent.
 const HARM: (i32, i32) = (5, 60);
 /// Price to bribe the police or the judge against somebody.
@@ -1046,7 +1054,7 @@ impl Game {
         if matches!(o.a, Act::Probe | Act::Raid | Act::Lean) && t < self.players.len() && self.players[t].press {
             let open = same == 0 && self.round > quiet(self.rounds) && !self.players[t].jail && self.side(t) != self.side(p) && (!me.press || me.boss.is_some()) && self.mode != Mode::Coop;
             return open && self.taken(p, o).is_none() && match o.a {
-                Act::Raid => !twice && (self.judge(t) || self.police(p)) && self.proof(p, t),
+                Act::Raid => !twice && self.brings(p, t),
                 Act::Lean => me.case.is_none() && self.corrupt(t),
                 _ => true,
             };
@@ -1088,7 +1096,7 @@ impl Game {
                     ok && match o.a {
                         Act::Fan => self.players[t].hot,
                         Act::Lean => self.corrupt(t),
-                        Act::Raid => !twice && (self.judge(t) || self.police(p)) && self.proof(p, t),
+                        Act::Raid => !twice && self.brings(p, t),
                         Act::Probe => true,
                         Act::Dig => self.unknown(p, t) > 0,
                         Act::Reveal => self.loaded(p, t),
@@ -1124,7 +1132,7 @@ impl Game {
             Act::Lean => rival && same == 0 && me.case.is_none() && self.corrupt(t),
             Act::Exploit => !twice && self.event().crisis().is_some() && self.mode != Mode::Coop,
             // The police only listen to those who lead a Services district, and bring a proof.
-            Act::Raid => rival && !twice && (self.judge(t) || self.police(p)) && self.proof(p, t),
+            Act::Raid => rival && !twice && self.brings(p, t),
             Act::Twist => !twice && t < STRINGS.len() && self.next_event().map_or(false, |e| e != STRINGS[t]),
             // One proposal of each kind per week, and one per person.
             Act::Pact | Act::Invite | Act::Promise | Act::Trust => person && !twice && !list.iter().any(|x| x.a.talk() && x.t == o.t)
@@ -1724,7 +1732,7 @@ impl Game {
     /// Votes lost if the case goes to trial. The higher you are, the harder you fall.
     pub fn harm(&self, p: usize) -> i32 {
         let (n, votes) = (self.players[p].real(), self.players[p].votes.max(0));
-        let more = self.players[p].case.as_ref().map_or(4, |c| 4 * (1 + c.bought) + c.files);
+        let more = self.players[p].case.as_ref().map_or(4, |c| 4 * (1 + c.bought) + c.extra());
         if self.players[p].press { 0 } else { (4 + 3 * n + votes * (HARM.0 * n).min(HARM.1) / 100) * self.ladder(p) / 100 * more / 4 }
     }
     /// Chances in 100 that somebody who looks for secrets finds them: many are hard to hide.
@@ -1744,11 +1752,24 @@ impl Game {
         self.players[t].case.as_ref().map_or(false, |c| c.step == 3)
     }
     /// Somebody found real secrets: a new case, or an old one that gets worse.
-    fn accuse(&mut self, p: usize, why: &'static str, by: Option<u8>) {
-        match &mut self.players[p].case {
-            Some(c) => (c.step, c.left) = ((c.step + 1).min(3), c.left + (c.step < 3) as i32),
+    /// A search by the police brings the case to the police at once.
+    /// Another bribe found during a case is one more charge.
+    fn accuse(&mut self, p: usize, why: &'static str, by: Option<u8>, police: bool) {
+        let q = &mut self.players[p];
+        let known = q.case.as_ref().map_or(&[][..], |c| &c.charges);
+        let new = q.dirt.iter().rev().find(|d| d.0 != "planted" && !known.contains(d)).copied().filter(|_| q.case.is_none() || by.is_some());
+        match &mut q.case {
+            Some(c) => {
+                (c.step, c.left) = ((c.step + 1).min(3), c.left + (c.step < 3 || new.is_some()) as i32);
+                c.charges.extend(new);
+                let n = 25 * c.extra();
+                if let (Some(d), true) = (new, n > 0) {
+                    self.say("charge", Some(p), None, n);
+                    self.log.last_mut().unwrap().tale = Some((d.0, d.2));
+                }
+            }
             None => {
-                self.players[p].case = Some(Case { step: 1, left: BURY, why, by, finders: vec![], paid: 0, files: 0, trail: vec![], bought: 0 });
+                self.players[p].case = Some(Case { step: 1 + police as i32, left: BURY + police as i32, why, by, finders: vec![], paid: 0, charges: new.into_iter().collect(), trail: vec![], bought: 0 });
                 // The quiet weeks bought last time are over.
                 self.players[p].peace = 0;
             }
@@ -1943,14 +1964,19 @@ impl Game {
         let tried = |g: &Game, p: usize| g.judge(p) && !g.players[p].orders.iter().any(|o| o.a == Act::Bribe);
         for (p, o) in all.iter().filter(|x| x.1.a == Act::Raid && self.judge(x.1.t as usize) && !tried(self, x.0)).cloned().collect::<Vec<_>>() {
             let t = o.t as usize;
+            // Two people may bring the same proof: it counts once.
+            let Some(d) = self.charge(p, t) else { continue };
             let c = self.players[t].case.as_mut().unwrap();
-            (c.files, c.left) = (c.files + 1, c.left + 1);
+            c.charges.push(d);
+            c.left += 1;
+            let n = 25 * c.extra();
             c.finders.push(p as u8);
             self.trail(t, "file", Some(p as u8));
             let s = self.side(p);
             self.players[s].votes += 2;
             self.aid(p, "judge", t, 2, 0);
-            self.say("judge", Some(p), Some(t), 25);
+            self.say("judge", Some(p), Some(t), n);
+            self.log.last_mut().unwrap().tale = Some((d.0, d.2));
             filed.push(t);
         }
         let mut jailed = self.cases(&tolls);
@@ -2424,7 +2450,7 @@ impl Game {
                 exposed[p] = 1;
                 source[p] = ("tip", None);
             }
-            if raided[p] && self.players[p].case.is_some() {
+            if raided[p] {
                 exposed[p] = 1;
                 if !matches!(source[p].0, "probe" | "check") {
                     source[p] = ("raid", with(Act::Raid).iter().find(|x| x.1 == p).map(|x| x.0 as u8));
@@ -2444,7 +2470,7 @@ impl Game {
                 self.say("storm", None, Some(p), 1 << (kinds[p] - 1).min(3));
             }
             if exposed[p] > 0 && real[p] > 0 && !self.players[p].jail {
-                self.accuse(p, source[p].0, source[p].1);
+                self.accuse(p, source[p].0, source[p].1, raided[p]);
                 if let Some(c) = &mut self.players[p].case { c.finders.extend(&finders[p]) }
                 exposed[p] = 0;
                 if self.round == self.rounds {
@@ -3265,11 +3291,11 @@ impl Game {
                     "team": if self.mode == Mode::Teams { Some(p.team) } else { None },
                     "ally": self.truce(i).map(|t| if t.lead as usize == i { t.other } else { t.lead }), "common": self.common(me, i),
                     "jail": p.jail, "struck": p.struck, "record": p.record, "fickle": p.fickle, "favours": p.favours, "seat": p.seat, "can_seat": self.can_promise(me, i), "smell": self.hint(me, i),
-                    "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "held": self.held(me, i), "fresh": self.fresh(me, i), "unknown": self.unknown(me, i), "echo": self.echo(i, Some(me as u8).filter(|_| i != me)), "advice": self.advice(me, i), "voice": self.voice(i),
+                    "taken": taken, "file": self.players[me].files.iter().find(|f| f.p as usize == i), "proof": self.proof(me, i), "charge": self.charge(me, i).is_some(), "held": self.held(me, i), "fresh": self.fresh(me, i), "unknown": self.unknown(me, i), "echo": self.echo(i, Some(me as u8).filter(|_| i != me)), "advice": self.advice(me, i), "voice": self.voice(i),
                     // Who did what, once everybody knows about the case. Only the suspect knows about the bribes paid.
                     "trail": p.case.as_ref().filter(|c| i == me || c.step > 1 || self.proof(me, i)).map(|c| c.trail.iter().filter(|x| i == me || x.1 != "talk").collect::<Vec<_>>()),
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
-                    "bench": p.case.as_ref().filter(|c| c.step > 1).map(|c| (c.step, c.bought)),
+                    "bench": p.case.as_ref().filter(|c| c.step > 1).map(|c| (c.step, c.bought, &c.charges, 25 * c.extra())),
                     "part": if self.bound(me, i) { self.parting(me, i) } else { 0 }, "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
                 });
                 if self.side(i) == self.side(me) {
@@ -3288,7 +3314,7 @@ impl Game {
                         "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "loud": s.loud(self.echo(i, s.by).0), "echo": self.echo(i, s.by), "shame": SHAME * self.echo(i, s.by).0 / 100, "calm": SHAME / 2, "doubt": DOUBT,
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
-                        "step": c.step, "left": c.left, "bought": c.bought, "files": c.files, "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),
+                        "step": c.step, "left": c.left, "bought": c.bought, "charges": c.charges, "extra": 25 * c.extra(), "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),
                         "sorry": self.harm(i) * (c.step + 2).min(4) / 4, "next": self.harm(i) / 5, "ruin": self.at_stake(i), "last": p.record >= 2 && !self.full(), "talk": LEAK,
                     }));
                     v["stakes"] = json!([self.harm(i), self.fine(i), self.at_stake(i)]);

@@ -260,7 +260,7 @@ function drawGame() {
   const all = g.max + me.revenge.length;
   const slots = Array.from({ length: all }, (_, i) => {
     const [o, k] = moves[i] ?? [];
-    return o ? `<button class="slot full ${target(o) ? 'aim' : ''} f-${FAMILY[o.a]} ${DARK.includes(o.a) ? 'sin' : ''}" data-do="drop:${k}" title="${T(o.a)} ${target(o)}" aria-label="${T('remove')} ${T(o.a)}" ${plan ? '' : 'disabled'}><span>${icon(alias(o.a, o.t))}<b>${label(o.a, o.t)}</b></span><small>${target(o)}</small></button>` : `<div class="slot ${i >= g.max ? 'eye' : ''}">${i >= g.max ? `${icon('dig')}${T('vendetta')}` : i + 1}</div>`;
+    return o ? `<button class="slot full ${target(o) ? 'aim' : ''} f-${FAMILY[o.a]} ${DARK.includes(o.a) ? 'sin' : ''}" data-do="drop:${k}" title="${label(o.a, o.t)} ${target(o)}" aria-label="${T('remove')} ${label(o.a, o.t)}" ${plan ? '' : 'disabled'}><span>${icon(alias(o.a, o.t))}<b>${label(o.a, o.t)}</b></span><small>${target(o)}</small></button>` : `<div class="slot ${i >= g.max ? 'eye' : ''}">${i >= g.max ? `${icon('dig')}${T('vendetta')}` : i + 1}</div>`;
   }).join('');
   const ready = t.ready[g.me], left = all - moves.length;
   $('plan').classList.toggle('many', all > 6);
@@ -289,10 +289,12 @@ const echoWhy = ([, why], good) => `<small class="echo">${why.map(([k, n]) => `$
 const found = (g, f) => (f.dirt.length ? `<p>${f.week ? T('found_dirt', { n: f.week }) : T('found_before')}</p>${dirtList(f.dirt)}` : f.week ? `<p>${T(g.players[f.p].bench ? 'found_case' : 'found_none', { n: f.week })}</p>` : '')
   + f.bones.map(b => `<p>${T('bone_found')} : <b>${T('bone' + b)}</b>. <span class="soft">${f.quiet.includes(b) ? T('found_quiet') : `${T(g.players[f.p].held.includes(b) ? 'held' : 'held_out')}. ${T('found_bone', { x: clash(b).map(x => T('theme' + x)).join(', ') })}`}</span></p>`).join('')
   + (g.players[f.p].held.length || g.players[f.p].fresh ? `<p class="cityline ${g.players[f.p].echo[0] < 75 ? '' : 'nice'}"><b>${T('echo', { n: g.players[f.p].echo[0] })}</b> ${echoWhy(g.players[f.p].echo)}<br><b>${T('voice', { n: g.players[g.me].voice[0] })}</b> ${echoWhy(g.players[g.me].voice, true)}</p>` : '');
-const adviceLine = ([a, why]) => `<li>${a ? `<b>${icon(why === 'judge' ? why : a)} ${T(why === 'judge' ? why : a)}</b> : ` : ''}${T('adv_' + why)}</li>`;
+const adviceLine = ([a, why]) => `<li>${a ? `<b>${icon(why === 'judge' ? why : a)} ${T(why === 'judge' ? why : ['push', 'jail'].includes(why) ? 'push' : a)}</b> : ` : ''}${T('adv_' + why)}</li>`;
 // How far their case is.
 const steps = n => `<div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < n ? 'past' : k === n ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>`;
-const court = p => p.court || p.bench ? `<p><b>${T('case_now')}</b></p>${steps((p.court || p.bench)[0])}${p.court?.[1] ? `<p class="why">${T('found_jail')}</p>` : ''}` : p.file?.dirt.length && !p.proof ? `<p class="soft">${T('found_over')}</p>` : '';
+// What the judge will hear: each bribe found after the first makes it heavier.
+const charges = (list, n) => `<p><b>${T(list.length === 1 ? 'charge_one' : 'charge_many', { k: list.length })}</b>${n ? ` <span class="hot">${T('charge_more', { n })}</span>` : ''}</p>${dirtList(list)}`;
+const court = p => p.court || p.bench ? `<p><b>${T('case_now')}</b></p>${steps((p.court || p.bench)[0])}${p.bench ? charges(p.bench[2], p.bench[3]) : ''}<p class="soft">${T('case_one')}</p>${p.court?.[1] ? `<p class="why">${T('found_jail')}</p>` : ''}` : p.file?.dirt.length && !p.proof ? `<p class="soft">${T('found_over')}</p>` : '';
 // The same in the report of the week, right after a look into somebody's affairs.
 const discoveries = g => {
   const list = g.players.map((p, i) => i).filter(i => i !== g.me && g.log.some(l => l.t === i && /^(probe|check|raid)_|^dig/.test(l.k) && (l.p === g.me || g.players[g.me].deputies.includes(l.p))) && g.players[i].file);
@@ -315,10 +317,10 @@ const plotLine = (g, d) => `<p class="${d.t === g.me ? 'hot' : ''}">${T(d.p === 
 // One place to keep after the same rival week after week, and to answer those who attack me.
 let prey = null;
 // Once the case is with the judge, the proof goes there instead of the police.
-const alias = (a, t) => a === 'raid' && G().players[t]?.bench?.[0] === 3 ? 'judge' : a === 'pact' && G().players[G().me].press ? 'pact_out' : a;
+const alias = (a, t) => a === 'raid' && G().players[t]?.bench ? ['push', 'judge'][G().players[t].bench[0] - 2] : a === 'pact' && G().players[G().me].press ? 'pact_out' : a;
 // Whom to bribe depends on where the case is.
 const label = (a, t) => a === 'lean' && G().players[t]?.bench ? T('lean_to', { x: T('lean' + G().players[t].bench[0]) }) : T(alias(a, t));
-const trail = p => p.trail?.length ? `<p><b>${T('trail')}</b></p><ul class="trail">${p.trail.map(([w, k, by, s]) => `<li><b>${T('trail_week', { n: w })}</b> : ${T('trail_' + k, { p: by === null ? '' : who(by) })} → ${T('court' + s)}</li>`).join('')}</ul>` : '';
+const trail = p => p.trail?.length ? `<p><b>${T('trail')}</b></p><ul class="trail">${p.trail.map(([w, k, by, s]) => `<li><b>${T('trail_week', { n: w })}</b> : ${T('trail_' + (k === 'raid' && s === 3 ? 'push' : k), { p: by === null ? '' : who(by) })} → ${T('court' + s)}</li>`).join('')}</ul>` : '';
 const KIND = { fan: 'fan', smear: 'smear', reveal: 'reveal', probe: 'probe', check: 'probe', raid: 'raid' };
 const mySide = g => [g.me, g.players[g.me].boss, ...g.players[g.me].deputies].filter(p => p !== null);
 const foes = g => g.players.map((p, i) => i).filter(i => g.players[i].advice.length);
@@ -471,7 +473,7 @@ function personCard(g, i, on) {
       + (by.length + mine.length ? `<details><summary>${T('duel_history')}</summary>${by.length ? `<p><b>${T('duel_in')}</b> : ${blows(by)}</p>` : ''}${mine.length ? `<p><b>${T('duel_out')}</b> : ${blows(mine)}</p>` : ''}</details>` : '')) + '</div>';
 }
 // A deputy suggests an attack: the candidate decides.
-const ideaBox = (g, p) => { const x = g.players[p].idea; return x && !S.table.human[p] ? `<div class="idea">${portrait(g.players[p].look, p)}<div><b>${esc(pname(p))}</b> : ${T(DISTRICT.includes(x.a) ? 'idea_' + x.a : 'idea', { a: T(x.a), t: DISTRICT.includes(x.a) ? place(x.t) : who(x.t) })}<span>${btn(`idea:${p}:1`, T('yes'), x.yes === true ? 'go' : '')}${btn(`idea:${p}:0`, T('no'), x.yes === false ? 'on' : '')}</span></div></div>` : ''; };
+const ideaBox = (g, p) => { const x = g.players[p].idea; return x && !S.table.human[p] ? `<div class="idea">${portrait(g.players[p].look, p)}<div><b>${esc(pname(p))}</b> : ${T(DISTRICT.includes(x.a) ? 'idea_' + x.a : 'idea', { a: label(x.a, x.t), t: DISTRICT.includes(x.a) ? place(x.t) : who(x.t) })}<span>${btn(`idea:${p}:1`, T('yes'), x.yes === true ? 'go' : '')}${btn(`idea:${p}:0`, T('no'), x.yes === false ? 'on' : '')}</span></div></div>` : ''; };
 const SITES = ['build', 'favor'], DISTRICT = ['recruit', 'campaign', ...SITES, 'block', 'spotlight'], PERSON = ['probe', 'pact', 'invite', 'promise', 'trust', 'check', 'endorse', 'smear', 'frame', 'raid', 'fan', 'rig', 'dig', 'reveal', 'accuse', 'donate', 'lean', 'break'];
 // Answers to a scandal; only silence takes an action.
 const PLEAS = ['bribe', 'confess'];
@@ -487,7 +489,7 @@ const price = (a, t) => cost(a, t) ? `<span class="price">${usd(cost(a, t))}</sp
 const friendly = d => { const g = G(), my = g.players[g.me].boss ?? g.me; return g.districts[d].owner !== null && g.districts[d].owner === g.players[my].ally; };
 const first = (a, t) => {
   const g = G(), p = PERSON.includes(a) && g.players[t];
-  return p && ['probe', 'raid', 'fan', 'check', 'reveal'].includes(a) && g.players[g.players[g.me].boss ?? g.me].ally === t ? 'partner' : p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.unknown ? 'no_bone' : a === 'reveal' && !p.held.length && !p.fresh ? 'need_find' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && !p.proof ? p.bench ? 'need_proof' + p.bench[0] : 'need_proof' : a === 'lean' && G().players[G().me].case ? 'own_case' : a === 'lean' && !p.bench ? 'need_case' : a === 'lean' && p.bench[1] >= p.bench[0] - 1 ? 'bought'
+  return p && ['probe', 'raid', 'fan', 'check', 'reveal'].includes(a) && g.players[g.players[g.me].boss ?? g.me].ally === t ? 'partner' : p && g.orders.some(o => o.a === a && o.t === t) ? 'already' : p && p.taken.some(x => x[0] === a) ? 'taken_' + p.taken.find(x => x[0] === a)[1] : a === 'dig' && !p.unknown ? 'no_bone' : a === 'reveal' && !p.held.length && !p.fresh ? 'need_find' : a === 'fan' && !p.hot ? 'need_hot' : a === 'raid' && (!p.proof || p.bench?.[0] === 3 && !p.charge) ? p.bench ? 'need_proof' + p.bench[0] : 'need_proof' : a === 'lean' && G().players[G().me].case ? 'own_case' : a === 'lean' && !p.bench ? 'need_case' : a === 'lean' && p.bench[1] >= p.bench[0] - 1 ? 'bought'
     : SITES.includes(a) && g.districts[t].level > 2 ? 'built_max' : SITES.includes(a) && g.orders.some(o => SITES.includes(o.a) && o.t === t) ? 'one_site' : ['recruit', 'campaign'].includes(a) && friendly(t) ? 'ally_land' : a === 'campaign' && team(t) < g.team ? 'need_team' : '';
 };
 const planFull = () => G().orders.filter(o => !FREE.includes(o.a)).length >= G().max + G().players[G().me].revenge.length;
@@ -655,7 +657,7 @@ function caseSheet(g) {
   const choice = (k, note, price, off) => `<button class="act ${said === k ? 'mine' : ''}" data-do="plea:${k}" ${off ? 'disabled' : ''}>${icon(k)}<span>${T('plea_' + k)}<small>${note}</small>${off ? `<small class="why">${T('too_poor')}</small>` : ''}</span><span class="price">${price}</span></button>`;
   const who_ = [1, 2, 3].filter(k => k <= c.step).map(k => T('court' + k)).join(' + ');
   return `<div class="head">${icon('fan')}<div><h2>${T('case_title')}</h2><p class="soft">${T('case_' + (c.why === 'rumour' ? 'tip' : c.why), { p: c.by === null ? '' : who(c.by) })}</p></div></div>
-    <div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < c.step ? 'past' : k === c.step ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>${dirtList(me.dirt.filter(d => d[0] !== 'planted'))}${trail(me)}${c.files ? `<p class="cityline hot">${T('case_files', { n: 25 * c.files })}</p>` : ''}${c.bought ? `<p class="cityline hot">${T('case_bought', { n: 100 * c.bought })}</p>` : ''}`
+    <div class="court">${[1, 2, 3, 4].map(k => `<span class="${k < c.step ? 'past' : k === c.step ? 'on' : ''}">${T('court' + k)}</span>`).join('')}</div>${charges(c.charges, c.extra)}${me.secrets > c.charges.length ? `<p class="soft">${T('charge_rest', { k: me.secrets - c.charges.length })}</p>` : ''}${trail(me)}${c.bought ? `<p class="cityline hot">${T('case_bought', { n: 100 * c.bought })}</p>` : ''}`
     + choice('bribe', T('bribe_x', { w: `<b>${who_}</b>`, n: c.left, k: c.talk }), usd(-c.toll), c.toll > cash)
     + choice('confess', T('confess_x', { n: me.stakes[1] }) + (c.last ? ` <b class="why">${T('to_jail')}</b>` : ''), `${c.sorry ? '−' : ''}${c.sorry}${icon('votes')}`)
     + choice('ignore', T(c.step === 3 ? 'ignore_trial' : 'ignore_case', { w: `<b>${T('court' + (c.step + 1))}</b>`, n: c.harm }) + (c.step === 3 && c.ruin ? ` <b class="why">${T('to_jail')}</b>` : ''), `${(c.step === 3 ? c.harm : c.next) ? '−' : ''}${c.step === 3 ? c.harm : c.next}${icon('votes')}`);
@@ -786,7 +788,7 @@ const WHY = Object.fromEntries(Object.entries({
   cash: ['spent', 'bones', 'donors', 'refund', 'funds', 'habits', 'rent', 'wages', 'allowance', 'quick', 'visit'], win: ['swap', 'posters', 'crew', 'rally', 'themes', 'poll', 'meeting', 'churn'],
   people: ['spoils', 'dig', 'team', 'join', 'smear', 'lean', 'fan', 'probe', 'raid', 'talks', 'truce', 'quit', 'press'], city: ['help'], shield: ['clean', 'scandal', 'case', 'scar'], land: ['block', 'freed', 'build', 'districts', 'places', 'lines'],
 }).flatMap(([k, l]) => l.map(w => [w, k])));
-const HOT = ['city_low', 'city_half', 'storm', 'exposed', 'accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'judge', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dug', 'reveal', 'lean', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no', 'confess', 'quit'], NICE = ['relief', 'star', 'spoils', 'truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
+const HOT = ['city_low', 'city_half', 'storm', 'exposed', 'accident', 'scandal', 'crisis_no', 'resign', 'from_trouble', 'corp_grip', 'smear', 'raid_ok', 'judge', 'charge', 'fan', 'exploit', 'hesitate', 'deny_no', 'eve', 'meeting_no', 'meeting_joke', 'caught', 'skeleton', 'dug', 'reveal', 'lean', 'case', 'trial', 'talk', 'broke', 'jail', 'stain', 'accuse_ok', 'accuse_no', 'confess', 'quit'], NICE = ['relief', 'star', 'spoils', 'truce', 'cleared', 'boomed', 'meeting_ok', 'freed', 'crisis_ok', 'join', 'sue', 'deny_ok', 'comeback', 'sector', 'mixed', 'block', 'lead', 'from_relief', 'serve'];
 const QUIET = ['bet', 'bet_no', 'theme_up', 'theme_down', 'booked', 'call_off', 'recruit', 'campaign', 'corp', 'corp_build', 'block_no', 'build_no'];
 const HALL = ['booked', 'call_off', 'meeting_ok', 'meeting_half', 'meeting_no', 'meeting_joke'];
 // Colour of what people believe.
@@ -808,9 +810,9 @@ function boardSheet(g) {
 // Colour of the city health: fine, under half, or in danger.
 const cityMood = g => g.city <= 2 ? 'low' : g.city < 5 ? 'half' : '';
 // What everybody wants to know first, the most important first.
-const FACTS = ['jail', 'storm', 'trial', 'resign', 'confess', 'skeleton', 'eve', 'scandal', 'accuse_ok', 'join', 'exposed', 'broke', 'truce', 'comeback', 'city_low', 'crisis_no', 'crisis_ok'];
+const FACTS = ['jail', 'storm', 'trial', 'charge', 'resign', 'confess', 'skeleton', 'eve', 'scandal', 'accuse_ok', 'join', 'exposed', 'broke', 'truce', 'comeback', 'city_low', 'crisis_no', 'crisis_ok'];
 const STRIKES = ['raid_ok', 'raid_no', 'probe_ok', 'probe_no', 'fan', 'reveal', 'judge'];
-const FACE = { jail: 'block', trial: 'judge', confess: 'judge', skeleton: 'secrets', dug: 'secrets', join: 'people', truce: 'pact', crisis_ok: 'city', crisis_no: 'city', city_low: 'city', raid_ok: 'raid', probe_ok: 'probe', smear: 'smear', reveal: 'reveal', probe_no: 'probe', raid_no: 'raid' };
+const FACE = { jail: 'block', trial: 'judge', charge: 'judge', confess: 'judge', skeleton: 'secrets', dug: 'secrets', join: 'people', truce: 'pact', crisis_ok: 'city', crisis_no: 'city', city_low: 'city', raid_ok: 'raid', probe_ok: 'probe', smear: 'smear', reveal: 'reveal', probe_no: 'probe', raid_no: 'raid' };
 let detailed = false;
 // The race: the part of the votes of each one, as if the vote were today, and what moved since last week.
 function race(g) {
