@@ -1,0 +1,29 @@
+# Copies the guide (docs/guide) to the wiki. Pages added by hand in the wiki stay.
+name: wiki
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", ".github/workflows/wiki.yml"]
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: { TOKEN: "${{ github.token }}" }
+        run: |
+          git clone -q "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" wiki
+          # Full addresses, and no title: the wiki already shows the name of the page.
+          sed -i -E "s#\]\(README\.md\)#](https://github.com/$GITHUB_REPOSITORY/wiki)#g
+            s#\]\(([A-Za-z-]+)\.md\)#](https://github.com/$GITHUB_REPOSITORY/wiki/\1)#g
+            s#\"\.\./img/#\"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/img/#g
+            /^# /d" docs/guide/*.md
+          cp docs/guide/*.md wiki/
+          mv wiki/README.md wiki/Home.md
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -qm "Guide of ${GITHUB_SHA::7}"
+          git push -q
