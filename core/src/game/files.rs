@@ -133,8 +133,9 @@ impl Game {
     }
 
     /// A case that lasts. A story of this week gets an answer first, most of the time.
+    /// Nobody may guess from this that a case is false.
     pub fn burning(&self, t: usize) -> bool {
-        self.players[t].story.is_none() && self.players[t].case.as_ref().map_or(false, |c| c.step > 1)
+        self.players[t].story.is_none() && !self.shaky(t) && self.players[t].case.as_ref().map_or(false, |c| c.step > 1)
     }
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.
     pub fn advice(&self, p: usize, t: usize) -> Vec<(Option<Act>, &'static str)> {
