@@ -9,7 +9,7 @@
 
 Each bribe gets a name, to remember it: *“A car park without cars”*, *“A lifetime of cheese”*… The day it comes out, the whole city learns that name.
 
-**The box of skeletons** shows what is hidden at home, what you know about the others, and who is with the police or the judge.
+**The box of skeletons** (on the left of the map, or in the Protection menu) shows what is hidden at home, what you know about the others, and who is with the police or the judge.
 
 <p align="center"><img src="../img/bench.en.webp" width="460" alt="The box of skeletons"></p>
 
@@ -23,7 +23,7 @@ Tap their name. “What you know” sums up what you found and advises the next 
 2. **Investigate** ($2): looks for a bribe, the proof that the police ask for.
 3. **Bring the skeletons out** at the right moment: a scandal is bigger when its victim is not believed, not popular and weak in the Media. You win a part of the voters lost.
 4. **Call the police** ($4), with a proof. Or over a mere rumour, but that is a bet: see [false cases](#false-cases).
-5. **Fan the flames** ($2) while people talk about it.
+5. **Fan the flames** ($2) when the case is with the police or the judge. A story that has just come out nearly always gets an answer within the week.
 
 Several kinds of attacks on the same person in the same week start a **storm**: the damage doubles each time, up to a quarter of their votes.
 
@@ -38,6 +38,8 @@ Several kinds of attacks on the same person in the same week start a **storm**: 
 | Fake a scandal | $15 | 2 |
 | Help from abroad | free | 3 |
 | Bribe the police or the judge | $30 | 4 |
+
+**Bribing the police or the judge** makes silence and penalties cost more: ×2, then ×3. The votes lost go to those who moved the case forward (rumour, investigation, police), not to whoever pays: take part too.
 
 **Rumours.** A false one costs its target 1 vote a week for 6 weeks, or a single week if they file a complaint. Your side can only spread one about the same person every 6 weeks.
 

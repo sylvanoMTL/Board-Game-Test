@@ -3379,6 +3379,8 @@ impl Game {
                     "court": p.case.as_ref().filter(|_| self.proof(me, i)).map(|c| (c.step, self.at_stake(i))),
                     // Without a proof, nobody can tell a true case from a false one.
                     "bench": if self.shaky(i) { Some((p.sham.as_ref().map_or(2, |s| s.step), self.bribes(i), vec![], 0)) } else { p.case.as_ref().filter(|c| c.step > 1).map(|c| (c.step, c.bought, c.charges.clone(), 25 * c.extra())) },
+                    // A part of the votes lost goes to those who moved the case forward.
+                    "share": p.case.as_ref().filter(|c| c.step > 1 && !self.shaky(i)).map(|c| c.finders.iter().any(|&f| self.side(f as usize) == self.side(me))),
                     "part": if self.bound(me, i) { self.parting(me, i) } else { 0 }, "led": self.owned(i as u8, None), "crew": self.crew(i), "closet": p.bones.len(), "carry": p.carry,
                 });
                 if self.side(i) == self.side(me) {

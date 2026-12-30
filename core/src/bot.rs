@@ -80,7 +80,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mut ways = if bold { vec![Act::Smear, Act::Fan, Act::Lean, Act::Raid, Act::Dig, Act::Probe] } else { vec![Act::Dig, Act::Probe] };
         rng.shuffle(&mut ways);
         ways.insert(0, Act::Reveal);
-        list.extend(ways.into_iter().map(|a| Order { a, t: by }).find(|&o| g.sin(p, o) + me.secrets < RESIGN_AT - 1 && g.allowed(p, &list, o, linked)));
+        list.extend(ways.into_iter().map(|a| Order { a, t: by }).find(|&o| wise(g, o) && g.sin(p, o) + me.secrets < RESIGN_AT - 1 && g.allowed(p, &list, o, linked)));
     }
     let max = max + g.avenge(p).len();
     let fear = me.heat / 8 + g.pace(p) / 3 + dirt * 2 + me.case.is_some() as i32 * 9 + (g.event() == Event::Audit) as i32 * 8;
@@ -107,7 +107,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
         let mut add = |score: i32, a: Act, t: usize| {
             let o = Order { a, t: t as u8 };
             // Not what the candidate refused.
-            if me.idea != Some((o, Some(false))) && g.allowed(p, &list, o, linked) {
+            if me.idea != Some((o, Some(false))) && wise(g, o) && g.allowed(p, &list, o, linked) {
                 let taste = me.style.map_or(0, |(s, taste)| s.contains(&a) as i32 * taste * (1 + noise as i32 / 100));
                 options.push((score + taste, o));
             }
@@ -326,9 +326,13 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
     let mut acts = [Act::Raid, Act::Fan, Act::Reveal, Act::Dig, Act::Probe, Act::Smear, Act::Frame, Act::Lean];
     rng.shuffle(&mut acts);
     let mut ideas = acts.iter().filter_map(|&a| t.map(|t| Order { a, t: t as u8 }));
-    g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && g.allowed(p, &[], o, linked)).map(|o| (o, None));
+    g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && wise(g, o) && g.allowed(p, &[], o, linked)).map(|o| (o, None));
 }
 
+/// Nobody listens to whoever fans a story that is about to be answered.
+fn wise(g: &Game, o: Order) -> bool {
+    o.a != Act::Fan || g.burning(o.t as usize)
+}
 /// Like everybody else, bots only see the ratings from 0 to 5.
 fn hope(g: &Game, p: usize, t: u8) -> i32 {
     let others = g.active().into_iter().filter(|&q| q != p && g.players[q].themes.contains(&t)).count() as i32;

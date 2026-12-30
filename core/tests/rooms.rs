@@ -274,15 +274,45 @@ fn the_log_waits_for_the_end() {
     while n.last[&1]["table"]["phase"] != "over" { n.wait(5_000) }
     let weeks = n.last[&1]["table"]["game"]["round"].as_u64().unwrap();
     n.send(1, json!({"m":"log"}));
-    let log = n.last[&1]["log"].clone();
+    let all = n.last[&1]["log"].clone();
+    assert!(all["version"].as_str().unwrap().starts_with('v') && all["games"].as_array().unwrap().len() == 1);
+    let log = &all["games"][0];
     assert_eq!(log["weeks"].as_array().unwrap().len() as u64, weeks);
-    assert!(log["version"].as_str().unwrap().starts_with('v') && log["seats"].as_array().unwrap().len() == 3);
+    assert_eq!(log["seats"].as_array().unwrap().len(), 3);
     assert!(log["weeks"][0]["players"][0]["votes"].is_number() && !log.to_string().contains("P1"));
     // Alone against bots, at any time.
     let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":3,"tables":0}));
     n.start();
     n.send(1, json!({"m":"log"}));
-    assert_eq!(n.last[&1]["log"]["weeks"], json!([]));
+    assert_eq!(n.last[&1]["log"]["games"][0]["weeks"], json!([]));
+}
+
+/// One file tells everything: each city, then the final, and who comes from where.
+#[test]
+fn the_log_has_every_city_and_the_final() {
+    let (mut n, _) = net(1, json!({"mode":"rivals","rounds":8,"secs":60,"bots":11,"tables":0}));
+    n.hub.logs = Some(vec![]);
+    n.start();
+    for stage in 0..2 {
+        while n.last[&1]["all_over"] != true {
+            n.send(1, if n.last[&1]["table"]["phase"] == "report" { json!({"m":"next"}) } else { json!({"m":"orders","list":[{"a":"serve","t":0}],"ready":true}) });
+            n.wait(5000);
+        }
+        if stage == 0 { n.send(1, json!({"m":"final"})) }
+    }
+    n.send(1, json!({"m":"log"}));
+    let games = n.last[&1]["log"]["games"].as_array().unwrap().clone();
+    assert_eq!(games.len(), 3);
+    assert!(games.iter().all(|g| g["end"].is_object() && !g["weeks"].as_array().unwrap().is_empty()));
+    let last = &games[2];
+    assert_eq!((last["city"].as_str(), last["from"].as_array().unwrap().len()), (Some("Grand Final"), last["seats"].as_array().unwrap().len()));
+    let me = last["seats"].as_array().unwrap().iter().position(|s| s == "person").unwrap();
+    let from: (usize, usize) = serde_json::from_value(last["from"][me].clone()).unwrap();
+    assert_eq!(games[from.0]["seats"][from.1], "person");
+    let logs = n.hub.logs.take().unwrap();
+    assert!(logs.iter().all(|l| l.0 == logs[0].0), "one file for the whole campaign");
+    let kept: Value = serde_json::from_str(&logs.last().unwrap().2).unwrap();
+    assert_eq!(kept["games"].as_array().unwrap().len(), 3);
 }
 
 /// Sixteen people on the same map, when the host asks for one city.
@@ -314,8 +344,8 @@ fn games_are_kept_without_telling_secrets() {
         let logs = n.hub.logs.take().unwrap();
         assert!(logs.iter().all(|l| l.0 == logs[0].0), "one file for each game");
         let log: Value = serde_json::from_str(&logs.last().unwrap().2).unwrap();
-        assert!(log["version"].as_str().unwrap().starts_with("v0") && log["end"].is_object());
-        assert_eq!(log["weeks"].as_array().unwrap().len(), 8);
+        assert!(log["version"].as_str().unwrap().starts_with("v0") && log["games"][0]["end"].is_object());
+        assert_eq!(log["games"][0]["weeks"].as_array().unwrap().len(), 8);
     }
 }
 

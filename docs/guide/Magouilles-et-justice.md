@@ -9,7 +9,7 @@
 
 Chaque magouille reçoit un nom, pour s’en souvenir : *« Un parking sans voitures »*, *« Du fromage à vie »*… Le jour où elle sort, c’est ce nom que toute la ville découvre.
 
-**La boîte à squelettes** montre ce qui se cache chez vous, ce que vous savez des autres, et qui est chez la police ou le juge.
+**La boîte à squelettes** (à gauche de la carte, ou dans le menu Protection) montre ce qui se cache chez vous, ce que vous savez des autres, et qui est chez la police ou le juge.
 
 <p align="center"><img src="../img/bench.fr.webp" width="460" alt="La boîte à squelettes"></p>
 
@@ -23,7 +23,7 @@ Touchez son nom. « Ce que vous savez » résume vos trouvailles et conseille le
 2. **Enquêter** (2$) : cherche une magouille, la preuve qu’exige la police.
 3. **Sortir ses squelettes** au bon moment : un scandale est plus gros quand la cible est peu crédible, peu populaire et faible dans les Médias. Vous gagnez une partie des électeurs perdus.
 4. **Envoyer la police** (4$), avec une preuve. Ou sur une simple rumeur, mais c’est un pari : voir [les fausses affaires](#les-fausses-affaires).
-5. **Attiser le scandale** (2$) tant qu’il fait la une.
+5. **Attiser le scandale** (2$) quand l’affaire est chez la police ou le juge. Une histoire tout juste sortie, elle, reçoit presque toujours une réponse dans la semaine.
 
 Plusieurs sortes d’attaques sur la même personne la même semaine déclenchent une **tempête** : les dégâts doublent à chaque fois, jusqu’à un quart de ses voix.
 
@@ -38,6 +38,8 @@ Plusieurs sortes d’attaques sur la même personne la même semaine déclenchen
 | Monter un faux scandale | 15$ | 2 |
 | Aide de l’étranger | gratuit | 3 |
 | Soudoyer la police ou le juge | 30$ | 4 |
+
+**Soudoyer la police ou le juge** rend le silence et la peine plus chers : ×2, puis ×3. Les voix perdues vont à ceux qui ont fait avancer l’affaire (rumeur, enquête, police), pas à qui paie : participez aussi.
 
 **La rumeur.** Fausse, elle coûte 1 voix par semaine à sa cible pendant 6 semaines, ou une seule semaine si elle porte plainte. Votre camp ne peut en lancer une sur la même personne que toutes les 6 semaines.
 

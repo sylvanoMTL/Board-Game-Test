@@ -336,7 +336,7 @@ details.all summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; } .links button { background: var(--fb, #d5ecef); color: var(--f, #17646e); font-size: 14px; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px; } .facts span { background: #f1ecdf; border-radius: 8px; padding: 3px 9px; font-size: 13px; } .facts .hot { background: #fbd9d0; } .facts .ico { width: 14px; height: 14px; vertical-align: -2px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--f); margin-right: 6px; }
-.mystory { color: var(--ink); } .mystory.f-shield { background: var(--fb); } .mystory.duel { background: #fbdcd7; color: #7c1a14; }
+.mystory { color: var(--ink); } .mystory.f-shield, .back { background: var(--fb); } .back { justify-self: start; align-self: flex-start; color: var(--f); } .mystory.duel { background: #fbdcd7; color: #7c1a14; }
 @media (min-width: 761px) and (min-height: 521px) { .card3 b { font-size: 14px; } .card3 span small, .fact, .body details, .gauge { font-size: 13px; } .card3 span small { font-size: 12.5px; } #sheet:has(.page) { width: min(520px, calc(100% - 24px)); } #acts .tile { width: 26px; height: 26px; } }
 @media (max-width: 760px), (max-height: 520px) {
   .tabs { display: grid; grid-auto-flow: column; gap: 6px; padding: 12px 0 6px; background: var(--paper); } .tabs button { position: relative; background: var(--fb); color: var(--f); padding: 0; min-height: 44px; } .tabs .on { background: var(--f); color: #fff; }

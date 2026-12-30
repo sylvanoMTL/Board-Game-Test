@@ -132,6 +132,10 @@ impl Game {
         (why.iter().map(|w| w.1).sum::<i32>().clamp(QUIETEST, 100), why)
     }
 
+    /// A case that lasts. A story of this week gets an answer first, most of the time.
+    pub fn burning(&self, t: usize) -> bool {
+        self.players[t].story.is_none() && self.players[t].case.as_ref().map_or(false, |c| c.step > 1)
+    }
     /// What to do against `t`, the best first: an action, or none, and why. Only from what `p` can know.
     pub fn advice(&self, p: usize, t: usize) -> Vec<(Option<Act>, &'static str)> {
         let (me, q, lead) = (&self.players[p], &self.players[t], self.side(p));
@@ -146,7 +150,7 @@ impl Game {
         }
         let mut list = vec![];
         let file = me.files.iter().find(|f| f.p as usize == t);
-        if q.hot && !q.press {
+        if self.burning(t) && !q.press {
             list.push((Some(Act::Fan), "fan"));
         }
         // Found, and kept for the right moment.
