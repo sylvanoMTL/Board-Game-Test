@@ -29,13 +29,13 @@ You defend 3 of the 16 themes. People rate them from 0 to 5: that is the votes t
 ## Popularity, credibility, honesty
 
 - **Credibility**: scandals, trials and broken promises lower it. Then your campaigns and themes work less well.
-- **Honesty**: what everybody knows about you. Skeletons still hidden do not count… for now.
+- **Honesty**: what everybody knows about you. What is still hidden does not count… for now.
 
 ## Money
 
 <p align="center"><img src="../img/money.en.webp" width="480" alt="The Money page"></p>
 
-| Source | Amount | Fresh skeletons |
+| Source | Amount | Bribes |
 |---|---|---|
 | Raise money | $4 | none |
 | Donors of a district you lead | $5 to $15, by its buildings, every 5 weeks | none |

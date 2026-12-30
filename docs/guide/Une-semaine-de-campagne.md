@@ -14,7 +14,7 @@ Des visiteurs, des propositions d’alliance ou un scandale peuvent vous attendr
 
 <p align="center"><img src="../img/planned.fr.webp" width="900" alt="Le plateau, avec six actions choisies"></p>
 
-- **En haut** : vos voix, votre argent, vos militants, vos squelettes et la santé de la ville.
+- **En haut** : vos voix, votre argent, vos militants, ce que cache votre placard et la santé de la ville.
 - **À gauche** : l’événement de la semaine et celui de la suivante, le compte à rebours du vote, vos thèmes.
 - **À droite** : le classement. Les voix des rivaux (≈) sont des estimations. Une icône rouge montre qui est chez la police ou le juge.
 - **En bas** : les six familles d’actions, puis votre plan. Touchez une action du plan pour la retirer.
@@ -31,7 +31,7 @@ Des visiteurs, des propositions d’alliance ou un scandale peuvent vous attendr
 | 🔷 Infos | Vrais sondages, politologue, agent secret |
 
 > [!TIP]
-> Les cartes **claires** se jouent au grand jour. Les cartes **sombres** se jouent en coulisses : leur pastille indique combien de squelettes elles laissent.
+> Les cartes **claires** se jouent au grand jour. Les cartes **sombres** se jouent en coulisses : leur pastille indique combien de magouilles elles laissent.
 
 Une action grisée dit toujours pourquoi : souvent, il faut d’abord faire autre chose.
 

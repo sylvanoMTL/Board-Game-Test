@@ -29,14 +29,14 @@ Recrutez des militants, faites du porte-à-porte, construisez.<br><br>L’influe
 
 ### 💀 Fouiller les placards
 
-Chacun commence avec trois squelettes. Trouvez ceux des autres, gardez-les, et sortez-les **au pire moment**.<br><br>480 histoires, par exemple :<br>*« Un perroquet payé comme conseiller spécial »*<br>*« Une piscine olympique de trois mètres »*<br>*« La pelouse peinte en vert avant chaque visite »*
+Chacun commence avec trois squelettes : de vieilles magouilles que personne ne connaît. Trouvez ceux des autres, gardez-les, et sortez-les **au pire moment**.<br><br>480 histoires, par exemple :<br>*« Un perroquet payé comme conseiller spécial »*<br>*« Une piscine olympique de trois mètres »*<br>*« La pelouse peinte en vert avant chaque visite »*
 
 </td><td width="50%"><img src="docs/img/know.fr.webp" width="400" alt="💀 Fouiller les placards"></td></tr>
 <tr><td width="50%"><img src="docs/img/story.fr.webp" width="400" alt="🔥 Survivre à un scandale"></td><td width="50%">
 
 ### 🔥 Survivre à un scandale
 
-Acheter le silence, s’excuser, tout nier ou ne rien dire ?<br><br>Chaque mensonge laisse un nouveau squelette. Presse, police, juge, procès : cela peut finir en prison.
+Acheter le silence, s’excuser, tout nier ou ne rien dire ?<br><br>Chaque mensonge est une magouille de plus à cacher. Presse, police, juge, procès : cela peut finir en prison.
 
 </td></tr>
 <tr><td width="50%">

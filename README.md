@@ -29,14 +29,14 @@ Recruit activists, knock on doors, build.<br><br>Influence travels from one dist
 
 ### 💀 Open their closets
 
-Everybody starts with three skeletons. Find those of the others, keep them, and bring them out **at the worst moment**.<br><br>480 stories, such as:<br>*“A parrot paid as special adviser”*<br>*“An Olympic pool, three metres long”*<br>*“Grass painted green before each visit”*
+Everybody starts with three skeletons: old bribes that nobody knows about. Find those of the others, keep them, and bring them out **at the worst moment**.<br><br>480 stories, such as:<br>*“A parrot paid as special adviser”*<br>*“An Olympic pool, three metres long”*<br>*“Grass painted green before each visit”*
 
 </td><td width="50%"><img src="docs/img/know.en.webp" width="400" alt="💀 Open their closets"></td></tr>
 <tr><td width="50%"><img src="docs/img/story.en.webp" width="400" alt="🔥 Survive a scandal"></td><td width="50%">
 
 ### 🔥 Survive a scandal
 
-Pay for silence, apologise, deny everything or say nothing?<br><br>Each lie leaves a fresh skeleton. Press, police, judge, trial: it can end in jail.
+Pay for silence, apologise, deny everything or say nothing?<br><br>Each lie is one more bribe to hide. Press, police, judge, trial: it can end in jail.
 
 </td></tr>
 <tr><td width="50%">

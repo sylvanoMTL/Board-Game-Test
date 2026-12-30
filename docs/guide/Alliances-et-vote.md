@@ -29,7 +29,7 @@ Il faut un **thème commun**. Sinon, celui qui reste en choisit un et l’autre 
 
 <p align="center"><img src="../img/end.fr.webp" width="460" alt="Le classement final"></p>
 
-Voix + ambition secrète + 1 point pour 5$ − 3 points par squelette récent. Une affaire encore ouverte coûte aussi des points.
+Voix + ambition secrète + 1 point pour 5$ − 3 points par magouille. Une affaire encore ouverte coûte aussi des points.
 
 ## Éliminé·e ? La partie continue
 

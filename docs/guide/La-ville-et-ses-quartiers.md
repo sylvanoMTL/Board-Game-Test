@@ -11,7 +11,7 @@
 1. **Recrutez** des militants (3$ les 3). Il en faut 2 pour faire campagne.
 2. **Faites campagne** (2$) : vous gagnez de l’influence, une part des habitants.
 3. **Dirigez** : le premier en influence peut construire et solliciter les donateurs.
-4. **Construisez** : chaque étage rapporte 2$ par semaine à qui dirige, mais rend le suivant 1$ plus cher. **Confier à un copain** fait construire 2 étages d’un coup, pour le tiers du prix, avec un squelette dans votre placard.
+4. **Construisez** : chaque étage rapporte 2$ par semaine à qui dirige, mais rend le suivant 1$ plus cher. **Confier à un copain** fait construire 2 étages d’un coup, pour le tiers du prix, avec une magouille de plus au placard.
 5. **Bloquez** (2$) : personne d’autre n’agit ici cette semaine.
 
 Chaque semaine, le quartier donne des voix et de l’argent **à chacun, selon son influence**.
@@ -111,7 +111,7 @@ Qui dirige le quartier profite de son pouvoir.
 | **La Mairie** | +2 voix par semaine. |
 | **Le Tribunal** | Quand une affaire vous vise, le silence coûte un tiers de moins. |
 | **La Prison** | Les prisonniers parlent : vous voyez qui est soupçonné. |
-| **L’Ambassade** | L’aide étrangère vous laisse un squelette récent de moins. |
+| **L’Ambassade** | L’aide étrangère vous laisse une magouille de moins. |
 | **Le Ministère** | Le thème dont vous parlez rapporte 1 voix de plus par semaine. |
 | **Les Archives** | Enquêter est gratuit et trouve plus souvent. |
 

@@ -29,7 +29,7 @@ You need a **common theme**. If there is none, the one who stays chooses one and
 
 <p align="center"><img src="../img/end.en.webp" width="460" alt="The final ranking"></p>
 
-Votes + secret ambition + 1 point for every $5 − 3 points for each fresh skeleton. A case still open costs points too.
+Votes + secret ambition + 1 point for every $5 − 3 points for each bribe. A case still open costs points too.
 
 ## Out? The game goes on
 

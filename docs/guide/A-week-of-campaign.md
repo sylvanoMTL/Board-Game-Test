@@ -14,7 +14,7 @@ Visitors, offers of alliance or a scandal may wait for you. Settle them one by o
 
 <p align="center"><img src="../img/planned.en.webp" width="900" alt="The board, with six actions chosen"></p>
 
-- **At the top**: your votes, money, activists, skeletons and the health of the city.
+- **At the top**: your votes, money, activists, what you hide in the closet, and the health of the city.
 - **On the left**: the event of this week and of the next one, the countdown to the vote, your themes.
 - **On the right**: the ranking. Rivals’ votes (≈) are estimates. A red icon shows who is with the police or the judge.
 - **At the bottom**: the six families of actions, then your plan. Tap an action of the plan to remove it.
@@ -31,7 +31,7 @@ Visitors, offers of alliance or a scandal may wait for you. Settle them one by o
 | 🔷 Intel | Real polls, a political scientist, a secret agent |
 
 > [!TIP]
-> **Light** cards are played in the open. **Dark** cards are played behind the scenes: their mark shows how many skeletons they leave.
+> **Light** cards are played in the open. **Dark** cards are played behind the scenes: their mark shows how many bribes they leave.
 
 A greyed action always says why: often, something else must be done first.
 

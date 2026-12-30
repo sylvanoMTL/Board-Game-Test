@@ -29,13 +29,13 @@ Vous défendez 3 des 16 thèmes. Les gens les notent de 0 à 5 : ce sont les voi
 ## Popularité, crédibilité, honnêteté
 
 - **Crédibilité** : scandales, procès et promesses non tenues la font baisser. Vos campagnes et vos thèmes marchent alors moins bien.
-- **Honnêteté** : ce que tout le monde sait de vous. Les squelettes encore cachés ne comptent pas… pour l’instant.
+- **Honnêteté** : ce que tout le monde sait de vous. Ce qui est encore caché ne compte pas… pour l’instant.
 
 ## L’argent
 
 <p align="center"><img src="../img/money.fr.webp" width="480" alt="La page Argent"></p>
 
-| Source | Montant | Squelettes récents |
+| Source | Montant | Magouilles |
 |---|---|---|
 | Lever des fonds | 4$ | aucun |
 | Donateurs d’un quartier que vous dirigez | de 5 à 15$, selon les bâtiments, toutes les 5 semaines | aucun |

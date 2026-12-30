@@ -11,7 +11,7 @@
 1. **Recruit** activists ($3 for 3). You need 2 to campaign.
 2. **Campaign** ($2): you win influence, a share of the people.
 3. **Lead**: the first one in influence can build, and ask the donors.
-4. **Build**: each floor brings $2 a week to whoever leads, but makes the next one $1 more expensive. **Hire a friend** builds 2 floors at once for a third of the price, with a skeleton in your closet.
+4. **Build**: each floor brings $2 a week to whoever leads, but makes the next one $1 more expensive. **Hire a friend** builds 2 floors at once for a third of the price, with one more bribe in your closet.
 5. **Block** ($2): nobody else acts here this week.
 
 Each week, the district gives votes and money **to everybody, by influence**.
@@ -111,7 +111,7 @@ Whoever leads the district enjoys its power.
 | **Town Hall** | +2 votes each week. |
 | **Courthouse** | When there is a case against you, silence costs a third less. |
 | **Prison** | Prisoners talk: you see who is suspected. |
-| **Embassy** | Help from abroad leaves you one fresh skeleton less. |
+| **Embassy** | Help from abroad leaves you one bribe less. |
 | **Ministry** | The theme you speak about brings 1 more vote each week. |
 | **Archives** | Investigating is free and finds more. |
 

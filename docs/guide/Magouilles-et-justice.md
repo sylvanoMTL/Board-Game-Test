@@ -2,10 +2,10 @@
 
 # Magouilles et justice
 
-## Un placard, deux sortes de squelettes
+## Magouilles et squelettes
 
-- **Les vieux** : 3 au départ. S’ils sortent, ils coûtent des voix.
-- **Les récents** : un ou plusieurs par coup bas ou affaire d’argent sale. S’ils sortent, ils ouvrent une **affaire**, jusqu’au procès.
+- **Un squelette** est une vieille magouille, d’avant la campagne : 3 au départ. S’il sort, il coûte des voix.
+- **Une magouille** se fait pendant la campagne : une ou plusieurs par coup bas ou affaire d’argent sale. Si elle sort, elle ouvre une **affaire**, jusqu’au procès.
 
 **La boîte à squelettes** montre ce qui se cache chez vous, ce que vous savez des autres, et qui est chez la police ou le juge.
 
@@ -18,7 +18,7 @@ Touchez son nom. « Ce que vous savez » résume vos trouvailles et conseille le
 <p align="center"><img src="../img/know.fr.webp" width="460" alt="Ce que vous savez sur un rival"></p>
 
 1. **Fouiller son placard** (4$) : discret, on trouve toujours quelque chose, à garder pour plus tard.
-2. **Enquêter** (2$) : cherche un squelette récent, la preuve qu’exige la police.
+2. **Enquêter** (2$) : cherche une magouille, la preuve qu’exige la police.
 3. **Sortir ses squelettes** au bon moment : un scandale est plus gros quand la cible est peu crédible, peu populaire et faible dans les Médias. Vous gagnez une partie des électeurs perdus.
 4. **Envoyer la police** (4$), avec une preuve.
 5. **Attiser le scandale** (2$) tant qu’il fait la une.
@@ -27,7 +27,7 @@ Plusieurs sortes d’attaques sur la même personne la même semaine déclenchen
 
 ## Les coups bas
 
-| En coulisses | Prix | Squelettes récents pour vous |
+| En coulisses | Prix | Magouilles pour vous |
 |---|---|---|
 | Lancer une rumeur | 7$ | aucun, ce ne sont que des mots |
 | Propagande | 7$ | 1 |
@@ -48,18 +48,18 @@ Vous êtes toujours prévenu avant, sauf la semaine d’un vote.
 
 | Réponse | Ce que cela coûte |
 |---|---|
-| Acheter le silence | De l’argent, et des squelettes récents de plus |
+| Acheter le silence | De l’argent, et des magouilles de plus |
 | Présenter des excuses | La moitié des voix perdues, ou moins, et l’affaire est close |
-| Tout nier | Rien aujourd’hui, mais vos mensonges deviennent des squelettes récents |
+| Tout nier | Rien aujourd’hui, mais vos mensonges deviennent des magouilles |
 | Ne rien dire | Tout dépend de votre crédibilité, de votre popularité et de vos Médias |
 
 ## La justice
 
 **Presse → Police → Juge → Procès.** À chaque étape, on peut payer le silence ou tout avouer : le plus tôt coûte le moins cher. Un rival peut soudoyer la police, puis le juge, pour alourdir la note.
 
-- Les squelettes récents font monter les **soupçons**, qui finissent toujours en affaire.
-- **Jouer franc jeu** supprime un squelette de 3 semaines au plus, pour 9$, jusqu’à 3 fois par semaine. Plus vieux, il reste.
-- Les punitions s’additionnent. Avec 6 squelettes récents, ou dès la deuxième condamnation, c’est la **prison** : plus de voix, plus d’argent, plus d’influence. On peut encore accuser les autres.
+- Les magouilles font monter les **soupçons**, qui finissent toujours en affaire.
+- **Jouer franc jeu** efface une magouille de 3 semaines au plus, pour 9$, jusqu’à 3 fois par semaine. Plus vieille, elle reste.
+- Les punitions s’additionnent. Avec 6 magouilles, ou dès la deuxième condamnation, c’est la **prison** : plus de voix, plus d’argent, plus d’influence. On peut encore accuser les autres.
 
 ## Vendetta
 
