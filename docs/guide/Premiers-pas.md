@@ -6,12 +6,13 @@
 
 Une seule personne en a besoin. Les autres ouvrent un lien, sur ordinateur ou sur téléphone.
 
-1. Connectez-vous à GitHub (compte gratuit), ouvrez la [dernière version principale](../../../../actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) et cliquez sur la première ligne.
-2. En bas de la page, sous **Artifacts**, téléchargez **Magouilles-et-Chatiments-Windows.exe** ou **Magouilles-et-Chatiments-Linux**.
-3. Ouvrez le fichier `.zip` téléchargé, puis double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
+1. Téléchargez le jeu : **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** ou **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes et toutes les versions](../../../../releases)). Aucun compte n’est nécessaire.
+2. Double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
 
 > [!NOTE]
-> Windows peut signaler une application inconnue, et demander d’autoriser le réseau. Acceptez, sinon vos amis ne pourront pas vous rejoindre.
+> Windows peut signaler une application inconnue : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Il peut aussi demander d’autoriser le réseau : acceptez, sinon vos amis ne pourront pas vous rejoindre.
+>
+> Sous Linux, autorisez d’abord le fichier : `chmod +x Magouilles-et-Chatiments-Linux`.
 
 <p align="center"><img src="../img/home.fr.webp" width="820" alt="Écran d’accueil"></p>
 

@@ -6,12 +6,13 @@
 
 Only one person needs it. The others open a link, on a computer or a phone.
 
-1. Sign in to GitHub (a free account), open the [latest main version](../../../../actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) and click the first line.
-2. At the bottom of the page, under **Artifacts**, download **Magouilles-et-Chatiments-Windows.exe** or **Magouilles-et-Chatiments-Linux**.
-3. Open the `.zip` file, then double-click the program. The game opens in your browser.
+1. Download the game: **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** or **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes and all the versions](../../../../releases)). No account needed.
+2. Double-click the program. The game opens in your browser.
 
 > [!NOTE]
-> Windows may warn about an unknown app, and ask to allow the network. Accept, or your friends cannot join.
+> Windows may warn about an unknown app: click **More info**, then **Run anyway**. It may also ask to allow the network: accept, or your friends cannot join.
+>
+> On Linux, allow the file to run first: `chmod +x Magouilles-et-Chatiments-Linux`.
 
 <p align="center"><img src="../img/home.en.webp" width="820" alt="Home page"></p>
 
