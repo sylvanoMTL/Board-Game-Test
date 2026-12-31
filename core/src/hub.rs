@@ -595,6 +595,8 @@ impl Room {
         let mut names: Vec<Vec<(String, u32)>> = vec![vec![]; count];
         let mut bots = BOTS.to_vec();
         rng.shuffle(&mut bots);
+        // The names of the people come last: nobody meets a bot with the name of a friend.
+        bots.sort_by_key(|b| self.members.iter().any(|m| m.name.eq_ignore_ascii_case(b)));
         for i in 0..total {
             let t = i % count;
             if i < humans {

@@ -367,3 +367,16 @@ fn thirty_two_on_one_map() {
     }
     panic!("the campaign never ends");
 }
+
+/// In any city: they could meet in the final.
+#[test]
+fn no_bot_has_the_name_of_a_person() {
+    for seed in 0..40 {
+        let mut n = Net { hub: Hub::new(seed), last: HashMap::new(), now: 1000 };
+        n.send(1, json!({"m":"join","code":"","token":"secret-1","name":"bruno","look":1}));
+        n.send(1, json!({"m":"settings","s":{"mode":"rivals","rounds":8,"secs":60,"bots":20,"tables":1}}));
+        n.start();
+        let list = n.last[&1]["table"]["game"]["players"].as_array().unwrap().clone();
+        assert!(list.len() > 8 && list.iter().filter(|p| p["name"].as_str().unwrap().eq_ignore_ascii_case("Bruno")).count() == 1);
+    }
+}
