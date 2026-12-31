@@ -508,6 +508,7 @@ fn a_false_rumour_has_a_fixed_price() {
     for (sue, weeks) in [(false, 6), (true, 1)] {
         let mut g = game(4, Mode::Rivals, 5);
         (g.players[0].money, g.players[1].money, g.players[1].votes, g.deck) = (60, 60, 900, vec![Event::Boom; 24]);
+        g.players[1].bones.clear();
         g.set_orders(0, &[o(Act::Smear, 1)], false);
         assert_eq!(g.players[0].orders.len(), 1);
         g.resolve();
@@ -521,9 +522,48 @@ fn a_false_rumour_has_a_fixed_price() {
             lost.push(g.ledger[1].iter().filter(|l| l.0 == "scar").map(|l| l.1).sum::<i32>());
             assert_eq!(g.taken(0, o(Act::Smear, 1)).is_none(), g.round >= 11, "{}", g.round);
         }
-        assert_eq!(lost.iter().filter(|n| **n == -1).count(), weeks, "{lost:?}");
-        assert_eq!(lost.iter().sum::<i32>(), -(weeks as i32));
+        assert_eq!(lost.iter().filter(|n| **n < 0).count(), weeks, "{lost:?}");
+        // The more votes, the more it costs; after a complaint, a single vote.
+        if sue { assert_eq!(lost[0], -1) } else { assert!(lost.iter().take(6).all(|&n| (-9..=-4).contains(&n)), "{lost:?}") }
     }
+}
+
+/// A complaint brings the police to one's own closet too: no risk with nothing inside.
+#[test]
+fn a_complaint_is_a_risk() {
+    let start = |bones: &[u16], seed: u64| {
+        let mut g = game(4, Mode::Rivals, 5);
+        (g.players[0].money, g.players[1].money, g.players[1].votes, g.deck) = (60, 60, 900, vec![Event::Boom; 24]);
+        (g.players[1].bones, g.rng) = (bones.to_vec(), magouilles_core::rng::Rng(seed));
+        g.set_orders(0, &[o(Act::Smear, 1)], false);
+        g.resolve();
+        assert!(g.players[1].story.as_ref().unwrap().fake);
+        g
+    };
+    let sue = |mut g: Game| { g.set_orders(1, &[o(Act::Sue, 0)], false); g.resolve(); g };
+    assert_eq!([0, 1, 2, 3].map(|n| start(&[0, 160, 320][..n], 1).search(1)), [0, 15, 30, 45]);
+    assert!((0..60).all(|s| { let g = sue(start(&[], s)); g.players[1].story.is_none() && !g.log.iter().any(|l| l.k.starts_with("search")) }));
+    // One skeleton comes out next week, and whoever spread the rumour is named, but has a part of the votes.
+    let all: Vec<_> = (0..200).map(|s| sue(start(&[0, 160, 320], s))).collect();
+    let found: Vec<_> = all.iter().filter(|g| g.players[1].story.is_some()).collect();
+    assert!((60..120).contains(&found.len()), "{}", found.len());
+    for g in &all {
+        assert!(g.log.iter().any(|l| l.k == "sue" && l.t == Some(0)));
+        assert_eq!(g.log.iter().any(|l| l.k == "search"), g.players[1].story.is_some());
+    }
+    let mut g = found[0].clone();
+    let s = g.players[1].story.clone().unwrap();
+    assert!(!s.fake && (s.why, s.by, s.bones.len(), g.players[1].bones.len()) == ("search", Some(0), 1, 2));
+    g.resolve();
+    assert!(g.log.iter().any(|l| l.k == "spoils" && l.p == Some(0)));
+    // A bribe hidden since then: a case, with the police at once.
+    let case = (0..60).find_map(|s| {
+        let mut g = start(&[], s);
+        (g.players[1].secrets, g.players[1].dirt) = (1, vec![("deal", 2, 0)]);
+        Some(sue(g)).filter(|g| g.players[1].case.is_some())
+    }).unwrap();
+    let c = case.players[1].case.as_ref().unwrap();
+    assert_eq!((c.step, c.why, &c.finders[..]), (2, "search", &[0][..]));
 }
 
 /// No money wasted: a gift larger than what is broken is not proposed, except in a crisis.

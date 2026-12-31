@@ -6,6 +6,8 @@
 
 ## Win a district
 
+<p align="center"><img src="../img/grow.en.svg" width="760" alt="From the first activist to the next district"></p>
+
 <p align="center"><img src="../img/place.en.webp" width="430" alt="The page of a district"></p>
 
 1. **Recruit** activists ($3 for 3). You need 2 to campaign.

@@ -4,6 +4,8 @@
 
 Tout le monde choisit ses actions **en même temps et en secret**, puis tout se produit d’un coup.
 
+<p align="center"><img src="../img/week.fr.svg" width="760" alt="Une semaine, étape par étape"></p>
+
 ## 1. Avant la semaine
 
 Des visiteurs, des propositions d’alliance ou un scandale peuvent vous attendre. Réglez ces points un par un.

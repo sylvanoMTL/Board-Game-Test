@@ -618,7 +618,7 @@ pub struct Line {
 }
 impl Line {
     /// Only for the eyes of `p` and their team.
-    fn quiet(&self) -> bool { matches!(self.k, "dig" | "dig_new" | "dug") }
+    fn quiet(&self) -> bool { matches!(self.k, "dig" | "dig_new" | "dug" | "search_no") }
 }
 
 /// Something that spills over to the neighbour table.
@@ -1503,7 +1503,7 @@ impl Game {
 
     /// Last week's stories: silence was bought, or they come out now.
     /// Returns who has to resign, and whose story is over.
-    fn stories(&mut self, bought: &mut Vec<(usize, Story, i32)>) -> (Vec<usize>, Vec<bool>) {
+    fn stories(&mut self, bought: &mut Vec<(usize, Story, i32)>, found: &mut Vec<(usize, justice::Find, Option<u8>)>) -> (Vec<usize>, Vec<bool>) {
         let (mut fallen, mut over) = (vec![], vec![false; self.players.len()]);
         // As announced: before anything else moves.
         let echo: Vec<i32> = (0..self.players.len()).map(|p| self.echo(p, self.players[p].story.as_ref().and_then(|s| s.by)).0).collect();
@@ -1537,6 +1537,16 @@ impl Game {
                     self.players[p].money -= 3;
                     // Everybody knows that it was a lie.
                     self.players[p].lead = None;
+                    // But the police look everywhere.
+                    let risk = self.search(p);
+                    match self.searched(p) {
+                        Some(f) => {
+                            self.say("search", Some(p), None, 0);
+                            found.push((p, f, s.author));
+                        }
+                        None if risk > 0 => self.say("search_no", Some(p), None, risk),
+                        None => {}
+                    }
                 }
                 continue;
             }
@@ -1990,8 +2000,8 @@ impl Game {
         let leads: Vec<Option<Lead>> = (0..self.players.len()).map(|t| self.players[t].lead.clone().filter(|_| self.lead(t))).collect();
         let shaky: Vec<bool> = (0..self.players.len()).map(|t| self.shaky(t)).collect();
         self.book("spent");
-        let mut bought = vec![];
-        let (mut fallen, over) = self.stories(&mut bought);
+        let (mut bought, mut searches) = (vec![], vec![]);
+        let (mut fallen, over) = self.stories(&mut bought, &mut searches);
         self.book("scandal");
         let guilty: Vec<bool> = self.players.iter().map(|q| q.real() > 0).collect();
         let mut filed = vec![];
@@ -2317,7 +2327,8 @@ impl Game {
         }
 
         self.book("clean");
-        let mut shield_talk: Vec<bool> = shield.iter().zip(&over).map(|(a, b)| *a || *b).collect();
+        // Why nobody listens to the rest of the story: 1 it is over, 2 open books, 3 another subject.
+        let mut shield_talk: Vec<i32> = shield.iter().zip(&over).map(|(a, b)| if *a { 2 } else { *b as i32 }).collect();
         // Fake rumours. At most two hurt the same person in a round.
         let mut hurt = vec![0; self.players.len()]; // votes at stake
         for &(p, t) in &smears {
@@ -2344,7 +2355,7 @@ impl Game {
             let force = 12 + (self.owned(p as u8, Some(MEDIA)) > 0) as i32 * 6;
             self.debate[t] = (self.debate[t] + force).min(100);
             self.aim[t] = (self.aim[t] + force).min(100);
-            shield_talk[p] = true;
+            shield_talk[p] = 3;
             self.say("divert", Some(p), Some(t), force);
         }
 
@@ -2353,8 +2364,8 @@ impl Game {
         let mut burnt = vec![0; self.players.len()]; // votes lost to the flames
         let mut kinds = vec![0; self.players.len()]; // of attacks on each person
         for (p, t) in with(Act::Fan) {
-            if shield_talk[t] {
-                self.say("fan_no", Some(p), Some(t), 0);
+            if shield_talk[t] > 0 {
+                self.say("fan_no", Some(p), Some(t), shield_talk[t]);
             } else {
                 // A part of the disappointed voters follow the one who blows on it.
                 let n = 2 + self.players[t].votes.max(0) * WOUND / 100;
@@ -2466,6 +2477,16 @@ impl Game {
                 finders[t].push(p as u8);
             }
         }
+        // What the police found after a complaint. Whoever started the rumour has a part of the voters lost.
+        for (p, find, author) in searches {
+            match find {
+                justice::Find::Bone(b) => dug[p].push(b),
+                justice::Find::Bribe if real[p] > 0 => exposed[p] = exposed[p].max(1),
+                _ => continue,
+            }
+            finders[p].extend(author);
+            if source[p].1.is_none() { source[p] = ("search", author) }
+        }
         // An eye for an eye.
         let mut pried = vec![0; self.players.len()];
         for &(p, o) in all.iter().filter(|x| x.1.a.open_attack()) {
@@ -2551,7 +2572,7 @@ impl Game {
                 self.say("storm", None, Some(p), 1 << (kinds[p] - 1).min(3));
             }
             if exposed[p] > 0 && real[p] > 0 && !self.players[p].jail {
-                self.accuse(p, source[p].0, source[p].1, raided[p]);
+                self.accuse(p, source[p].0, source[p].1, raided[p] || source[p].0 == "search");
                 if let Some(c) = &mut self.players[p].case { c.finders.extend(&finders[p]) }
                 exposed[p] = 0;
                 if self.round == self.rounds {
@@ -3396,7 +3417,7 @@ impl Game {
                     v["offer"] = json!(p.offer);
                     v["story"] = p.story.as_ref().map_or(Value::Null, |s| json!({
                         "why": s.why, "by": s.by, "votes": s.votes, "storm": s.storm, "base": s.base, "fake": s.fake, "dirt": s.dirt, "bones": s.bones,
-                        "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "loud": s.loud(self.echo(i, s.by).0), "echo": self.echo(i, s.by), "shame": SHAME * self.echo(i, s.by).0 / 100, "calm": SHAME / 2, "doubt": DOUBT,
+                        "risk": self.search(i), "sting": justice::sting(p.votes), "ruin": s.secrets >= RESIGN_AT, "price": self.hush(i), "hush": 0, "sorry": s.sorry(), "lies": s.lies(), "loud": s.loud(self.echo(i, s.by).0), "echo": self.echo(i, s.by), "shame": SHAME * self.echo(i, s.by).0 / 100, "calm": SHAME / 2, "doubt": DOUBT,
                     }));
                     v["case"] = p.case.as_ref().map_or(Value::Null, |c| json!({
                         "step": c.step, "left": c.left, "bought": c.bought, "charges": c.charges, "extra": 25 * c.extra(), "why": c.why, "by": c.by, "toll": self.toll(i), "harm": self.harm(i),

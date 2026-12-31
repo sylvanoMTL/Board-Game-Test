@@ -32,6 +32,8 @@
 
 **Pourquoi ai-je perdu des voix ?** Le bilan donne chaque ligne. En général : un scandale, une rumeur ou un adversaire qui convainc vos électeurs.
 
+**Une fausse rumeur court sur moi : faut-il porter plainte ?** Oui, si votre placard est presque vide ou si vous avez beaucoup de voix à perdre. Si vous cachez 4 squelettes ou plus, le risque est de 60 % : [voyez le schéma](Magouilles-et-justice.md).
+
 **Les robots sont trop faibles, ou trop forts.** Changez leur niveau avant la partie. Ils ne connaissent ni vos secrets, ni les événements à venir.
 
 **Un ami n’arrive pas à se connecter.** Même box pour tous, réseau autorisé dans Windows, et essayez une autre des adresses affichées.

@@ -16,6 +16,8 @@ You need a **common theme**. If there is none, the one who stays chooses one and
 
 ## The vote
 
+<p align="center"><img src="../img/campaign.en.svg" width="760" alt="The campaign: first round, second round, grand final"></p>
+
 <p align="center"><img src="../img/vote.en.webp" width="620" alt="The results of the first round"></p>
 
 **First round**, at about 85% of the campaign (3 players or more):

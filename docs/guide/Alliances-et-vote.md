@@ -16,6 +16,8 @@ Il faut un **thème commun**. Sinon, celui qui reste en choisit un et l’autre 
 
 ## Le vote
 
+<p align="center"><img src="../img/campaign.fr.svg" width="760" alt="La campagne : premier tour, second tour, grande finale"></p>
+
 <p align="center"><img src="../img/vote.fr.webp" width="620" alt="Les résultats du premier tour"></p>
 
 **Premier tour**, vers 85 % de la campagne (à partir de 3 joueurs) :

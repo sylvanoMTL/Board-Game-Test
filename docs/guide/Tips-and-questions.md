@@ -32,6 +32,8 @@
 
 **Why did I lose votes?** The results show every line. Usually: a scandal, a rumour, or a rival who convinces your voters.
 
+**A false rumour is going round about me: should I file a complaint?** Yes, if your closet is nearly empty or if you have many votes to lose. If you hide 4 skeletons or more, the risk is 60%: [see the diagram](Dirty-tricks-and-justice.md).
+
 **The bots are too weak, or too strong.** Change their level before the game. They know neither your secrets nor the coming events.
 
 **A friend cannot join.** Same internet box for all, network allowed in Windows, and try another of the addresses shown.

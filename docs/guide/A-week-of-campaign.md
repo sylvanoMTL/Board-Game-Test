@@ -4,6 +4,8 @@
 
 Everybody chooses their actions **at the same time and in secret**, then everything happens at once.
 
+<p align="center"><img src="../img/week.en.svg" width="760" alt="One week, step by step"></p>
+
 ## 1. Before the week
 
 Visitors, offers of alliance or a scandal may wait for you. Settle them one by one.

@@ -42,6 +42,6 @@ You defend 3 of the 16 themes. People rate them from 0 to 5: that is the votes t
 | Shady deal | $7, $15 or $30 | 1, 2 or 4 |
 | Illegal commission | $22 or more | 3 or more |
 
-Keeping a big treasure is expensive: beyond $10 per action, a part of the rest is spent every week. Invest it!
+Keeping a big treasure is expensive: beyond $10 per action, a part of the rest is spent every week. Invest it! A red badge on the **Money** button shows what you are about to lose this week.
 
 ➡️ Next: [dirty tricks and justice](Dirty-tricks-and-justice.md)

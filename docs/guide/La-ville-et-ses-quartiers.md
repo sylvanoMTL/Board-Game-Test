@@ -6,6 +6,8 @@
 
 ## Gagner un quartier
 
+<p align="center"><img src="../img/grow.fr.svg" width="760" alt="Du premier militant au quartier voisin"></p>
+
 <p align="center"><img src="../img/place.fr.webp" width="430" alt="La page d’un quartier"></p>
 
 1. **Recrutez** des militants (3$ les 3). Il en faut 2 pour faire campagne.

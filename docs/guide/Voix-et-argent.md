@@ -42,6 +42,6 @@ Vous défendez 3 des 16 thèmes. Les gens les notent de 0 à 5 : ce sont les voi
 | Affaire louche | 7, 15 ou 30$ | 1, 2 ou 4 |
 | Rétrocommission | 22$ ou plus | 3 ou plus |
 
-Garder un gros trésor coûte cher : au-delà de 10$ par action, une partie du reste est dépensée chaque semaine. Investissez !
+Garder un gros trésor coûte cher : au-delà de 10$ par action, une partie du reste est dépensée chaque semaine. Investissez ! Une pastille rouge sur le bouton **Argent** montre ce que vous allez perdre cette semaine.
 
 ➡️ Ensuite : [magouilles et justice](Magouilles-et-justice.md)

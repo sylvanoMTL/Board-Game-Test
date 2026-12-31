@@ -32,7 +32,7 @@ pub fn orders(g: &Game, p: usize, linked: bool, level: usize, rng: &mut Rng) -> 
     let mut list = vec![];
     // A story about me: deny what is false, buy silence if rich, or else apologise.
     if let Some(s) = &me.story {
-        let a = if s.fake && me.money >= 5 { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= g.hush(p) + 6 && level > 0 { Act::Hush } else { Act::Sorry };
+        let a = if s.fake && me.money >= 5 && (level == 0 || dares(g, p)) { Act::Sue } else if s.fake { Act::Deny } else if s.votes > 3 && me.money >= g.hush(p) + 6 && level > 0 { Act::Hush } else { Act::Sorry };
         list.push(Order { a, t: 0 });
     }
     // A false case: a complaint, unless one was just made. Then open books, see below.
@@ -329,6 +329,12 @@ pub fn suggest(g: &mut Game, p: usize, linked: bool, rng: &mut Rng) {
     g.players[p].idea = ideas.find(|&o| g.players[p].boss.is_some() && wise(g, o) && g.allowed(p, &[], o, linked)).map(|o| (o, None));
 }
 
+/// A complaint brings the police to one's own closet: is it worth it? Less than weeks of rumour, most of the time.
+fn dares(g: &Game, p: usize) -> bool {
+    let votes = g.players[p].votes.max(0);
+    let weeks = SCAR as i32 * sting(votes);
+    g.search(p) * (13 + votes / 50 + weeks) < 100 * (weeks + 1)
+}
 /// Nobody listens to whoever fans a story that is about to be answered.
 fn wise(g: &Game, o: Order) -> bool {
     o.a != Act::Fan || g.burning(o.t as usize)

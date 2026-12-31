@@ -26,4 +26,8 @@
 
 </td></tr></table>
 
+**La campagne en un coup d’œil / The campaign at a glance**
+
+<p align="center"><img src="../img/campaign.fr.svg" width="49%" alt="La campagne : premier tour, second tour, grande finale"> <img src="../img/campaign.en.svg" width="49%" alt="The campaign: first round, second round, grand final"></p>
+
 <p align="center"><img src="../img/city.fr.webp" width="800" alt="La ville, semaine après semaine"></p>

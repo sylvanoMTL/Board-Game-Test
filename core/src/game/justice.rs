@@ -13,6 +13,11 @@ const LADDER: (i32, i32) = (60, 60);
 const FINE: (i32, i32) = (50, 25);
 /// A rumour that somebody survived costs 1 vote a week, during this time.
 pub const SCAR: u32 = 6;
+/// Votes lost each week of it.
+pub fn sting(votes: i32) -> i32 { 1 + votes.max(0) / 200 }
+/// Chances that a complaint brings the police to the closet of its author: for each thing in it, and at most.
+const SEARCH: (i32, i32) = (15, 60);
+pub(super) enum Find { Bone(u16), Bribe }
 /// Whoever was helped by somebody in jail: votes lost in percent, and suspicion.
 pub const STAIN: (i32, i32) = (8, 25);
 /// Votes lost by a candidate, in percent, when the police search a deputy, or at the trial.
@@ -112,6 +117,18 @@ impl Game {
         }
     }
 
+    /// Chances in 100 that the police find something at home when `p` files a complaint: they look on both sides.
+    pub fn search(&self, p: usize) -> i32 {
+        (SEARCH.0 * (self.players[p].bones.len() as i32 + self.players[p].real())).min(SEARCH.1)
+    }
+    /// What they find: one skeleton, or one bribe.
+    pub(super) fn searched(&mut self, p: usize) -> Option<Find> {
+        if self.rng.below(100) as i32 >= self.search(p) { return None }
+        let q = &mut self.players[p];
+        let i = self.rng.below(q.bones.len() + q.real() as usize);
+        Some(if i < q.bones.len() { Find::Bone(q.bones.remove(i)) } else { Find::Bribe })
+    }
+
     /// `p` survived what `by` started, but people remember: for 6 weeks, or for these weeks if it was false.
     pub(super) fn scar(&mut self, p: usize, by: Option<u8>, known: bool, lie: Option<u32>) {
         let Some(by) = by.filter(|&b| b as usize != p && !self.players[b as usize].jail) else { return };
@@ -119,7 +136,7 @@ impl Game {
         match list.iter_mut().find(|s| s.by == by) {
             // The truth hurts more than a lie.
             Some(s) if lie.is_some() && !s.fake && s.weeks > 0 => {}
-            Some(s) => (s.weeks, s.known, s.fake) = (lie.unwrap_or(SCAR), s.known || known, lie.is_some()),
+            Some(s) => (s.weeks, s.known, s.fake) = (lie.unwrap_or(SCAR), known || s.known && s.weeks > 0, lie.is_some()),
             None => list.push(Scar { by, known, lost: 0, weeks: lie.unwrap_or(SCAR), fake: lie.is_some() }),
         }
     }
@@ -127,7 +144,8 @@ impl Game {
         for p in self.active() {
             let (mut n, votes) = (0, self.players[p].votes.max(0));
             for s in self.players[p].scars.iter_mut().filter(|s| s.weeks > 0).take(2) {
-                let loss = if s.fake { 1 } else { 1 + votes / 200 };
+                // After a complaint, everybody knows that it was false.
+                let loss = if s.fake && s.known { 1 } else { sting(votes) };
                 (s.weeks, s.lost) = (s.weeks - 1, s.lost + loss);
                 n += loss;
             }

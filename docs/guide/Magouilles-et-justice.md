@@ -15,6 +15,8 @@ Chaque magouille reçoit un nom, pour s’en souvenir : *« Un parking sans voit
 
 ## Faire tomber un rival
 
+<p align="center"><img src="../img/attack.fr.svg" width="760" alt="Trois façons de faire tomber un rival"></p>
+
 Touchez son nom. « Ce que vous savez » résume vos trouvailles et conseille le prochain coup.
 
 <p align="center"><img src="../img/know.fr.webp" width="460" alt="Ce que vous savez sur un rival"></p>
@@ -23,7 +25,7 @@ Touchez son nom. « Ce que vous savez » résume vos trouvailles et conseille le
 2. **Enquêter** (2$) : cherche une magouille, la preuve qu’exige la police.
 3. **Sortir ses squelettes** au bon moment : un scandale est plus gros quand la cible est peu crédible, peu populaire et faible dans les Médias. Vous gagnez une partie des électeurs perdus.
 4. **Envoyer la police** (4$), avec une preuve. Ou sur une simple rumeur, mais c’est un pari : voir [les fausses affaires](#les-fausses-affaires).
-5. **Attiser le scandale** (2$) quand l’affaire est chez la police ou le juge. Une histoire tout juste sortie, elle, reçoit presque toujours une réponse dans la semaine.
+5. **Attiser le scandale** (2$) quand l’affaire est chez la police ou le juge. Une histoire tout juste sortie, elle, reçoit presque toujours une réponse dans la semaine. En cas d’échec, le bilan dit pourquoi : l’histoire est finie, la cible a joué franc jeu, ou elle a fait parler d’autre chose.
 
 Plusieurs sortes d’attaques sur la même personne la même semaine déclenchent une **tempête** : les dégâts doublent à chaque fois, jusqu’à un quart de ses voix.
 
@@ -41,10 +43,10 @@ Plusieurs sortes d’attaques sur la même personne la même semaine déclenchen
 
 **Soudoyer la police ou le juge** rend le silence et la peine plus chers : ×2, puis ×3. Les voix perdues vont à ceux qui ont fait avancer l’affaire (rumeur, enquête, police), pas à qui paie : participez aussi.
 
-**La rumeur.** Fausse, elle coûte 1 voix par semaine à sa cible pendant 6 semaines, ou une seule semaine si elle porte plainte. Votre camp ne peut en lancer une sur la même personne que toutes les 6 semaines.
+**La rumeur.** Si la cible cache des magouilles, elle fait scandale. Sinon, la cible doit choisir : [porter plainte ou se taire](#une-fausse-histoire-court-sur-vous). Votre camp ne peut en lancer une sur la même personne que toutes les 6 semaines.
 
 > [!WARNING]
-> Une fausse histoire se retourne contre son auteur : la victime peut porter plainte.
+> Une fausse histoire peut se retourner contre son auteur : si la victime porte plainte, on sait qui a menti.
 
 ## Un scandale éclate sur vous
 
@@ -59,7 +61,25 @@ Vous êtes toujours prévenu avant, sauf la semaine d’un vote.
 | Tout nier | Rien aujourd’hui, mais vos mensonges deviennent des magouilles |
 | Ne rien dire | Tout dépend de votre crédibilité, de votre popularité et de vos Médias |
 
+## Une fausse histoire court sur vous
+
+<p align="center"><img src="../img/rumour.fr.svg" width="760" alt="Porter plainte, ou se taire"></p>
+
+<p align="center"><img src="../img/lie.fr.webp" width="480" alt="La fenêtre d’une fausse histoire"></p>
+
+**Porter plainte** (3$) démasque l’auteur : il perd 3 voix, vous en gagnez 2. Mais la police fouille aussi **votre** placard : 15 % de risque par squelette ou magouille, 60 % au plus. Si elle trouve quelque chose, l’auteur de la rumeur gagne une part des voix que vous perdez. Avec un placard vide, aucun risque.
+
+**Tout nier** ne coûte rien aujourd’hui, mais on s’en souvient pendant 6 semaines, et cela coûte de plus en plus cher quand on grandit :
+
+| Vos voix | Chaque semaine | En 6 semaines |
+|---|---|---|
+| 100 | −1 | −6 |
+| 250 | −2 | −12 |
+| 600 | −4 | −24 |
+
 ## La justice
+
+<p align="center"><img src="../img/case.fr.svg" width="760" alt="Une vraie affaire, étape par étape"></p>
 
 **Presse → Police → Juge → Procès.** Une personne n’a qu’**une affaire à la fois** : envoyer la police l’amène tout de suite chez la police, et une preuve de plus la fait passer chez le juge. Chaque **nouvelle magouille** apportée à la police ou au juge devient un chef d’accusation de plus : la peine monte de 25 % à chaque fois, jusqu’à +100 %. La même preuve ne compte qu’une fois. À chaque étape, on peut payer le silence ou tout avouer : le plus tôt coûte le moins cher. Un rival peut soudoyer la police, puis le juge, pour alourdir la note.
 
@@ -70,6 +90,8 @@ Vous êtes toujours prévenu avant, sauf la semaine d’un vote.
 ## Les fausses affaires
 
 Tant qu’une rumeur court, un rival qui dirige un quartier **Services** peut envoyer la police **sans preuve**. Si la cible cache des magouilles, c’est une vraie affaire. Sinon, l’affaire est fausse, et **personne d’autre que la cible ne le sait**. Un faux scandale suit le même chemin.
+
+<p align="center"><img src="../img/sham.fr.svg" width="760" alt="D’une rumeur à l’erreur judiciaire"></p>
 
 | Chances que le mensonge éclate | Police | Juge |
 |---|---|---|
