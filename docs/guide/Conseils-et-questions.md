@@ -38,6 +38,8 @@
 
 **Un ami n’arrive pas à se connecter.** Même box pour tous, réseau autorisé dans Windows, et essayez une autre des adresses affichées.
 
+**J’ai fermé la page par erreur.** Rouvrez le lien et cliquez sur **Reprendre ma place**. En attendant, un robot joue pour vous. Mais si la personne qui héberge ferme le programme, la partie est perdue.
+
 **Où sont mes parties ?** Dans le dossier `Magouilles-parties`, à côté du programme. Un fichier par partie : toutes les villes, puis la grande finale. Rien n’est envoyé, et les noms n’y sont pas.
 
 **J’ai trouvé un problème.** Cliquez sur **?**, puis **Signaler un problème** : un fichier est enregistré avec ce qui est à l’écran et le numéro de version. Joignez-le à un [message ici](../../../../issues).

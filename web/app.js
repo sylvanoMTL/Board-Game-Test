@@ -11,6 +11,8 @@ let name = load('name') || '', look = +(load('look') || rand());
 let token = store(sessionStorage, 'token');
 if (!token) store(sessionStorage, 'token', token = rand().toString(36) + rand().toString(36) + rand().toString(36));
 let room = store(sessionStorage, 'room') || ''; // the room to come back to
+// The last seat taken on this device: closing the page by mistake must not lose it.
+const lost = () => { try { const s = JSON.parse(load('seat')); return !LOCAL && Date.now() - s.at < 3 * 3600e3 ? s : null; } catch { return null; } };
 let S = null;          // last state received
 let open = null;       // what the sheet shows: {d}, {p}, {say}
 let endsAt = 0, quickAt = 0, lasts = 1, lans = [], lan = 0, muted = load('muted') === '1', wantSolo = false;
@@ -115,6 +117,8 @@ let lastSay = 0;
 function keepRoom(code) {
   room = code;
   store(sessionStorage, 'room', code);
+  if (code) save('seat', JSON.stringify({ code, token, name, at: Date.now() }));
+  else if (lost()?.token === token) save('seat', '');
   if (!LOCAL) history.replaceState(null, '', code ? '#' + code : location.pathname);
 }
 
@@ -179,12 +183,13 @@ function drawTop() {
 }
 
 function drawHome() {
-  const invited = room || location.hash.slice(1);
-  put('main', `<div class="home"><div><h1>${T('title')}</h1><p class="tag">${T('tagline')}</p>${heroCity()}</div>
+  const invited = room || location.hash.slice(1), last = lost(), back = last && (!invited || invited === last.code) ? last : null;
+  put('main', `<div class="home"><div><h1>${T('title')}</h1><p class="tag">${T('tagline')}</p><p class="tag"><small>${T('release')}</small></p>${heroCity()}</div>
     <div class="card panel"><div class="me">${btn('look', portrait(look, look % 8), '" aria-label="' + T('change_look'))}
       <label>${T('your_name')}<input id="name" maxlength="14" autocomplete="nickname" value="${esc(name)}"></label></div>
-    ${invited && !LOCAL ? btn('join', `${T('join')} ${esc(invited)}`, 'go') + `<input id="code" type="hidden" value="${esc(invited)}">` : ''}
-    ${LOCAL ? '' : btn('create', `${T('create')}<small>${T('create_sub')}</small>`, invited ? 'big' : 'go big')}
+    ${back ? btn('back', `${T('back')}<small>${T('back_sub', { c: esc(back.code), p: esc(back.name || T('player')) })}</small>`, 'go big') : ''}
+    ${invited && !LOCAL ? btn('join', `${T(back ? 'join_new' : 'join')} ${esc(invited)}`, back ? '' : 'go') + `<input id="code" type="hidden" value="${esc(invited)}">` : ''}
+    ${LOCAL ? '' : btn('create', `${T('create')}<small>${T('create_sub')}</small>`, invited || back ? 'big' : 'go big')}
     ${btn('solo', `${T('play_now')}<small>${T('play_now_sub')}</small>`, LOCAL ? 'go big' : 'big')}
     ${invited || LOCAL ? '' : `<div class="row"><input id="code" maxlength="4" placeholder="${T('code')}" aria-label="${T('code')}">${btn('join', T('join'))}</div>`}
     ${played.length ? btn('games', `${icon('probe')} ${T('games')} (${played.length})`) : ''}${btn('help', T('how'))}${LOCAL ? `<p class="soft">${T('solo_only')}</p>` : ''}</div></div>`);
@@ -213,7 +218,7 @@ function drawLobby() {
     ${s.mode === 'coop' ? '' : `<label>Meridian${pickOne('corp', [[1, T('corp_on')], [0, T('corp_off')]])}</label>`}
     ${s.mode === 'rivals' ? `<label>${T('threshold')}${pickOne('qualify', [[10, T('threshold10')], [25, T('threshold25')]])}</label>` : ''}
     <label>${T('tables')}${pickOne('tables', [[0, T('auto')], ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n])])}</label></div>
-    <p class="soft version">${T('title')} ${S.version}</p><p class="soft">${s.secs ? T('about_min', { n: Math.ceil(s.rounds * (s.secs + 12) / 60) }) + '. ' : ''}${T('tables_note')}</p>
+    <p class="soft version">${T('title')} ${T('release')} (${S.version.split(' ')[1] ?? S.version})</p><p class="soft">${s.secs ? T('about_min', { n: Math.ceil(s.rounds * (s.secs + 12) / 60) }) + '. ' : ''}${T('tables_note')}</p>
     ${host ? btn('start', T('start'), 'go', total < 2) : `<p>${T('wait_host', { p: esc(S.members[S.host]?.name ?? '') })}</p>`}</div></div>`);
 }
 
@@ -955,6 +960,7 @@ const DO = {
   mute() { muted = !muted; save('muted', muted ? '1' : '0'); drawTop(); },
   look() { look = rand(); save('look', look); draw(); },
   create() { join(''); },
+  back() { const s = lost(); if (!s) return draw(); store(sessionStorage, 'token', token = s.token); join(s.code); },
   log(to) { logTo = to; send({ m: 'log' }); },
   solo() { wantSolo = true; join(''); },
   join() { const c = $('code').value.trim(); if (c) join(c); else $('code').focus(); },

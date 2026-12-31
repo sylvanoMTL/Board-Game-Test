@@ -38,6 +38,8 @@
 
 **A friend cannot join.** Same internet box for all, network allowed in Windows, and try another of the addresses shown.
 
+**I closed the page by mistake.** Open the link again and click **Take my seat back**. In the meantime, a bot plays for you. But if the host closes the program, the game is lost.
+
 **Where are my games?** In the folder `Magouilles-parties`, next to the program. One file for each game: every city, then the grand final. Nothing is sent, and there are no names inside.
 
 **I found a problem.** Click **?**, then **Report a problem**: a file is saved with what is on the screen and the version number. Attach it to a [message here](../../../../issues).

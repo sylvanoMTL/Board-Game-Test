@@ -4,6 +4,7 @@ const LANGS = ['en', 'fr'];
 const TEXT = {
   // Home
   title: ['Bribe and Punishment', 'Magouilles et Châtiments'], title_short: ['B&P', 'M&C'],
+  release: ['v0.1 “The Honourable Bribe”', 'v0.1 « Pot-de-vin d’honneur »'],
   tagline: ['My city, my seat, my money!', 'Ma ville, mon siège, mon argent !'],
   your_name: ['Your name', 'Votre nom'],
   player: ['Player', 'Joueur'],
@@ -12,7 +13,8 @@ const TEXT = {
   play_now_sub: ['Alone against bots', 'Seul contre des robots'],
   create: ['Play with friends', 'Jouer entre amis'],
   create_sub: ['You get a link to share', 'Vous obtenez un lien à partager'],
-  join: ['Join', 'Rejoindre'],
+  join: ['Join', 'Rejoindre'], join_new: ['Join as somebody new:', 'Rejoindre comme nouvelle personne :'],
+  back: ['Take my seat back', 'Reprendre ma place'], back_sub: ['Game {c}, {p}', 'Partie {c}, {p}'],
   code: ['Room code', 'Code de la partie'],
   how: ['How to play', 'Comment jouer'],
   solo_only: ['This page is the solo version. To play with friends, one of you opens the game on a computer and shares the link.',
