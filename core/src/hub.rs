@@ -323,7 +323,7 @@ impl Hub {
             while code.is_empty() || self.rooms.contains_key(&code) {
                 code = (0..4).map(|_| letters[self.rng.below(letters.len())] as char).collect();
             }
-            let set = Settings { mode: Mode::Rivals, rounds: 24, secs: 90, bots: 3, tables: 0, size: 44, actions: 6, level: 0, corp: 0, qualify: QUALIFY };
+            let set = Settings { mode: Mode::Rivals, rounds: 24, secs: 90, bots: 3, tables: 0, size: 44, actions: 6, level: 1, corp: 0, qualify: QUALIFY };
             self.rooms.insert(code.clone(), Room { members: vec![], set, tables: vec![], is_final: false, past: vec![], born: 0, kept: 0, empty_since: None });
         }
         let Some(room) = self.rooms.get_mut(&code) else { return error("unknown") };

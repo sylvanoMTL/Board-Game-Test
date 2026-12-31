@@ -30,7 +30,7 @@ Somebody cannot join? Try another of the addresses shown. The link starts with `
 | Setting | Choices |
 |---|---|
 | Mode | Everyone for themselves, two teams, or all together against Meridian |
-| Bots | 0 to 31, easy, normal or hard |
+| Bots | 0 to 31. Normal at first; choose Easy to learn, Hard once you win |
 | Length | 8 to 24 weeks |
 | Time per week | 30 to 90 seconds, or no limit |
 | City size | 3 × 3 to 6 × 6 districts |

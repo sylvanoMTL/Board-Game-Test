@@ -30,7 +30,7 @@ Quelqu’un n’y arrive pas ? Essayez une autre des adresses affichées. Le lie
 | Réglage | Choix |
 |---|---|
 | Mode | Chacun pour soi, deux équipes, ou tous ensemble contre Meridian |
-| Robots | De 0 à 31, faciles, normaux ou difficiles |
+| Robots | De 0 à 31. Normal au départ ; choisissez Facile pour découvrir, Difficile quand vous gagnez |
 | Durée | De 8 à 24 semaines |
 | Temps par semaine | De 30 à 90 secondes, ou sans limite |
 | Taille de la ville | De 3 × 3 à 6 × 6 quartiers |
