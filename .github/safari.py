@@ -21,32 +21,20 @@ def shot(name):
     subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', '-Z', '1300', name + '.png', '--out', name + '.jpg'], stdout=subprocess.DEVNULL)
     t = base64.b64encode(open(name + '.jpg', 'rb').read()).decode()
     print('PIC', name, 'begin'); [print('PIC', name, t[i:i + 2000]) for i in range(0, len(t), 2000)]
-rq('POST', s + '/window/rect', {'width': 1500, 'height': 900, 'x': 0, 'y': 0})
-rq('POST', s + '/url', {'url': 'http://localhost:8080/'}); time.sleep(2)
-print('agent', js('return navigator.userAgent'))
-js("localStorage.setItem('helped','1'); localStorage.setItem('name','Ana'); localStorage.setItem('lang','1')")
-rq('POST', s + '/url', {'url': 'http://localhost:8080/'}); time.sleep(2)
-js("window.errs=[]; addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push(String(e.reason)))")
-shot('home')
-js("document.querySelector('[data-do=create]').click()"); time.sleep(2); shot('room')
-js("send({ m: 'settings', s: { ...S.set, secs: 0, rounds: 8, bots: 7 } })"); time.sleep(1)
-js("document.querySelector('[data-do=start]').click()"); time.sleep(2); shot('draft')
-STEP = """
-const t = S?.table; if (!t) return 'none'; const g = t.game, r = t.phase + ' ' + g.round;
-if (t.phase === 'draft') { if (g.draft[0] === g.me) { document.querySelector('#sheet [data-do^="pick:"]:not([disabled])')?.click(); document.querySelector('[data-do=pickok]')?.click(); } return r; }
-if (t.phase === 'over') return 'over';
-if (t.phase === 'report') { DO.next?.(); return r; }
-const pick = [...document.querySelectorAll('#sheet [data-do^="pick:"]')];
-if (pick.length) { pick.slice(0, 15).filter((_, i) => i % 5 === 0).forEach(e => document.querySelector(`#sheet [data-do="${e.dataset.do}"]`)?.click()); document.querySelector('[data-do=bonesok]')?.click(); return r + ' bones'; }
-if (facing()) { const m = [...document.querySelectorAll('#sheet [data-do]:not([disabled])')].filter(e => !/^(close|bridge)/.test(e.dataset.do)); (m.find(e => /sorry|answer:\\d+:0|visit:0|keep:1|confess/.test(e.dataset.do)) || m[0])?.click(); return r + ' face'; }
-if (!t.ready[g.me]) { if (window.wait !== g.round) { window.wait = g.round; return 'PLAN ' + g.round; } DO.ready(); } return r;"""
-last, t0 = '', time.time()
-while time.time() - t0 < 120:
-    x = js(STEP)
-    if x != last: print(x, flush=True)
-    last = x
-    if x == 'PLAN 3': shot('plan')
-    if x == 'over': break
-    time.sleep(.15)
-time.sleep(2); shot('over'); print('errors', js('return errs')); print('games', urllib.request.urlopen('http://localhost:8080/games').read().decode())
+rq('POST', s + '/window/rect', {'width': 1000, 'height': 700, 'x': 0, 'y': 0})
+def pic(name):
+    import base64
+    subprocess.run(['osascript', '-e', 'tell application "Safari" to activate'], timeout=10, check=False); time.sleep(1.5)
+    subprocess.run(['screencapture', '-x', 'scr.png']); subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '40', '-Z', '700', 'scr.png', '--out', 'scr.jpg'], stdout=subprocess.DEVNULL)
+    u = base64.b64encode(open('scr.jpg', 'rb').read()).decode(); [print('PIC', name, u[i:i + 2000]) for i in range(0, len(u), 2000)]
+go = lambda u: (rq('POST', s + '/url', {'url': u}), time.sleep(2))
+CARD = '<h1>Simple page</h1><button>Button</button><div style="background:#fff;border-radius:18px;padding:20px;margin:20px">Card</div>'
+import urllib.parse
+go('data:text/html,' + urllib.parse.quote('<body style="background:#2f98a6">' + CARD)); pic('c1plain')
+go('data:text/html,' + urllib.parse.quote('<style>html,body{height:100%;overflow:hidden}</style><body style="background:#2f98a6">' + CARD)); pic('c2hidden')
+go('http://localhost:8080/text.js'); pic('c3text')
+css = lambda c: js("document.head.insertAdjacentHTML('beforeend', '<style>" + c + "</style>')")
+for name, c in [('g0', ''), ('g1trans', '*{transition:none!important;animation:none!important}'), ('g2over', 'html,body{overflow:visible!important}'), ('g3main', '#main{overflow:visible!important}#top{z-index:auto!important}'),
+                ('g4height', 'html,body{height:auto!important}'), ('g5all', 'html,body,#main{overflow:visible!important;height:auto!important;display:block!important}*{transition:none!important;animation:none!important;box-shadow:none!important}')]:
+    go('http://localhost:8080/'); css(c); time.sleep(1); pic(name)
 rq('DELETE', s)

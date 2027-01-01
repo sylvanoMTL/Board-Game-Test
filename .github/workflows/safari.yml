@@ -1,24 +1,20 @@
-# Temporary: try the Mac program with Safari.
+# Temporary: what does the Mac show?
 name: safari
 on: push
 jobs:
   safari:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, macos-15, macos-14] }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: cargo build --release -p magouilles
       - run: |
           sw_vers; uname -m; sudo safaridriver --enable
           mkdir try && cp target/release/magouilles try/ && cd try
-          ./magouilles & sleep 12
-          pgrep -lx Safari && pkill -x Safari; sleep 3
+          ./magouilles & sleep 15
+          pic() { screencapture -x a.png; sips -s format jpeg -s formatOptions 40 -Z 700 a.png --out a.jpg > /dev/null; base64 -i a.jpg | tr -d '\n' | fold -w 2000 | sed "s/^/PIC $1 /"; echo; }
+          pic open; pkill -x Safari; sleep 3
+          open -a "Google Chrome" --args --no-first-run --no-default-browser-check http://localhost:8080 && sleep 10 && pic chrome; pkill "Google Chrome" || true; sleep 2
           python3 ../.github/safari.py
-  webkit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo build --release -p magouilles
-      - run: npm i playwright && npx playwright install --with-deps webkit
-      - run: |
-          PORT=8080 ./target/release/magouilles & sleep 2
-          node .github/webkit.js
