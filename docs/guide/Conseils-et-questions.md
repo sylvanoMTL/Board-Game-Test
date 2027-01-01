@@ -36,7 +36,7 @@
 
 **Les robots sont trop faibles, ou trop forts.** Changez leur niveau avant la partie. Ils ne connaissent ni vos secrets, ni les événements à venir.
 
-**Un ami n’arrive pas à se connecter.** Même box pour tous, réseau autorisé dans Windows, et essayez une autre des adresses affichées.
+**Un ami n’arrive pas à se connecter.** Même box pour tous, réseau autorisé sur l’ordinateur qui héberge, et essayez une autre des adresses affichées.
 
 **J’ai fermé la page par erreur.** Rouvrez le lien et cliquez sur **Reprendre ma place**. En attendant, un robot joue pour vous. Mais si la personne qui héberge ferme le programme, la partie est perdue.
 

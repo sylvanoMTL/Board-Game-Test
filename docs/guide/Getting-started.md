@@ -6,11 +6,13 @@
 
 Only one person needs it. The others open a link, on a computer or a phone.
 
-1. Download the game: **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** or **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes and all the versions](../../../../releases)). No account needed.
-2. Double-click the program. The game opens in your browser.
+1. Download the game: **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)**, **[Mac](../../../../releases/latest/download/Magouilles-et-Chatiments-macOS.zip)** or **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes and all the versions](../../../../releases)). No account needed.
+2. Double-click the program (on a Mac, open the zip first). The game opens in your browser.
 
 > [!NOTE]
 > Windows may warn about an unknown app: click **More info**, then **Run anyway**. It may also ask to allow the network: accept, or your friends cannot join.
+>
+> A Mac blocks the program the first time: open **System Settings**, then **Privacy & Security**, scroll down and click **Open Anyway**. The same file works with an Apple or an Intel chip.
 >
 > On Linux, allow the file to run first: `chmod +x Magouilles-et-Chatiments-Linux`.
 

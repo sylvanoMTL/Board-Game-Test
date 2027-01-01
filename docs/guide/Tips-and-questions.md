@@ -36,7 +36,7 @@
 
 **The bots are too weak, or too strong.** Change their level before the game. They know neither your secrets nor the coming events.
 
-**A friend cannot join.** Same internet box for all, network allowed in Windows, and try another of the addresses shown.
+**A friend cannot join.** Same internet box for all, network allowed on the computer that hosts, and try another of the addresses shown.
 
 **I closed the page by mistake.** Open the link again and click **Take my seat back**. In the meantime, a bot plays for you. But if the host closes the program, the game is lost.
 

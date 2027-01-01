@@ -57,8 +57,8 @@ Two rounds, as in French cities. Voters of those who are out choose the closest 
 
 ## Play
 
-1. Download the game: **[Windows](../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** or **[Linux](../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes and all the versions](../../releases)). No account needed.
-2. Double-click the program. The game opens in your browser.
+1. Download the game: **[Windows](../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)**, **[Mac](../../releases/latest/download/Magouilles-et-Chatiments-macOS.zip)** or **[Linux](../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes and all the versions](../../releases)). No account needed.
+2. Double-click the program (on a Mac, open the zip first). The game opens in your browser.
 3. Click **Play with friends** and let them scan the QR code. Or play alone against up to 31 bots.
 
 <p align="center"><img src="docs/img/room.en.webp" width="760" alt="The room with its QR code"></p>

@@ -57,8 +57,8 @@ Deux tours, comme en France. Les électeurs des éliminés choisissent les idée
 
 ## Jouer
 
-1. Téléchargez le jeu : **[Windows](../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** ou **[Linux](../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes et toutes les versions](../../releases)). Aucun compte n’est nécessaire.
-2. Double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
+1. Téléchargez le jeu : **[Windows](../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)**, **[Mac](../../releases/latest/download/Magouilles-et-Chatiments-macOS.zip)** ou **[Linux](../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes et toutes les versions](../../releases)). Aucun compte n’est nécessaire.
+2. Double-cliquez sur le programme (sur Mac, ouvrez d’abord le zip). Le jeu s’ouvre dans votre navigateur.
 3. Cliquez sur **Jouer entre amis** et faites scanner le QR code. Ou jouez seul·e, contre 31 robots au plus.
 
 <p align="center"><img src="docs/img/room.fr.webp" width="760" alt="Le salon et son QR code"></p>

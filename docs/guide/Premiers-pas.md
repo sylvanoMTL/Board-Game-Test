@@ -6,11 +6,13 @@
 
 Une seule personne en a besoin. Les autres ouvrent un lien, sur ordinateur ou sur téléphone.
 
-1. Téléchargez le jeu : **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)** ou **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes et toutes les versions](../../../../releases)). Aucun compte n’est nécessaire.
-2. Double-cliquez sur le programme. Le jeu s’ouvre dans votre navigateur.
+1. Téléchargez le jeu : **[Windows](../../../../releases/latest/download/Magouilles-et-Chatiments-Windows.exe)**, **[Mac](../../../../releases/latest/download/Magouilles-et-Chatiments-macOS.zip)** ou **[Linux](../../../../releases/latest/download/Magouilles-et-Chatiments-Linux)** ([notes et toutes les versions](../../../../releases)). Aucun compte n’est nécessaire.
+2. Double-cliquez sur le programme (sur Mac, ouvrez d’abord le zip). Le jeu s’ouvre dans votre navigateur.
 
 > [!NOTE]
 > Windows peut signaler une application inconnue : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Il peut aussi demander d’autoriser le réseau : acceptez, sinon vos amis ne pourront pas vous rejoindre.
+>
+> Un Mac bloque le programme la première fois : ouvrez **Réglages Système**, puis **Confidentialité et sécurité**, descendez et cliquez sur **Ouvrir quand même**. Le même fichier marche avec une puce Apple ou Intel.
 >
 > Sous Linux, autorisez d’abord le fichier : `chmod +x Magouilles-et-Chatiments-Linux`.
 

@@ -5,7 +5,9 @@ def rq(method, path, body=None):
     try: return json.load(urllib.request.urlopen(r, timeout=60))['value']
     except urllib.error.HTTPError as e: print('HTTP', e.code, e.read()[:500]); raise
 subprocess.Popen(['safaridriver', '-p', '4444']); time.sleep(3)
-s = '/session/' + rq('POST', '/session', {'capabilities': {'alwaysMatch': {'browserName': 'safari'}}})['sessionId']
+for k in range(4):
+    try: s = '/session/' + rq('POST', '/session', {'capabilities': {'alwaysMatch': {'browserName': 'safari'}}})['sessionId']; break
+    except Exception as e: print('again', e, flush=True); subprocess.run(['pkill', '-x', 'Safari']); time.sleep(3)
 js = lambda code: rq('POST', s + '/execute/sync', {'script': code, 'args': []})
 def shot(name):
     import base64
