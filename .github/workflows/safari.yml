@@ -1,0 +1,14 @@
+# Temporary: try the Mac program with Safari.
+name: safari
+on: push
+jobs:
+  safari:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release -p magouilles
+      - run: |
+          sw_vers; uname -m; sudo safaridriver --enable
+          mkdir try && cp target/release/magouilles try/ && cd try
+          ./magouilles & sleep 5
+          python3 ../.github/safari.py
