@@ -9,12 +9,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, name: Magouilles-et-Chatiments-Windows.exe }
-          - { os: ubuntu-latest, name: Magouilles-et-Chatiments-Linux }
-          - { os: macos-latest, name: Magouilles-et-Chatiments-macOS.zip }
-    runs-on: ${{ matrix.os }}
-    env: { NAME: "${{ matrix.name }}" }
+        # GitHub often has no Mac free: only the releases need one.
+        file: ${{ fromJSON(github.ref_type == 'tag' && '["Windows.exe", "Linux", "macOS.zip"]' || '["Windows.exe", "Linux"]') }}
+    runs-on: ${{ fromJSON('{"Windows.exe":"windows-latest", "Linux":"ubuntu-latest", "macOS.zip":"macos-latest"}')[matrix.file] }}
+    env: { NAME: "Magouilles-et-Chatiments-${{ matrix.file }}" }
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --release -p magouilles-core
