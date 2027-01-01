@@ -13,3 +13,12 @@ jobs:
           ./magouilles & sleep 12
           pgrep -lx Safari && pkill -x Safari; sleep 3
           python3 ../.github/safari.py
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release -p magouilles
+      - run: npm i playwright && npx playwright install --with-deps webkit
+      - run: |
+          PORT=8080 ./target/release/magouilles & sleep 2
+          node .github/webkit.js

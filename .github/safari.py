@@ -11,6 +11,12 @@ for k in range(4):
 js = lambda code: rq('POST', s + '/execute/sync', {'script': code, 'args': []})
 def shot(name):
     import base64
+    print(name, js('''const e = document.querySelector('.panel, #sheet'), c = e && getComputedStyle(e), q = e?.getBoundingClientRect();
+      return JSON.stringify([document.visibilityState, document.hasFocus(), innerWidth, innerHeight, scrollY, e?.className, c?.opacity, c?.transform, c?.visibility, q && [q.x, q.y, q.width, q.height].map(Math.round),
+        document.getAnimations().slice(0, 5).map(a => [a.animationName || a.transitionProperty, a.playState, Math.round(a.currentTime)]), e?.innerText.slice(0, 80)])'''), flush=True)
+    subprocess.run(['osascript', '-e', 'tell application "Safari" to activate'], timeout=10, check=False); time.sleep(1)
+    subprocess.run(['screencapture', '-x', 'scr.png'], check=False); subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '50', '-Z', '1300', 'scr.png', '--out', 'scr.jpg'], stdout=subprocess.DEVNULL)
+    u = base64.b64encode(open('scr.jpg', 'rb').read()).decode(); [print('PIC', 'scr' + name, u[i:i + 2000]) for i in range(0, len(u), 2000)]
     open(name + '.png', 'wb').write(base64.b64decode(rq('GET', s + '/screenshot')))
     subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '55', '-Z', '1300', name + '.png', '--out', name + '.jpg'], stdout=subprocess.DEVNULL)
     t = base64.b64encode(open(name + '.jpg', 'rb').read()).decode()
@@ -27,7 +33,7 @@ js("send({ m: 'settings', s: { ...S.set, secs: 0, rounds: 8, bots: 7 } })"); tim
 js("document.querySelector('[data-do=start]').click()"); time.sleep(2); shot('draft')
 STEP = """
 const t = S?.table; if (!t) return 'none'; const g = t.game, r = t.phase + ' ' + g.round;
-if (t.phase === 'draft') { [...document.querySelectorAll('[data-do^="theme:"],[data-do^="draft:"]')].find(e => !e.disabled)?.click(); return r; }
+if (t.phase === 'draft') { if (g.draft[0] === g.me) { document.querySelector('#sheet [data-do^="pick:"]:not([disabled])')?.click(); document.querySelector('[data-do=pickok]')?.click(); } return r; }
 if (t.phase === 'over') return 'over';
 if (t.phase === 'report') { DO.next?.(); return r; }
 const pick = [...document.querySelectorAll('#sheet [data-do^="pick:"]')];
@@ -35,7 +41,7 @@ if (pick.length) { pick.slice(0, 15).filter((_, i) => i % 5 === 0).forEach(e => 
 if (facing()) { const m = [...document.querySelectorAll('#sheet [data-do]:not([disabled])')].filter(e => !/^(close|bridge)/.test(e.dataset.do)); (m.find(e => /sorry|answer:\\d+:0|visit:0|keep:1|confess/.test(e.dataset.do)) || m[0])?.click(); return r + ' face'; }
 if (!t.ready[g.me]) { if (window.wait !== g.round) { window.wait = g.round; return 'PLAN ' + g.round; } DO.ready(); } return r;"""
 last, t0 = '', time.time()
-while time.time() - t0 < 150:
+while time.time() - t0 < 120:
     x = js(STEP)
     if x != last: print(x, flush=True)
     last = x
